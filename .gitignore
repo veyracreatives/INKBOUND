@@ -1,0 +1,15 @@
+# Godot cache and local editor data
+.godot/
+*.translation
+
+# Build output
+dist/
+*.apk
+*.aab
+*.idsig
+
+# Android build template (re-installable) and signing secrets
+android/build/
+export_credentials.cfg
+*.keystore
+*.jks

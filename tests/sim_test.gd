@@ -1,0 +1,222 @@
+extends SceneTree
+## Headless gameplay checks. A simple bot draws bridges like a player would,
+## and we verify the rules: falling, connecting, redrawing, hazards, ink balance.
+## Run: Godot --headless --path . -s res://tests/sim_test.gd
+
+const DT := 1.0 / 60.0
+
+var main: Node2D
+var failures: Array[String] = []
+
+
+var _started := false
+
+
+func _initialize() -> void:
+	main = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	root.add_child(main)
+
+
+## Runs on the first frame, once the scene's _ready has happened.
+func _process(_delta: float) -> bool:
+	if _started:
+		return true
+	_started = true
+	main.persist = false
+	main.set_process(false)
+	main.set_process_unhandled_input(false)
+	_run_all()
+	return true
+
+
+func _run_all() -> void:
+	_test_no_input()
+	_test_connect_and_redraw()
+	var survived := 0
+	var seeds := [11, 22, 33, 44, 55, 66]
+	for s in seeds:
+		var r := _bot_run(s, true)
+		if r["islands"] >= 20:
+			survived += 1
+	print("bot with droplets: %d/%d runs passed 20 islands" % [survived, seeds.size()])
+	if survived < 4:
+		failures.append("good bot should usually pass 20 islands")
+	for s in [11, 22, 33]:
+		_bot_run(s, false)
+
+	if failures.is_empty():
+		print("RESULT: PASS")
+		quit(0)
+	else:
+		for f in failures:
+			print("FAIL: ", f)
+		print("RESULT: FAIL")
+		quit(1)
+
+
+func _start(seed_value: int) -> void:
+	main.new_run(seed_value)
+	main.state = main.State.TITLE
+	main.start_playing()
+
+
+func _test_no_input() -> void:
+	_start(1)
+	var t := 0.0
+	while main.is_playing() and t < 30.0:
+		main.tick(DT)
+		t += DT
+	print("no input: run ended after %.2fs, reason=%s" % [t, main.death_reason])
+	if main.death_reason != "fell" or t < 3.0 or t > 6.0:
+		failures.append("doing nothing should fall off the first island after 3-6 s")
+
+
+func _test_connect_and_redraw() -> void:
+	_start(2)
+	var track: Track = main.track
+	var end := track.end_point()
+	# Touching far from the pen must not start drawing.
+	main.begin_stroke(end + Vector2(300, 300))
+	if main.drawing:
+		failures.append("touch far from the pen should not start a stroke")
+	# Draw 120 px straight up, then release.
+	main.begin_stroke(end + Vector2(10, 10))
+	_drag_to(end + Vector2(0, -120))
+	main.end_stroke()
+	var len_after_draw := track.length()
+	var ink_after_draw: float = main.ink
+	if ink_after_draw > Tuning.INK_MAX - 100.0:
+		failures.append("drawing should spend ink")
+	# Touch the middle of that ink: it is cut there and the rest refunded.
+	main.begin_stroke(end + Vector2(0, -60))
+	main.end_stroke()
+	if track.length() >= len_after_draw - 30.0:
+		failures.append("redraw should cut the ink ahead")
+	if main.ink <= ink_after_draw:
+		failures.append("redraw should refund removed ink")
+	# Now draw to the next island: it must connect.
+	var isl: Island = main.gen.get_island(main.target_id)
+	var before_target: int = main.target_id
+	main.begin_stroke(track.end_point())
+	_drag_to(isl.entry() + Vector2(0, -10))
+	if main.target_id != before_target + 1 or not isl.connected:
+		failures.append("drawing to the landing pad should connect the island")
+	print("connect/redraw: ok=%s target=%d" % [main.target_id == before_target + 1, main.target_id])
+
+
+func _drag_to(p: Vector2) -> void:
+	var from: Vector2 = main.track.end_point()
+	var steps := 40
+	for i in range(1, steps + 1):
+		main.set_finger(from.lerp(p, float(i) / steps))
+		main._advance_pen(DT)
+		if not main.drawing:
+			return
+	for i in 20:
+		main._advance_pen(DT)
+		if not main.drawing:
+			return
+
+
+## Plays a run like a careful player: waits until the road end is near, then
+## draws around hazards (and through droplets if use_drops).
+func _bot_run(seed_value: int, use_drops: bool) -> Dictionary:
+	_start(seed_value)
+	var t := 0.0
+	var plan := PackedVector2Array()
+	var plan_i := 0
+	var hold := 0.0
+	var finger := Vector2.ZERO
+	var min_ink := Tuning.INK_MAX
+	var last_plan := PackedVector2Array()
+	while main.is_playing() and t < 300.0:
+		var track: Track = main.track
+		if plan.is_empty() and not main.drawing:
+			var remaining: float = track.length() - main.inky_d
+			if remaining < 560.0:
+				plan = _plan(use_drops)
+				last_plan = plan
+				plan_i = 1
+				hold = 0.0
+				finger = plan[0]
+				main.begin_stroke(finger)
+				if not main.drawing:
+					plan = PackedVector2Array()
+		if not plan.is_empty():
+			var step := 1400.0 * DT
+			while step > 0.0 and plan_i < plan.size():
+				var to := plan[plan_i]
+				var dd := finger.distance_to(to)
+				if dd <= step:
+					finger = to
+					step -= dd
+					plan_i += 1
+				else:
+					finger = finger.move_toward(to, step)
+					step = 0.0
+			main.set_finger(finger)
+			if plan_i >= plan.size():
+				hold += DT
+			if not main.drawing or hold > 0.4:
+				main.end_stroke()
+				plan = PackedVector2Array()
+		main.tick(DT)
+		min_ink = minf(min_ink, main.ink)
+		t += DT
+	if main.death_reason == "blot":
+		var ip: Vector2 = main.inky.position
+		var gen: WorldGen = main.gen
+		for hz in gen.hazards:
+			if hz.pos.distance_to(ip) < 120.0:
+				print("  died at %s, blot at %s r=%.0f, last plan=%s" % [ip, hz.pos, hz.radius, last_plan])
+	var islands: int = main.target_id - 1
+	print("bot seed=%d drops=%s: %s after %.0fs, %d islands, %d m, droplets=%d, lowest ink=%d, speed=%d" % [
+		seed_value, use_drops, main.death_reason if main.death_reason != "" else "alive",
+		t, islands, main.score(), main.drops, min_ink, main.speed])
+	return {"islands": islands, "reason": main.death_reason}
+
+
+func _plan(use_drops: bool) -> PackedVector2Array:
+	var a: Vector2 = main.track.end_point()
+	var isl: Island = main.gen.get_island(main.target_id)
+	var b := isl.road[2]
+	var way: Array[Vector2] = []
+	var gen: WorldGen = main.gen
+	for hz in gen.hazards:
+		if hz.pos.y > a.y or hz.pos.y < b.y:
+			continue
+		if hz.type == Hazard.Type.BLOT:
+			var q := Geometry2D.get_closest_point_to_segment(hz.pos, a, b)
+			if q.distance_to(hz.pos) < hz.radius * 1.35 + 45.0:
+				var fwd := (b - a).normalized()
+				var side := Vector2(-fwd.y, fwd.x)
+				if (hz.pos + side * 80.0).x < 60.0 or (hz.pos + side * 80.0).x > Tuning.WORLD_WIDTH - 60.0 \
+						or absf((hz.pos - side * 80.0).x - 360.0) < absf((hz.pos + side * 80.0).x - 360.0):
+					side = -side
+				var clear := hz.radius + 62.0
+				way.append(hz.pos - fwd * (hz.radius + 30.0) + side * clear)
+				way.append(hz.pos + fwd * (hz.radius + 30.0) + side * clear)
+		else:
+			var left := hz.x_min - hz.size.x * 0.5 - 60.0
+			var right := hz.x_max + hz.size.x * 0.5 + 60.0
+			var x := left if left > 40.0 and (left > Tuning.WORLD_WIDTH - right or right > Tuning.WORLD_WIDTH - 40.0) else right
+			way.append(Vector2(x, hz.pos.y + 70.0))
+			way.append(Vector2(x, hz.pos.y - 70.0))
+	if use_drops:
+		for dp in gen.droplets:
+			var risky := false
+			for hz2 in gen.hazards:
+				if hz2.pos.distance_to(dp.pos) < 140.0:
+					risky = true
+			if risky:
+				continue
+			if dp.pos.y < a.y - 30.0 and dp.pos.y > b.y + 30.0:
+				var q2 := Geometry2D.get_closest_point_to_segment(dp.pos, a, b)
+				if q2.distance_to(dp.pos) < 150.0:
+					way.append(dp.pos)
+	way.sort_custom(func(p: Vector2, q: Vector2) -> bool: return p.y > q.y)
+	var pts := PackedVector2Array([a])
+	for w in way:
+		pts.append(w)
+	pts.append(b)
+	return pts

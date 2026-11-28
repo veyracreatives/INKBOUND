@@ -1,0 +1,10 @@
+# Keep line endings consistent for the whole team (Godot uses LF).
+* text=auto eol=lf
+
+# Binary assets
+*.glb binary
+*.png binary
+*.woff2 binary
+*.ttf binary
+*.ogg binary
+*.wav binary

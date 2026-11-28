@@ -111,6 +111,7 @@ func _process(delta: float) -> void:
 
 func new_run(seed_value: int) -> void:
 	gen.level = level
+	Session.last_result = {}
 	gen.reset(seed_value)
 	gen.ensure_until(-2400.0)
 	track.clear()
@@ -160,11 +161,13 @@ func pause() -> void:
 	if state == State.PLAYING:
 		drawing = false
 		_set_state(State.PAUSED)
+		Music.duck(true)
 
 
 func resume() -> void:
 	if state == State.PAUSED:
 		_set_state(State.PLAYING)
+		Music.duck(false)
 
 
 func restart() -> void:
@@ -173,13 +176,23 @@ func restart() -> void:
 	inky.run()
 
 
+## NEXT: back to the house to see the stars land and the next door open, then on into
+## the next level. After a first boss win it shows the new world being unlocked instead.
 func next_level() -> void:
-	Session.play_level(level + 1)
+	if Session.celebrate_world >= 0:
+		Session.open_levels(Levels.world_of(level))
+	elif not Session.last_result.is_empty() and not Levels.is_boss(level):
+		Session.auto_next = true
+		Session.open_house(Levels.world_of(level))
+	else:
+		Session.play_level(level + 1)
 
 
 func go_to_menu() -> void:
-	if level > 0:
-		Session.open_levels()
+	if level > 0 and Session.celebrate_world >= 0:
+		Session.open_levels(Levels.world_of(level))
+	elif level > 0:
+		Session.open_house(Levels.world_of(level))
 	else:
 		Session.open_menu()
 
@@ -658,8 +671,13 @@ func _win() -> void:
 		stars = 1 + (1 if ratio >= 0.5 else 0) + (1 if ratio >= 0.85 else 0)
 	won_stars = stars
 	if persist:
+		var prev := Save.stars_for(level)
 		Save.record_level(level, stars)
+		Session.last_result = {"level": level, "stars": stars, "prev": prev, "first": prev == 0}
+		if gen.boss_level and prev == 0 and level < Levels.COUNT:
+			Session.celebrate_world = Levels.world_of(level) + 1
 	inky.victory()
+	Music.jingle("win")
 	fx.burst(inky.position + Vector2(0, -40), Color("#ffc93c"), 30, 320.0)
 	Save.vibrate(60)
 	hud.show_level_complete(level, stars, drops, gen.droplets_total, gen.boss_level, level < Levels.COUNT)
@@ -676,6 +694,8 @@ func _update_world(delta: float) -> void:
 	var f := plan.blend(m)
 	tint.color = (Worlds.TIME_TINT[now.y] as Color).lerp(Worlds.TIME_TINT[nxt.y], f)
 	var w := now if f < 0.5 else nxt
+	if state == State.PLAYING or state == State.TITLE or state == State.FINISHER:
+		Music.play("boss" if gen.boss_level else Worlds.id(w.x), 1.6)
 	weather.set_state(String(Worlds.info(w.x)["weather"]), 1.0 if w.y == 2 else 0.0)
 	weather.advance(delta, camera.position.y)
 	if state != State.PLAYING:
@@ -731,6 +751,7 @@ func _finish_run() -> void:
 	elif persist:
 		new_best = Save.submit_run(meters, drops)
 	_set_state(State.OVER)
+	Music.jingle("lose")
 	var line := Narrator.game_over_line(death_reason, meters, new_best, Save.session_fails, run_time) if Save.narrator else ""
 	if level > 0:
 		hud.show_level_failed(level, level_progress(), drops, line, death_reason)

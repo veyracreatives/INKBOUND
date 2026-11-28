@@ -126,3 +126,86 @@ static func _squish(b: Button, s: float) -> void:
 	if not b.is_inside_tree():
 		return
 	b.create_tween().tween_property(b, "scale", Vector2(s, s), 0.08)
+
+
+## Five-pointed star drawn on any canvas item.
+static func draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var a := -PI * 0.5 + PI * k / 5.0
+		pts.append(c + Vector2(cos(a), sin(a)) * (r if k % 2 == 0 else r * 0.48))
+	ci.draw_colored_polygon(pts, col)
+
+
+## A star with a dark outline: gold when earned, pale when not.
+static func draw_star_badge(ci: CanvasItem, c: Vector2, r: float, earned: bool) -> void:
+	draw_star(ci, c, r * 1.42, INK_DARK)
+	draw_star(ci, c, r, GOLD if earned else Color(1, 1, 1, 0.55))
+
+
+## A golden padlock of height about 2 * r, centred on c.
+static func draw_lock(ci: CanvasItem, c: Vector2, r: float) -> void:
+	var body := Rect2(c + Vector2(-r * 0.8, -r * 0.15), Vector2(r * 1.6, r * 1.15))
+	ci.draw_arc(c + Vector2(0, -r * 0.2), r * 0.52, PI, TAU, 16, INK_DARK, r * 0.5, true)
+	ci.draw_arc(c + Vector2(0, -r * 0.2), r * 0.52, PI, TAU, 16, Color("#c9cbd6"), r * 0.24, true)
+	ci.draw_rect(body.grow(r * 0.14), INK_DARK)
+	ci.draw_rect(body, GOLD)
+	ci.draw_rect(Rect2(body.position + Vector2(0, body.size.y * 0.62), Vector2(body.size.x, body.size.y * 0.38)),
+		Color("#e0a92a"))
+	ci.draw_circle(c + Vector2(0, r * 0.3), r * 0.17, INK_DARK)
+	ci.draw_rect(Rect2(c + Vector2(-r * 0.07, r * 0.3), Vector2(r * 0.14, r * 0.38)), INK_DARK)
+
+
+## Text with a dark outline, centred horizontally on x.
+static func draw_text(ci: CanvasItem, text: String, center_x: float, baseline: float, font_size: int,
+		col: Color = Color.WHITE, outline: int = 0, weight: int = 900) -> void:
+	var f := font(weight)
+	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var p := Vector2(center_x - w * 0.5, baseline)
+	if outline > 0:
+		ci.draw_string_outline(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, outline, INK_DARK)
+	ci.draw_string(f, p, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, col)
+
+
+## Rounded, outlined plate like the menu buttons (for drawn, non-Button plaques).
+static func draw_plate(ci: CanvasItem, r: Rect2, bg: Color, pressed: bool = false) -> void:
+	ci.draw_style_box(_box(bg, pressed), r)
+
+
+static var _watercolor: ShaderMaterial
+static var _glow: Texture2D
+
+
+## Shared watercolour-on-paper material for the Blender house art.
+static func watercolor() -> ShaderMaterial:
+	if _watercolor == null:
+		var nz := FastNoiseLite.new()
+		nz.frequency = 0.012
+		nz.fractal_octaves = 4
+		var tex := ImageTexture.create_from_image(nz.get_seamless_image(256, 256))
+		_watercolor = ShaderMaterial.new()
+		_watercolor.shader = preload("res://ui/watercolor.gdshader")
+		_watercolor.set_shader_parameter("noise", tex)
+	return _watercolor
+
+
+## Soft round glow (white centre fading to clear), tinted when drawn.
+static func glow_texture() -> Texture2D:
+	if _glow == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		g.add_point(0.35, Color(1, 1, 1, 0.55))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		_glow = t
+	return _glow
+
+
+static func draw_glow(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	ci.draw_texture_rect(glow_texture(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)

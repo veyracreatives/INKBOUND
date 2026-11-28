@@ -21,6 +21,7 @@ boot_splash/show_image=false
 Save="*res://services/save.gd"
 Transition="*res://services/transition.gd"
 Session="*res://services/session.gd"
+Music="*res://services/music.gd"
 
 [display]
 

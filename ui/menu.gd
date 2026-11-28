@@ -46,6 +46,7 @@ var bubble_t := 0.0
 
 func _ready() -> void:
 	safe_top = UiKit.safe_top(get_viewport())
+	Music.play("menu")
 	_build_world()
 	_build_ui()
 
@@ -269,6 +270,9 @@ func _build_settings_sheet(root: Control) -> void:
 	vib_toggle = _setting_row(v, "Vibration", Save.vibration, func(on: bool) -> void:
 		Save.set_vibration(on)
 		Save.vibrate(30))
+	_setting_row(v, "Music", Save.music, func(on: bool) -> void:
+		Save.set_music(on)
+		Music.refresh())
 	narr_toggle = _setting_row(v, "Narrator jokes", Save.narrator, func(on: bool) -> void: Save.set_narrator(on))
 	tutorial_button = UiKit.secondary_button("SHOW TUTORIAL AGAIN", 32)
 	tutorial_button.custom_minimum_size = Vector2(540, 92)

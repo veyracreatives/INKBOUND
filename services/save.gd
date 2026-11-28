@@ -17,6 +17,7 @@ var tutorial_runs := 0
 var scarf := 0
 var vibration := true
 var narrator := true
+var music := true
 ## Best stars per finished level (level number -> 1..3).
 var level_stars := {}
 ## Failures in this app session only (not saved). Used by the narrator.
@@ -34,6 +35,7 @@ func _ready() -> void:
 		scarf = int(_cfg.get_value("style", "scarf", 0))
 		vibration = bool(_cfg.get_value("settings", "vibration", true))
 		narrator = bool(_cfg.get_value("settings", "narrator", true))
+		music = bool(_cfg.get_value("settings", "music", true))
 		var ls: Dictionary = _cfg.get_value("levels", "stars", {})
 		for k in ls:
 			level_stars[int(k)] = int(ls[k])
@@ -102,6 +104,11 @@ func set_narrator(on: bool) -> void:
 	_write()
 
 
+func set_music(on: bool) -> void:
+	music = on
+	_write()
+
+
 func reset_tutorial() -> void:
 	tutorial_runs = 0
 	_write()
@@ -120,5 +127,6 @@ func _write() -> void:
 	_cfg.set_value("style", "scarf", scarf)
 	_cfg.set_value("settings", "vibration", vibration)
 	_cfg.set_value("settings", "narrator", narrator)
+	_cfg.set_value("settings", "music", music)
 	_cfg.set_value("levels", "stars", level_stars)
 	_cfg.save(PATH)

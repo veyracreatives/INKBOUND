@@ -1,0 +1,131 @@
+extends Node
+## Background music: one looping track at a time with smooth crossfades, plus short
+## one-shot jingles (win / lose). Tracks live in assets/music/<id>.mp3 (made with
+## tools/audio/make_music.py). Missing tracks are simply skipped.
+## Looping tracks are repeated by crossfading their last seconds into a fresh start, so a
+## generated track that ends with a flourish or a fade still loops smoothly.
+
+const DIR := "res://assets/music/"
+const VOLUME_DB := -5.0
+const SILENT_DB := -40.0
+const JINGLES := ["win", "lose"]
+## Seconds of overlap when a looping track wraps around.
+const LOOP_FADE := 3.0
+
+var _players: Array[AudioStreamPlayer] = []
+var _active := 0
+var _jingle: AudioStreamPlayer
+var _current := ""
+var _streams := {}
+var _fades: Array[Tween] = [null, null]
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.volume_db = SILENT_DB
+		add_child(p)
+		_players.append(p)
+	_jingle = AudioStreamPlayer.new()
+	_jingle.volume_db = VOLUME_DB + 1.0
+	add_child(_jingle)
+
+
+## Crossfades to a looping track ("menu", "houses", a world id, "boss"). Same track: no-op.
+func play(id: String, fade: float = 0.9) -> void:
+	if id == _current:
+		return
+	_current = id
+	var stream := _stream(id, true)
+	_fade_out(_active, fade)
+	if stream == null or not Save.music:
+		return
+	_active = 1 - _active
+	var p := _players[_active]
+	p.stream = stream
+	p.volume_db = SILENT_DB
+	p.play()
+	_fade_to(_active, VOLUME_DB, fade)
+
+
+## Fades the music out (e.g. on a win or a fall) and plays a short jingle once.
+func jingle(id: String) -> void:
+	stop(0.35)
+	if not Save.music:
+		return
+	var stream := _stream(id, false)
+	if stream != null:
+		_jingle.stream = stream
+		_jingle.play()
+
+
+func stop(fade: float = 0.6) -> void:
+	_current = ""
+	_fade_out(_active, fade)
+
+
+## Quieter while the game is paused.
+func duck(on: bool) -> void:
+	if _current != "" and Save.music:
+		_fade_to(_active, VOLUME_DB - 12.0 if on else VOLUME_DB, 0.25)
+
+
+## Called when the music setting changes.
+func refresh() -> void:
+	var id := _current
+	_current = ""
+	if Save.music:
+		play(id if id != "" else "menu", 0.4)
+	else:
+		_fade_out(_active, 0.3)
+		_jingle.stop()
+
+
+func _stream(id: String, loop: bool) -> AudioStream:
+	if not _streams.has(id):
+		var path := DIR + id + ".mp3"
+		var s: AudioStream = load(path) if ResourceLoader.exists(path) else null
+		if s is AudioStreamMP3:
+			(s as AudioStreamMP3).loop = false
+		_streams[id] = s
+	return _streams[id]
+
+
+func _process(_delta: float) -> void:
+	if _current == "" or JINGLES.has(_current):
+		return
+	var p := _players[_active]
+	if not p.playing or p.stream == null:
+		return
+	var length := p.stream.get_length()
+	if length > LOOP_FADE * 3.0 and p.get_playback_position() >= length - LOOP_FADE - 0.5:
+		var stream := p.stream
+		var db := p.volume_db
+		_fade_out(_active, LOOP_FADE)
+		_active = 1 - _active
+		var q := _players[_active]
+		q.stream = stream
+		q.volume_db = SILENT_DB
+		q.play()
+		_fade_to(_active, db, LOOP_FADE * 0.6)
+
+
+func _fade_to(i: int, db: float, time: float) -> void:
+	if _fades[i] != null:
+		_fades[i].kill()
+	var tw := create_tween()
+	tw.tween_property(_players[i], "volume_db", db, time).set_trans(Tween.TRANS_SINE)
+	_fades[i] = tw
+
+
+func _fade_out(i: int, time: float) -> void:
+	var p := _players[i]
+	if not p.playing:
+		return
+	if _fades[i] != null:
+		_fades[i].kill()
+	var tw := create_tween()
+	tw.tween_property(p, "volume_db", SILENT_DB, time)
+	tw.tween_callback(p.stop)
+	_fades[i] = tw

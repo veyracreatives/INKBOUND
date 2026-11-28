@@ -154,18 +154,20 @@ func _build_ui() -> void:
 	title_box.add_child(sub)
 
 	best_pill = _label("", 32, UiKit.INK_DARK, 0)
-	best_pill.text = ("BEST  %d m" % Save.best) if Save.best > 0 else "NEW HERE? TAP PLAY!"
+	best_pill.text = "LEVEL %d   -   BEST %d m" % [Save.unlocked_level(), Save.best] if Save.best > 0 or Save.total_stars() > 0 else "NEW HERE? TAP PLAY!"
 	_place_center(best_pill, 0.06, Vector2(430, 64))
 	best_pill.offset_top += safe_top + 240.0
 	best_pill.offset_bottom += safe_top + 240.0
 	title_box.add_child(best_pill)
 
 	menu_box = _full(root)
-	var play := _goo_button("PLAY", 76, Color("#ff7a3d"), Vector2(440, 136), 0.71, 0.0)
+	var play := _goo_button("PLAY", 76, Color("#ff7a3d"), Vector2(440, 132), 0.665, 0.0)
 	play.pressed.connect(_on_play)
-	var style := _goo_button("STYLE", 44, Color("#9b6cf0"), Vector2(236, 108), 0.84, -132.0)
+	var endless := _goo_button("ENDLESS", 46, Color("#18b39a"), Vector2(330, 100), 0.775, 0.0)
+	endless.pressed.connect(_on_endless)
+	var style := _goo_button("STYLE", 44, Color("#9b6cf0"), Vector2(236, 100), 0.88, -132.0)
 	style.pressed.connect(open_style)
-	var settings := _goo_button("SETTINGS", 38, Color("#2f6fe4"), Vector2(236, 108), 0.84, 132.0)
+	var settings := _goo_button("SETTINGS", 38, Color("#2f6fe4"), Vector2(236, 100), 0.88, 132.0)
 	settings.pressed.connect(open_settings)
 	goo.add_target(best_pill, UiKit.GOLD)
 
@@ -313,7 +315,13 @@ func _show_toggle(b: Button) -> void:
 func _on_play() -> void:
 	inky.poke()
 	Save.vibrate(20)
-	Transition.go_to(GAME_SCENE)
+	Session.open_levels()
+
+
+func _on_endless() -> void:
+	inky.poke()
+	Save.vibrate(20)
+	Session.play_endless()
 
 
 func open_style() -> void:

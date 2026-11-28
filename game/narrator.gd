@@ -21,6 +21,11 @@ const ERASER := [
 	"The Eraser King sends his regards.",
 	"Never draw through an eraser. Ever.",
 ]
+const BOSS := [
+	"The boss is laughing. Loudly.",
+	"Watch the red circles. They are not decorations.",
+	"Bonk! Maybe dodge next time?",
+]
 const NEW_BEST := [
 	"A new record?! That was NOT supposed to happen!",
 	"Okay, okay. That was actually good.",
@@ -44,6 +49,8 @@ static func game_over_line(reason: String, meters: int, new_best: bool, fails: i
 			return _pick(BLOT)
 		"eraser":
 			return _pick(ERASER)
+		"boss":
+			return _pick(BOSS)
 	return _pick(FELL)
 
 

@@ -9,6 +9,7 @@ signal pause_pressed
 signal resume_pressed
 signal restart_pressed
 signal menu_pressed
+signal next_pressed
 
 var root: Control
 var play_ui: Control
@@ -24,6 +25,26 @@ var over_line: Label
 var over_score: Label
 var over_best: Label
 var over_drops: Label
+var banner: PanelContainer
+var banner_title: Label
+var banner_sub: Label
+var _banner_tween: Tween
+var level_box: Control
+var level_label: Label
+var level_bar: MeterBar
+var boss_box: Control
+var boss_label: Label
+var boss_bar: MeterBar
+var hearts_ui: HeartsUI
+var over_menu_btn: Button
+var complete_ui: Control
+var complete_card: PanelContainer
+var complete_title: Label
+var complete_sub: Label
+var complete_stars: StarsUI
+var complete_detail: Label
+var next_btn: Button
+var level := 0
 var safe_top := 0.0
 var mode := ""
 
@@ -39,14 +60,16 @@ func _ready() -> void:
 	_build_play()
 	_build_pause()
 	_build_over()
+	_build_complete()
 	set_mode("title", 0)
 
 
 func set_mode(m: String, best: int) -> void:
 	mode = m
-	play_ui.visible = m == "playing" or m == "paused" or m == "dying"
+	play_ui.visible = m == "playing" or m == "paused" or m == "dying" or m == "finisher"
 	pause_ui.visible = m == "paused"
 	over_ui.visible = m == "over"
+	complete_ui.visible = m == "won"
 	pause_button.disabled = m != "playing"
 
 
@@ -57,8 +80,81 @@ func update_play(score: int, ink_frac: float, tip: String) -> void:
 		tip_label.text = tip
 
 
+## Switches the top of the HUD between endless (meters), level (progress) and boss (health + hearts).
+func configure_run(lvl: int, boss: bool, boss_name: String, hearts: int) -> void:
+	level = lvl
+	score_label.visible = lvl == 0
+	level_box.visible = lvl > 0 and not boss
+	boss_box.visible = boss
+	hearts_ui.visible = boss
+	hearts_ui.max_count = hearts
+	hearts_ui.count = hearts
+	level_label.text = "LEVEL %d" % lvl
+	boss_label.text = boss_name
+	over_menu_btn.text = "LEVELS" if lvl > 0 else "MAIN MENU"
+
+
+func update_level(progress: float, boss_health: float) -> void:
+	level_bar.value = progress
+	boss_bar.value = boss_health
+
+
+func set_hearts(n: int) -> void:
+	hearts_ui.set_count(n)
+
+
+func show_level_complete(lvl: int, stars: int, drops: int, total: int, boss: bool, has_next: bool) -> void:
+	complete_title.text = "BOSS DEFEATED!" if boss else "LEVEL COMPLETE!"
+	complete_sub.text = "LEVEL %d  -  %s" % [lvl, Levels.world_title(lvl)]
+	if boss:
+		complete_detail.text = "Hearts left: %d   -   New world unlocked!" % stars if lvl < Levels.COUNT else "You beat the Eraser King!"
+	else:
+		complete_detail.text = "Ink drops: %d / %d" % [drops, total]
+	next_btn.visible = has_next
+	complete_stars.play(stars)
+	_pop(complete_card)
+
+
+func show_level_failed(lvl: int, progress: float, drops: int, line: String, reason: String) -> void:
+	show_game_over(0, 0, drops, false, line, reason)
+	over_score.text = "%d%%" % int(progress * 100.0)
+	over_best.text = "LEVEL %d" % lvl
+	over_best.add_theme_color_override("font_color", UiKit.INK_DARK)
+
+
+func _pop(card: Control) -> void:
+	card.pivot_offset = card.size * 0.5
+	card.scale = Vector2(0.85, 0.85)
+	card.modulate.a = 0.0
+	var tw := card.create_tween().set_parallel(true)
+	tw.tween_property(card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(card, "modulate:a", 1.0, 0.2)
+
+
 func ink_empty() -> void:
 	ink_bar.shake()
+
+
+## "Entering a new world" ribbon that drops in, waits, and slides away.
+func show_world_banner(title: String, subtitle: String) -> void:
+	banner_title.text = title
+	banner_sub.text = subtitle
+	banner.visible = true
+	banner.reset_size()
+	banner.offset_left = -banner.size.x * 0.5
+	banner.offset_right = banner.size.x * 0.5
+	banner.pivot_offset = banner.size * 0.5
+	banner.modulate.a = 0.0
+	banner.scale = Vector2(0.7, 0.7)
+	if _banner_tween != null:
+		_banner_tween.kill()
+	_banner_tween = banner.create_tween()
+	_banner_tween.set_parallel(true)
+	_banner_tween.tween_property(banner, "modulate:a", 1.0, 0.25)
+	_banner_tween.tween_property(banner, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_banner_tween.chain().tween_interval(2.0)
+	_banner_tween.chain().tween_property(banner, "modulate:a", 0.0, 0.4)
+	_banner_tween.chain().tween_callback(func() -> void: banner.visible = false)
 
 
 func show_game_over(meters: int, best: int, drops: int, new_best: bool, line: String, reason: String) -> void:
@@ -67,6 +163,8 @@ func show_game_over(meters: int, best: int, drops: int, new_best: bool, line: St
 			over_title.text = "Splat!"
 		"eraser":
 			over_title.text = "Erased!"
+		"boss":
+			over_title.text = "Bonk!"
 		_:
 			over_title.text = "You fell!"
 	over_line.text = "“%s”" % line
@@ -95,10 +193,47 @@ func _build_play() -> void:
 	_place_wide(score_label, 0.0, safe_top + 14.0, safe_top + 118.0)
 	play_ui.add_child(score_label)
 
+	level_box = Control.new()
+	level_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place_center(level_box, 0.0, Vector2(250, 90))
+	level_box.offset_top += safe_top + 70.0
+	level_box.offset_bottom += safe_top + 70.0
+	play_ui.add_child(level_box)
+	level_label = _label("LEVEL 1", 40, Color.WHITE, 12)
+	level_label.position = Vector2(0, -8)
+	level_label.size = Vector2(250, 50)
+	level_box.add_child(level_label)
+	level_bar = MeterBar.new()
+	level_bar.show_flag = true
+	level_bar.fill = UiKit.GOLD
+	level_bar.position = Vector2(20, 48)
+	level_bar.size = Vector2(196, 26)
+	level_box.add_child(level_bar)
+
+	boss_box = Control.new()
+	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place_center(boss_box, 0.0, Vector2(300, 90))
+	boss_box.offset_top += safe_top + 70.0
+	boss_box.offset_bottom += safe_top + 70.0
+	play_ui.add_child(boss_box)
+	boss_label = _label("BOSS", 32, Color.WHITE, 10)
+	boss_label.position = Vector2(0, -6)
+	boss_label.size = Vector2(300, 44)
+	boss_box.add_child(boss_label)
+	boss_bar = MeterBar.new()
+	boss_bar.fill = Color("#ff4d6d")
+	boss_bar.position = Vector2(0, 44)
+	boss_bar.size = Vector2(300, 28)
+	boss_box.add_child(boss_bar)
 	ink_bar = InkBar.new()
 	ink_bar.position = Vector2(22, safe_top + 34.0)
 	ink_bar.size = Vector2(220, 52)
 	play_ui.add_child(ink_bar)
+
+	hearts_ui = HeartsUI.new()
+	hearts_ui.position = Vector2(26, safe_top + 92.0)
+	hearts_ui.size = Vector2(160, 44)
+	play_ui.add_child(hearts_ui)
 
 	pause_button = UiKit.secondary_button("II", 40)
 	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -115,6 +250,31 @@ func _build_play() -> void:
 	tip_label.offset_left = 40.0
 	tip_label.offset_right = -40.0
 	play_ui.add_child(tip_label)
+
+	banner = PanelContainer.new()
+	var bs := StyleBoxFlat.new()
+	bs.bg_color = Color(UiKit.INK_DARK, 0.88)
+	bs.set_corner_radius_all(36)
+	bs.set_border_width_all(5)
+	bs.border_color = UiKit.GOLD
+	bs.content_margin_left = 40
+	bs.content_margin_right = 40
+	bs.content_margin_top = 14
+	bs.content_margin_bottom = 18
+	bs.anti_aliasing = true
+	banner.add_theme_stylebox_override("panel", bs)
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place_center(banner, 0.4, Vector2(520, 130))
+	banner.visible = false
+	play_ui.add_child(banner)
+	var bv := VBoxContainer.new()
+	bv.add_theme_constant_override("separation", 0)
+	bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.add_child(bv)
+	banner_sub = _label("", 26, UiKit.GOLD, 0)
+	bv.add_child(banner_sub)
+	banner_title = _label("", 44, Color.WHITE, 10)
+	bv.add_child(banner_title)
 
 
 func _build_pause() -> void:
@@ -169,11 +329,58 @@ func _build_over() -> void:
 	retry.pressed.connect(func() -> void: restart_pressed.emit())
 	over_ui.add_child(retry)
 	var menu := UiKit.secondary_button("MAIN MENU", 40)
+	over_menu_btn = menu
 	_place_center(menu, 0.8, Vector2(340, 96))
 	menu.offset_top += 130.0
 	menu.offset_bottom += 130.0
 	menu.pressed.connect(func() -> void: menu_pressed.emit())
 	over_ui.add_child(menu)
+
+
+func _build_complete() -> void:
+	complete_ui = _dim(root, 0.45)
+	complete_card = PanelContainer.new()
+	complete_card.add_theme_stylebox_override("panel", UiKit.card_style())
+	_place_center(complete_card, 0.4, Vector2(620, 520))
+	complete_ui.add_child(complete_card)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	complete_card.add_child(v)
+	complete_title = _label("LEVEL COMPLETE!", 56, UiKit.ORANGE, 10)
+	v.add_child(complete_title)
+	complete_sub = _label("", 30, UiKit.PURPLE, 0)
+	complete_sub.add_theme_font_override("font", UiKit.font(800))
+	v.add_child(complete_sub)
+	complete_stars = StarsUI.new()
+	complete_stars.custom_minimum_size = Vector2(440, 170)
+	v.add_child(complete_stars)
+	complete_detail = _label("", 30, UiKit.MUTED, 0)
+	complete_detail.add_theme_font_override("font", UiKit.font(700))
+	complete_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	complete_detail.custom_minimum_size = Vector2(540, 0)
+	v.add_child(complete_detail)
+
+	next_btn = UiKit.primary_button("NEXT LEVEL", 60)
+	_place_center(next_btn, 0.77, Vector2(480, 136))
+	next_btn.pressed.connect(func() -> void: next_pressed.emit())
+	complete_ui.add_child(next_btn)
+	var retry := UiKit.secondary_button("RETRY", 40)
+	_place_center(retry, 0.77, Vector2(230, 96))
+	retry.offset_left -= 125.0
+	retry.offset_right -= 125.0
+	retry.offset_top += 128.0
+	retry.offset_bottom += 128.0
+	retry.pressed.connect(func() -> void: restart_pressed.emit())
+	complete_ui.add_child(retry)
+	var levels := UiKit.secondary_button("LEVELS", 40)
+	_place_center(levels, 0.77, Vector2(230, 96))
+	levels.offset_left += 125.0
+	levels.offset_right += 125.0
+	levels.offset_top += 128.0
+	levels.offset_bottom += 128.0
+	levels.pressed.connect(func() -> void: menu_pressed.emit())
+	complete_ui.add_child(levels)
 
 
 # ------------------------------------------------------------------ helpers

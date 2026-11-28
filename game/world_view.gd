@@ -54,10 +54,15 @@ func _draw() -> void:
 	var target_id: int = main.target_id
 	var playing: bool = main.is_playing()
 
-	for isl in gen.islands:
+	# Far (higher) islands first, so nearer islands overlap their hanging cliffs.
+	for i in range(gen.islands.size() - 1, -1, -1):
+		var isl := gen.islands[i]
 		if isl.bottom() < top or isl.top() > bottom:
 			continue
-		_draw_island(isl, playing and isl.id == target_id)
+		if isl.texture != null:
+			_draw_sprite_island(isl, playing and isl.id == target_id)
+		else:
+			_draw_island(isl, playing and isl.id == target_id)
 	for hz in gen.hazards:
 		if hz.type == Hazard.Type.ERASER and hz.pos.y > top and hz.pos.y < bottom:
 			_draw_rail(hz)
@@ -74,6 +79,34 @@ func _draw() -> void:
 				_draw_eraser(hz, inky_pos)
 	if playing:
 		_draw_pen(track, gen, target_id)
+
+
+func _draw_sprite_island(isl: Island, is_target: bool) -> void:
+	var r := isl.sprite_rect
+	if isl.flip:
+		# Mirror in place: a negative-size rect would be drawn shifted by its width.
+		draw_set_transform(Vector2(r.end.x, r.position.y), 0.0, Vector2(-1.0, 1.0))
+		draw_texture_rect(isl.texture, Rect2(Vector2.ZERO, r.size), false)
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_texture_rect(isl.texture, r, false)
+	var w := Worlds.info(isl.world)
+	var band: Color = w["band"]
+	var dash: Color = w["road"]
+	draw_polyline(isl.road, band, 34.0, true)
+	for k in range(0, isl.road.size() - 1, 2):
+		draw_line(isl.road[k], isl.road[k + 1], dash, 4.5, true)
+	_draw_pad(isl, is_target, dash)
+
+
+func _draw_pad(isl: Island, is_target: bool, ring: Color) -> void:
+	var e := isl.entry()
+	draw_circle(e, 24.0, Color(1, 1, 1, 0.22))
+	draw_arc(e, 24.0, 0.0, TAU, 28, ring, 3.0, true)
+	if is_target:
+		var pulse := 0.5 + 0.5 * sin(time * 6.0)
+		draw_arc(e, 32.0 + 12.0 * pulse, 0.0, TAU, 36, Color(GOLD, 1.0 - 0.6 * pulse), 6.0, true)
+		draw_circle(e, 12.0, Color(GOLD, 0.85))
 
 
 func _draw_island(isl: Island, is_target: bool) -> void:

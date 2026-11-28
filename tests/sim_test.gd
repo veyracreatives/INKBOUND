@@ -43,7 +43,7 @@ func _run_all() -> void:
 		failures.append("good bot should usually pass 20 islands")
 	for s in [11, 22, 33]:
 		_bot_run(s, false)
-
+	_test_levels()
 	if failures.is_empty():
 		print("RESULT: PASS")
 		quit(0)
@@ -54,7 +54,8 @@ func _run_all() -> void:
 		quit(1)
 
 
-func _start(seed_value: int) -> void:
+func _start(seed_value: int, lvl: int = 0) -> void:
+	main.level = lvl
 	main.new_run(seed_value)
 	main.state = main.State.TITLE
 	main.start_playing()
@@ -79,16 +80,16 @@ func _test_connect_and_redraw() -> void:
 	main.begin_stroke(end + Vector2(300, 300))
 	if main.drawing:
 		failures.append("touch far from the pen should not start a stroke")
-	# Draw 120 px straight up, then release.
+	# Draw 120 px sideways (staying off the next island), then release.
 	main.begin_stroke(end + Vector2(10, 10))
-	_drag_to(end + Vector2(0, -120))
+	_drag_to(end + Vector2(-120, 0))
 	main.end_stroke()
 	var len_after_draw := track.length()
 	var ink_after_draw: float = main.ink
 	if ink_after_draw > Tuning.INK_MAX - 100.0:
 		failures.append("drawing should spend ink")
 	# Touch the middle of that ink: it is cut there and the rest refunded.
-	main.begin_stroke(end + Vector2(0, -60))
+	main.begin_stroke(end + Vector2(-60, 0))
 	main.end_stroke()
 	if track.length() >= len_after_draw - 30.0:
 		failures.append("redraw should cut the ink ahead")
@@ -102,6 +103,23 @@ func _test_connect_and_redraw() -> void:
 	if main.target_id != before_target + 1 or not isl.connected:
 		failures.append("drawing to the landing pad should connect the island")
 	print("connect/redraw: ok=%s target=%d" % [main.target_id == before_target + 1, main.target_id])
+
+
+func _test_levels() -> void:
+	for lvl in [1, 5, 9]:
+		var wins := 0
+		for s in [101, 202, 303]:
+			if _bot_run(s + lvl, true, lvl)["won"]:
+				wins += 1
+		if wins == 0:
+			failures.append("bot should be able to finish level %d" % lvl)
+	var boss_wins := 0
+	for s in [7, 8, 9, 10]:
+		if _bot_run(s, true, 10)["won"]:
+			boss_wins += 1
+	print("boss level 10: bot won %d/4" % boss_wins)
+	if boss_wins == 0:
+		failures.append("bot should be able to beat the level 10 boss at least once")
 
 
 func _drag_to(p: Vector2) -> void:
@@ -120,8 +138,8 @@ func _drag_to(p: Vector2) -> void:
 
 ## Plays a run like a careful player: waits until the road end is near, then
 ## draws around hazards (and through droplets if use_drops).
-func _bot_run(seed_value: int, use_drops: bool) -> Dictionary:
-	_start(seed_value)
+func _bot_run(seed_value: int, use_drops: bool, lvl: int = 0) -> Dictionary:
+	_start(seed_value, lvl)
 	var t := 0.0
 	var plan := PackedVector2Array()
 	var plan_i := 0
@@ -129,7 +147,7 @@ func _bot_run(seed_value: int, use_drops: bool) -> Dictionary:
 	var finger := Vector2.ZERO
 	var min_ink := Tuning.INK_MAX
 	var last_plan := PackedVector2Array()
-	while main.is_playing() and t < 300.0:
+	while main.is_active() and t < 300.0:
 		var track: Track = main.track
 		if plan.is_empty() and not main.drawing:
 			var remaining: float = track.length() - main.inky_d
@@ -137,6 +155,10 @@ func _bot_run(seed_value: int, use_drops: bool) -> Dictionary:
 				plan = _plan(use_drops)
 				last_plan = plan
 				plan_i = 1
+				if plan.is_empty():
+					main.tick(DT)
+					t += DT
+					continue
 				hold = 0.0
 				finger = plan[0]
 				main.begin_stroke(finger)
@@ -170,6 +192,10 @@ func _bot_run(seed_value: int, use_drops: bool) -> Dictionary:
 			if hz.pos.distance_to(ip) < 120.0:
 				print("  died at %s, blot at %s r=%.0f, last plan=%s" % [ip, hz.pos, hz.radius, last_plan])
 	var islands: int = main.target_id - 1
+	if lvl > 0:
+		print("level %d seed=%d: %s after %.0fs, islands %d/%d, hearts=%d, won=%s" % [lvl, seed_value,
+			main.death_reason if main.death_reason != "" else "finished", t, islands, main.gen.goal_id, main.hearts, main.is_won()])
+		return {"islands": islands, "reason": main.death_reason, "won": main.is_won()}
 	print("bot seed=%d drops=%s: %s after %.0fs, %d islands, %d m, droplets=%d, lowest ink=%d, speed=%d" % [
 		seed_value, use_drops, main.death_reason if main.death_reason != "" else "alive",
 		t, islands, main.score(), main.drops, min_ink, main.speed])
@@ -178,7 +204,12 @@ func _bot_run(seed_value: int, use_drops: bool) -> Dictionary:
 
 func _plan(use_drops: bool) -> PackedVector2Array:
 	var a: Vector2 = main.track.end_point()
+	var boss: Boss = main.boss
+	if main.gen.boss_level and boss.is_vulnerable() and main.track.last_road_owner() == main.gen.goal_id:
+		return PackedVector2Array([a, boss.hit_point()])
 	var isl: Island = main.gen.get_island(main.target_id)
+	if isl == null:
+		return PackedVector2Array()
 	var b := isl.road[2]
 	var way: Array[Vector2] = []
 	var gen: WorldGen = main.gen

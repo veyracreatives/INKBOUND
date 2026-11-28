@@ -11,23 +11,53 @@ const PAPERS := [
 	[Color("#fffbe8"), Color("#efe0a8")],
 ]
 
+## y of the first island's entry; distances (meters) are measured from here.
+const START_Y := 140.0
+
 var rng := RandomNumberGenerator.new()
+var plan := WorldPlan.new()
+## Debug/testing: begin the run this many worlds into the plan.
+var start_world_offset := 0
+## Debug/testing: mirror every island (to check mirrored drawing lines up).
+var debug_force_flip := false
+## Level mode (0 = endless). The run ends at island goal_id.
+var level := 0
+var goal_id := -1
+var boss_level := false
+## Drops placed this run (for level stars).
+var droplets_total := 0
 var islands: Array[Island] = []
 var hazards: Array[Hazard] = []
 var droplets: Array[Droplet] = []
 var next_id := 0
+var _last_file := ""
 
 
 func reset(seed_value: int) -> void:
 	rng.seed = seed_value
+	plan.reset(seed_value, start_world_offset)
+	droplets_total = 0
+	goal_id = -1
+	boss_level = false
+	if level > 0:
+		plan.fixed = Vector2i(Levels.world_of(level), Levels.time_of(level))
+		goal_id = Levels.islands(level)
+		boss_level = Levels.is_boss(level)
 	islands.clear()
 	hazards.clear()
 	droplets.clear()
 	next_id = 0
+	_last_file = ""
 	_add_island(null)
 
 
+func meters_at(y: float) -> float:
+	return (START_Y - y) * Tuning.METERS_PER_PX
+
+
 func difficulty(island_id: int) -> float:
+	if level > 0:
+		return clampf(Levels.difficulty(level) + island_id * 0.015, 0.0, 1.0)
 	return clampf((island_id - 2) / Tuning.DIFFICULTY_ISLANDS, 0.0, 1.0)
 
 
@@ -44,7 +74,7 @@ func get_island(island_id: int) -> Island:
 
 ## Generates islands until the world reaches up to y_top.
 func ensure_until(y_top: float) -> void:
-	while last().top() > y_top:
+	while last().top() > y_top and (goal_id < 0 or last().id < goal_id):
 		_add_island(last())
 
 
@@ -68,6 +98,103 @@ func cull_below(y: float, keep_id: int) -> void:
 
 
 func _add_island(prev: Island) -> void:
+	if IslandArt.available():
+		_add_sprite_island(prev)
+	else:
+		_add_drawn_island(prev)
+
+
+## Island built from a Blender-rendered sprite of the current world.
+func _add_sprite_island(prev: Island) -> void:
+	var isl := Island.new()
+	isl.id = next_id
+	next_id += 1
+	var d := difficulty(isl.id)
+	var a := Vector2(Tuning.WORLD_WIDTH * 0.5, START_Y)
+	var desired_x := a.x
+	var gap := 0.0
+	if prev != null:
+		a = prev.exit()
+		gap = lerpf(110.0, 235.0, d) + rng.randf_range(-20.0, 40.0)
+		desired_x = clampf(a.x + rng.randf_range(-1.0, 1.0) * lerpf(110.0, 250.0, d), 120.0, Tuning.WORLD_WIDTH - 120.0)
+	var world_now := plan.at(meters_at(a.y - gap - 200.0))
+	isl.world = world_now.x
+	var wid := Worlds.id(isl.world)
+	var art: Dictionary
+	isl.goal = isl.id == goal_id
+	isl.arena = isl.goal and boss_level
+	if prev == null or isl.arena:
+		art = IslandArt.start(wid)
+	else:
+		var pool := IslandArt.variants(wid)
+		art = pool[rng.randi() % pool.size()]
+		if String(art["file"]) == _last_file and pool.size() > 1:
+			art = pool[(pool.find(art) + 1) % pool.size()]
+	_last_file = String(art["file"])
+	var sc := 1.0 if prev == null else rng.randf_range(lerpf(0.98, 0.86, d), lerpf(1.08, 0.96, d))
+	if isl.arena:
+		sc = 0.8
+	isl.flip = prev != null and (rng.randf() < 0.5 or debug_force_flip)
+	var size := Vector2(float(art["size"][0]), float(art["size"][1])) * sc
+	var local := PackedVector2Array()
+	for p in art["poly"]:
+		var v := Vector2(float(p[0]), float(p[1])) * sc
+		if isl.flip:
+			v.x = size.x - v.x
+		local.append(v)
+	var lo := local[0]
+	var hi := local[0]
+	for v in local:
+		lo = lo.min(v)
+		hi = hi.max(v)
+	var wl := hi.x - lo.x
+	var cxl := (lo.x + hi.x) * 0.5
+	# Horizontal placement: road strip near the desired entry, island kept on screen.
+	var ox := desired_x - cxl + rng.randf_range(-0.12, 0.12) * wl
+	ox = clampf(ox, 10.0 - lo.x, Tuning.WORLD_WIDTH - 10.0 - hi.x)
+	var corridor := wl * (0.15 if prev == null else 0.2)
+	var entry_lx := clampf(desired_x - ox, cxl - corridor, cxl + corridor)
+	var span_e := _span_at(local, entry_lx)
+	# The next island's cliff hangs below its top, so the gap is measured to the cliff bottom.
+	var cliff := size.y - span_e.y
+	var entry_y := a.y - gap - cliff if prev != null else START_Y
+	var oy := entry_y - (span_e.y - 26.0)
+	var exit_lx := cxl + rng.randf_range(-corridor, corridor)
+	var span_x := _span_at(local, exit_lx)
+	var origin := Vector2(ox, oy)
+	var entry := Vector2(entry_lx, span_e.y - 26.0) + origin
+	var exit := Vector2(exit_lx, span_x.x + 26.0) + origin
+	isl.polygon = PackedVector2Array()
+	for v in local:
+		isl.polygon.append(v + origin)
+	isl.sprite_rect = Rect2(origin, size)
+	isl.texture = IslandArt.texture(String(art["file"]))
+	isl.half = (hi - lo) * 0.5
+	isl.center = (lo + hi) * 0.5 + origin
+	isl.road = _road(entry, exit, entry.y - exit.y, cxl + ox, wl * 0.95)
+	islands.append(isl)
+	if prev != null:
+		_fill_gap(prev, isl, d, cliff)
+		if rng.randf() < 0.6 and isl.road.size() > 6:
+			var dp := Droplet.new()
+			dp.pos = isl.road[rng.randi_range(2, isl.road.size() - 3)]
+			dp.phase = rng.randf() * TAU
+			droplets.append(dp)
+			droplets_total += 1
+
+
+## Top and bottom (y) of a polygon along a vertical line at x.
+static func _span_at(poly: PackedVector2Array, x: float) -> Vector2:
+	var seg := PackedVector2Array([Vector2(x, -100000.0), Vector2(x, 100000.0)])
+	var hits := Geometry2D.intersect_polyline_with_polygon(seg, poly)
+	if hits.is_empty():
+		return Vector2.ZERO
+	var piece: PackedVector2Array = hits[0]
+	return Vector2(minf(piece[0].y, piece[piece.size() - 1].y), maxf(piece[0].y, piece[piece.size() - 1].y))
+
+
+## Procedural fallback island (used if the sprite set is missing).
+func _add_drawn_island(prev: Island) -> void:
 	var isl := Island.new()
 	isl.id = next_id
 	next_id += 1
@@ -180,15 +307,22 @@ func _decorate(isl: Island) -> void:
 		})
 
 
-func _fill_gap(prev: Island, isl: Island, d: float) -> void:
+## Places drops and hazards in the open air between two islands
+## (below the next island's hanging cliff, if it has one).
+func _fill_gap(prev: Island, isl: Island, d: float, cliff: float = 0.0) -> void:
 	var a := prev.exit()
-	var b := isl.entry()
+	var b := isl.entry() + Vector2(0.0, cliff)
 	var ab := b - a
 	var gap_len := ab.length()
 	var perp := Vector2(-ab.y, ab.x).normalized()
 	var has_blot := false
 	var blot_pos := Vector2.ZERO
-	if isl.id >= Tuning.BLOT_FROM_ISLAND and gap_len > 230.0 and rng.randf() < lerpf(0.3, 0.7, d):
+	var blot_ok := isl.id >= Tuning.BLOT_FROM_ISLAND
+	var eraser_ok := isl.id >= Tuning.ERASER_FROM_ISLAND
+	if level > 0:
+		blot_ok = level >= 2 and isl.id >= 2 and not boss_level
+		eraser_ok = level >= 4 and isl.id >= 3 and not boss_level
+	if blot_ok and gap_len > 200.0 and rng.randf() < lerpf(0.3, 0.7, d):
 		var hz := Hazard.new()
 		hz.type = Hazard.Type.BLOT
 		hz.radius = rng.randf_range(28.0, 36.0 + 10.0 * d)
@@ -197,7 +331,7 @@ func _fill_gap(prev: Island, isl: Island, d: float) -> void:
 		hazards.append(hz)
 		has_blot = true
 		blot_pos = hz.pos
-	if isl.id >= Tuning.ERASER_FROM_ISLAND and absf(ab.y) > 250.0 and rng.randf() < lerpf(0.2, 0.55, d):
+	if eraser_ok and absf(ab.y) > 230.0 and rng.randf() < lerpf(0.2, 0.55, d):
 		var ez := Hazard.new()
 		ez.type = Hazard.Type.ERASER
 		var t := 0.5
@@ -214,7 +348,8 @@ func _fill_gap(prev: Island, isl: Island, d: float) -> void:
 		ez.dir = 1.0 if rng.randf() < 0.5 else -1.0
 		ez.update(0.0)
 		hazards.append(ez)
-	var count := 1 + (1 if rng.randf() < 0.55 + 0.3 * d else 0)
+	var count := 1 + (1 if rng.randf() < 0.55 + 0.3 * d else 0) + (1 if boss_level else 0)
+	droplets_total += count
 	for k in count:
 		var dp := Droplet.new()
 		var side := -1.0 if rng.randf() < 0.5 else 1.0

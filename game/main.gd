@@ -2,14 +2,21 @@ extends Node2D
 ## INKBOUND core loop.
 ## Inky runs along one Track. Each island brings a printed road; the player
 ## extends the track across the gaps by drawing ink with one finger.
+## Two modes: endless (Session.mode == "endless") and levels with a finish line,
+## where every 10th level is a boss fight.
 
-enum State { TITLE, PLAYING, PAUSED, DYING, OVER }
+enum State { TITLE, PLAYING, PAUSED, DYING, OVER, FINISHER, WON }
 
 const DEATH_SCREEN_DELAY := 0.9
+const BOSS_HEARTS := 3
+const FINISHER_JUMP := 0.75
+const FINISHER_TOTAL := 2.8
 
 var state := State.TITLE
 ## Tests turn this off so they don't write the player's save file.
 var persist := true
+## Level being played (0 = endless).
+var level := 0
 
 var gen := WorldGen.new()
 var track := Track.new()
@@ -31,24 +38,46 @@ var death_timer := 0.0
 var nib_hint := 0.0
 var last_dir := Vector2.UP
 
+# Boss fight state.
+var hearts := 0
+var invuln := 0.0
+var boss_connected := false
+var boss_damaged_upto := 0
+var finisher_t := 0.0
+var finisher_from := Vector2.ZERO
+var finisher_hit := false
+var shake := 0.0
+var won_stars := 0
+
 var camera: Camera2D
 var world: WorldView
+var boss: Boss
 var inky: Inky
 var fx: Fx
 var background: Background
 var hud: Hud
+var weather: Weather
+var tint: CanvasModulate
+var current_segment := -1
+var banner_delay := 0.0
 
 
 func _ready() -> void:
 	randomize()
+	level = Session.level if Session.is_level() else 0
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -10
 	add_child(bg_layer)
 	background = Background.new()
 	bg_layer.add_child(background)
+	background.plan = gen.plan
+	tint = CanvasModulate.new()
+	add_child(tint)
 	world = WorldView.new()
 	world.main = self
 	add_child(world)
+	boss = Boss.new()
+	add_child(boss)
 	inky = Inky.new()
 	add_child(inky)
 	fx = Fx.new()
@@ -56,6 +85,11 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	add_child(camera)
 	camera.make_current()
+	var weather_layer := CanvasLayer.new()
+	weather_layer.layer = 1
+	add_child(weather_layer)
+	weather = Weather.new()
+	weather_layer.add_child(weather)
 	hud = Hud.new()
 	add_child(hud)
 	hud.play_pressed.connect(start_playing)
@@ -63,6 +97,7 @@ func _ready() -> void:
 	hud.resume_pressed.connect(resume)
 	hud.restart_pressed.connect(restart)
 	hud.menu_pressed.connect(go_to_menu)
+	hud.next_pressed.connect(next_level)
 	new_run(randi())
 	_set_state(State.TITLE)
 	start_playing()
@@ -75,6 +110,7 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- run control
 
 func new_run(seed_value: int) -> void:
+	gen.level = level
 	gen.reset(seed_value)
 	gen.ensure_until(-2400.0)
 	track.clear()
@@ -84,7 +120,7 @@ func new_run(seed_value: int) -> void:
 	first.connected = true
 	target_id = 1
 	inky_d = 0.0
-	speed = Tuning.SPEED_START
+	speed = _speed_for(0.0)
 	ink = Tuning.INK_MAX
 	drawing = false
 	start_y = track.sample(0.0).y
@@ -97,6 +133,20 @@ func new_run(seed_value: int) -> void:
 	inky.reset(track.sample(0.0))
 	fx.clear()
 	camera.position = Vector2(Tuning.WORLD_WIDTH * 0.5, _camera_target_y())
+	camera.offset = Vector2.ZERO
+	current_segment = -1
+	banner_delay = 0.7
+	if weather != null:
+		weather.flakes.clear()
+	hearts = BOSS_HEARTS if gen.boss_level else 0
+	invuln = 0.0
+	boss_connected = false
+	boss_damaged_upto = 0
+	shake = 0.0
+	boss.visible = gen.boss_level
+	if gen.boss_level:
+		boss.setup(Levels.boss(level), self, Levels.world_of(level))
+	hud.configure_run(level, gen.boss_level, boss.boss_name() if gen.boss_level else "", hearts)
 
 
 func start_playing() -> void:
@@ -123,20 +173,42 @@ func restart() -> void:
 	inky.run()
 
 
+func next_level() -> void:
+	Session.play_level(level + 1)
+
+
 func go_to_menu() -> void:
-	Transition.go_to("res://scenes/menu.tscn")
+	if level > 0:
+		Session.open_levels()
+	else:
+		Session.open_menu()
 
 
 func is_playing() -> bool:
 	return state == State.PLAYING
 
 
+## Playing or in the boss finishing move (used by tests).
+func is_active() -> bool:
+	return state == State.PLAYING or state == State.FINISHER
+
+
 func is_over() -> bool:
 	return state == State.OVER
 
 
+func is_won() -> bool:
+	return state == State.WON
+
+
 func score() -> int:
 	return int(progress * Tuning.METERS_PER_PX)
+
+
+func level_progress() -> float:
+	if gen.goal_id <= 0:
+		return 0.0
+	return clampf(float(target_id - 1) / float(gen.goal_id), 0.0, 1.0)
 
 
 func show_guide() -> bool:
@@ -147,9 +219,15 @@ func _set_state(s: State) -> void:
 	state = s
 	var names := {
 		State.TITLE: "title", State.PLAYING: "playing", State.PAUSED: "paused",
-		State.DYING: "dying", State.OVER: "over",
+		State.DYING: "dying", State.OVER: "over", State.FINISHER: "finisher", State.WON: "won",
 	}
 	hud.set_mode(names[s], Save.best)
+
+
+func _speed_for(prog: float) -> float:
+	if level > 0:
+		return minf(Tuning.SPEED_MAX, Tuning.SPEED_START + Levels.speed_bonus(level) + prog * Tuning.SPEED_GAIN * 0.5)
+	return minf(Tuning.SPEED_MAX, Tuning.SPEED_START + prog * Tuning.SPEED_GAIN)
 
 
 # ---------------------------------------------------------------- frame update
@@ -163,8 +241,16 @@ func tick(delta: float) -> void:
 		State.DYING:
 			death_timer += delta
 			inky.advance(delta)
+			if gen.boss_level:
+				boss.step(delta)
 			if death_timer >= DEATH_SCREEN_DELAY:
 				_finish_run()
+		State.FINISHER:
+			_finisher_step(delta)
+		State.WON:
+			inky.advance(delta)
+			if gen.boss_level:
+				boss.step(delta)
 		State.TITLE, State.OVER:
 			inky.advance(delta)
 	if state != State.PAUSED:
@@ -173,16 +259,25 @@ func tick(delta: float) -> void:
 		_update_camera(delta)
 	world.queue_redraw()
 	background.set_view(camera.position.y, float(score()), 0.0 if state == State.PAUSED else delta)
+	_update_world(0.0 if state == State.PAUSED else delta)
 	hud.update_play(score(), ink / Tuning.INK_MAX, _tip())
+	if level > 0:
+		hud.update_level(level_progress(), boss.shown_health if gen.boss_level else 0.0)
 
 
 func sim_step(delta: float) -> void:
 	run_time += delta
+	invuln = maxf(0.0, invuln - delta)
+	inky.flicker = invuln > 0.0
 	ink = minf(Tuning.INK_MAX, ink + Tuning.INK_REGEN * delta)
 	for hz in gen.hazards:
 		hz.update(delta)
 		if hz.type == Hazard.Type.ERASER:
 			_erase_ink_under(hz)
+	if gen.boss_level:
+		boss.step(delta)
+		if state != State.PLAYING:
+			return
 	if drawing:
 		_advance_pen(delta)
 
@@ -191,7 +286,12 @@ func sim_step(delta: float) -> void:
 	if inky_d >= end_d:
 		inky_d = end_d
 		inky.position = track.end_point()
-		_kill("fell")
+		if boss_connected:
+			_start_finisher()
+		elif _reached_goal():
+			_win()
+		else:
+			_kill("fell")
 		return
 	var pos := track.sample(inky_d)
 	var ahead := track.sample(inky_d + 14.0) - pos
@@ -202,7 +302,7 @@ func sim_step(delta: float) -> void:
 	inky.advance(delta)
 
 	progress = maxf(progress, start_y - pos.y)
-	speed = minf(Tuning.SPEED_MAX, Tuning.SPEED_START + progress * Tuning.SPEED_GAIN)
+	speed = _speed_for(progress)
 
 	for hz in gen.hazards:
 		if hz.hits_circle(pos, Tuning.INKY_RADIUS * Tuning.HIT_FORGIVENESS):
@@ -216,11 +316,17 @@ func sim_step(delta: float) -> void:
 	track.prune_before(inky_d - 2500.0)
 
 
+func _reached_goal() -> bool:
+	return gen.goal_id >= 0 and not gen.boss_level and track.owners[track.size() - 1] == gen.goal_id
+
+
 func _camera_target_y() -> float:
 	return inky.position.y - (Tuning.INKY_SCREEN_Y - 0.5) * get_viewport_rect().size.y
 
 
 func _update_camera(delta: float) -> void:
+	shake = maxf(0.0, shake - delta * 1.8)
+	camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake * shake * 22.0
 	if state == State.DYING:
 		return
 	var target := Vector2(Tuning.WORLD_WIDTH * 0.5, _camera_target_y())
@@ -232,6 +338,10 @@ func _tip() -> String:
 		return ""
 	if nib_hint > 0.0:
 		return "Start drawing from the glowing pen!"
+	if gen.boss_level and boss.is_vulnerable() and not boss_connected and track.last_road_owner() == gen.goal_id:
+		return "It's dizzy! Draw a road to the boss!"
+	if gen.boss_level and boss.phase == Boss.Phase.INTRO:
+		return "Dodge the red circles!"
 	if Save.show_tutorial() and target_id <= 2 and not drawing:
 		return "Draw a road to the next island!"
 	if Save.runs < 8 and ink < Tuning.INK_MAX * 0.2:
@@ -325,8 +435,23 @@ func _advance_pen(delta: float) -> void:
 
 
 ## Snaps the stroke onto the next island's dotted road when it gets close
-## (or lands anywhere on that island).
+## (or lands anywhere on that island). On a boss level, once the boss is dizzy,
+## a road that reaches the boss locks onto it for the finishing move.
 func _try_connect(p: Vector2) -> bool:
+	if gen.boss_level and boss.is_vulnerable() and not boss_connected and track.last_road_owner() == gen.goal_id:
+		var hp := boss.hit_point()
+		if p.distance_to(hp) < Tuning.CONNECT_RADIUS + 50.0:
+			var n := int(p.distance_to(hp) / Tuning.POINT_SPACING)
+			for s in range(1, n):
+				track.add(p.lerp(hp, float(s) / n), Track.Kind.INK)
+			track.add(hp, Track.Kind.INK)
+			boss_connected = true
+			boss.lock()
+			drawing = false
+			fx.burst(hp, Color("#ffc93c"), 24, 260.0)
+			fx.popup(hp + Vector2(0, -120), "GET IT!", Color("#ffc93c"))
+			Save.vibrate(30)
+			return true
 	var isl := gen.get_island(target_id)
 	if isl == null:
 		return false
@@ -349,6 +474,10 @@ func _try_connect(p: Vector2) -> bool:
 	fx.popup(join + Vector2(0, -30), "Nice!", Color("#ffc93c"))
 	inky.cheer()
 	Save.vibrate(25)
+	if gen.boss_level and isl.id < gen.goal_id and isl.id > boss_damaged_upto:
+		boss_damaged_upto = isl.id
+		boss.damage(1.0 / float(gen.goal_id - 1))
+		fx.burst(boss.hit_point(), boss.body_color(), 16, 240.0)
 	return true
 
 
@@ -357,18 +486,24 @@ func _cut_track(keep_i: int, refund: bool) -> void:
 	if refund:
 		ink = minf(Tuning.INK_MAX, ink + float(res["ink"]))
 	target_id = track.last_road_owner() + 1
+	boss_connected = false
 	for isl in gen.islands:
 		if isl.id >= target_id:
 			isl.connected = false
 
 
 func _erase_ink_under(hz: Hazard) -> void:
+	_erase_ahead(func(q: Vector2) -> bool: return hz.touches_point(q, 6.0), Color("#ff92b6"))
+
+
+## Removes the player's ink from the first point (ahead of Inky) that matches test.
+func _erase_ahead(test: Callable, col: Color) -> void:
 	var start := track.index_at(inky_d) + 1
 	for j in range(start, track.size()):
 		if track.kinds[j] != Track.Kind.INK:
 			continue
-		if hz.touches_point(track.points[j], 6.0):
-			fx.burst(track.points[j], Color("#ff92b6"), 10, 160.0)
+		if test.call(track.points[j]):
+			fx.burst(track.points[j], col, 10, 160.0)
 			_cut_track(maxi(j - 1, start - 1), false)
 			drawing = false
 			return
@@ -383,6 +518,192 @@ func _collect(pos: Vector2) -> void:
 			drops += 1
 			fx.burst(dp.pos, Color("#49c6ff"), 14, 180.0)
 			fx.popup(dp.pos + Vector2(0, -36), "+ink", Color("#49c6ff"))
+
+
+# ---------------------------------------------------------------- boss API (called by Boss)
+
+func _on_ground(p: Vector2) -> bool:
+	for isl in gen.islands:
+		if isl.contains(p):
+			return true
+	return false
+
+
+## Where a thrown shot should land: on the road ahead or in the gap still to be
+## drawn, never on solid ground (Inky can't dodge there) and never too close to react.
+func boss_pick_target(i: int) -> Vector2:
+	var cands: Array[Vector2] = []
+	# Shots on your road land well before Inky gets there (warning + ~1.6 s),
+	# so there is always time to redraw around the hole.
+	var ahead := inky_d + speed * (2.9 + 0.3 * i)
+	if ahead < track.length():
+		cands.append(track.sample(ahead))
+	var isl := gen.get_island(target_id)
+	if isl != null:
+		cands.append(track.end_point().lerp(isl.entry(), randf_range(0.25, 0.75)))
+	if randf() < 0.5:
+		cands.reverse()
+	for c in cands:
+		var p := c + Vector2(randf_range(-45.0, 45.0), randf_range(-25.0, 25.0))
+		if p.distance_to(inky.position) < 150.0 or _on_ground(p):
+			continue
+		return p
+	return Vector2.INF
+
+
+## A horizontal line in the open gap ahead for the eraser sweep, or NAN.
+func boss_pick_swipe_y() -> float:
+	var isl := gen.get_island(target_id)
+	if isl == null:
+		return NAN
+	var a := track.end_point()
+	var b := isl.entry()
+	var y := lerpf(a.y, b.y, randf_range(0.35, 0.65))
+	if y > inky.position.y - 170.0:
+		return NAN
+	for other in gen.islands:
+		if absf(other.center.y - y) < other.half.y + 30.0:
+			return NAN
+	return y
+
+
+func boss_impact(p: Vector2, r: float, col: Color) -> void:
+	fx.burst(p, col, 18, 260.0, 9.0)
+	shake = maxf(shake, 0.35)
+	Save.vibrate(20)
+	_erase_ahead(func(q: Vector2) -> bool: return q.distance_to(p) < r, col)
+	if state == State.PLAYING and inky.position.distance_to(p) < r * 0.8:
+		_boss_hit()
+
+
+func boss_swipe(y: float, x0: float, x1: float, half: float) -> void:
+	_erase_ahead(func(q: Vector2) -> bool: return absf(q.y - y) < half and q.x > x0 and q.x < x1, Color("#ff92b6"))
+	var ip := inky.position
+	if state == State.PLAYING and absf(ip.y - y) < half + 14.0 and ip.x > x0 and ip.x < x1:
+		_boss_hit()
+
+
+## Where the dizzy boss floats: above the end of the arena island.
+func boss_anchor() -> Vector2:
+	var arena := gen.get_island(gen.goal_id)
+	if arena != null:
+		return arena.exit() + Vector2(0.0, -250.0)
+	var vs := get_viewport_rect().size
+	return Vector2(Tuning.WORLD_WIDTH * 0.5, camera.position.y - vs.y * 0.5 + 300.0)
+
+
+func _boss_hit() -> void:
+	if invuln > 0.0 or state != State.PLAYING:
+		return
+	hearts -= 1
+	invuln = 1.6
+	shake = 0.7
+	Save.vibrate(90)
+	fx.burst(inky.position, Color("#ff4d6d"), 20, 240.0)
+	fx.popup(inky.position + Vector2(0, -60), "OUCH!", Color("#ff4d6d"))
+	inky.cheer_t = 0.0
+	hud.set_hearts(hearts)
+	if hearts <= 0:
+		_kill("boss")
+
+
+func _start_finisher() -> void:
+	_set_state(State.FINISHER)
+	drawing = false
+	finisher_t = 0.0
+	finisher_hit = false
+	finisher_from = inky.position
+	inky.leap()
+	Save.vibrate(30)
+
+
+## Inky leaps at the dizzy boss (in slow motion near the hit) and pops it.
+func _finisher_step(delta: float) -> void:
+	var slow := 0.3 if finisher_t > FINISHER_JUMP * 0.55 and finisher_t < FINISHER_JUMP * 1.25 else 1.0
+	finisher_t += delta * slow
+	boss.step(delta * slow)
+	inky.advance(delta * slow)
+	var target := boss.hit_point()
+	if not finisher_hit:
+		var k := clampf(finisher_t / FINISHER_JUMP, 0.0, 1.0)
+		inky.position = finisher_from.lerp(target, k * k) + Vector2(0.0, -sin(k * PI) * 160.0)
+		inky.dir = (target - finisher_from).normalized()
+		if finisher_t >= FINISHER_JUMP:
+			finisher_hit = true
+			boss.die()
+			inky.victory()
+			fx.burst(target, boss.body_color(), 44, 460.0, 14.0)
+			fx.burst(target, Color("#ffc93c"), 30, 380.0, 9.0)
+			fx.burst(target, Color.WHITE, 20, 300.0, 8.0)
+			fx.popup(target + Vector2(0, -40), "POW!", Color("#ffc93c"))
+			shake = 1.1
+			Save.vibrate(160)
+			hud.show_world_banner("BOSS DEFEATED!", boss.boss_name())
+	else:
+		var arena := gen.get_island(gen.goal_id)
+		var land := arena.exit() if arena != null else finisher_from
+		inky.position = inky.position.lerp(land, 1.0 - exp(-4.0 * delta))
+	if finisher_t >= FINISHER_TOTAL:
+		_win()
+
+
+func _win() -> void:
+	_set_state(State.WON)
+	drawing = false
+	var stars := 1
+	if gen.boss_level:
+		stars = clampi(hearts, 1, 3)
+	else:
+		var ratio := float(drops) / maxf(1.0, float(gen.droplets_total))
+		stars = 1 + (1 if ratio >= 0.5 else 0) + (1 if ratio >= 0.85 else 0)
+	won_stars = stars
+	if persist:
+		Save.record_level(level, stars)
+	inky.victory()
+	fx.burst(inky.position + Vector2(0, -40), Color("#ffc93c"), 30, 320.0)
+	Save.vibrate(60)
+	hud.show_level_complete(level, stars, drops, gen.droplets_total, gen.boss_level, level < Levels.COUNT)
+
+
+# ---------------------------------------------------------------- world look
+
+## Sky tint, weather and the "new world" banner follow the world Inky is in.
+func _update_world(delta: float) -> void:
+	var plan := gen.plan
+	var m := float(score())
+	var now := plan.at(m)
+	var nxt := plan.entry(plan.segment_at(m) + 1)
+	var f := plan.blend(m)
+	tint.color = (Worlds.TIME_TINT[now.y] as Color).lerp(Worlds.TIME_TINT[nxt.y], f)
+	var w := now if f < 0.5 else nxt
+	weather.set_state(String(Worlds.info(w.x)["weather"]), 1.0 if w.y == 2 else 0.0)
+	weather.advance(delta, camera.position.y)
+	if state != State.PLAYING:
+		return
+	var seg := plan.segment_at(m)
+	if seg != current_segment:
+		if level == 0 or current_segment < 0:
+			banner_delay = maxf(banner_delay, 0.05)
+		current_segment = seg
+	if banner_delay > 0.0:
+		banner_delay -= delta
+		if banner_delay <= 0.0:
+			_show_banner()
+
+
+func _show_banner() -> void:
+	if level > 0:
+		if gen.boss_level:
+			hud.show_world_banner(boss.boss_name(), "BOSS FIGHT!")
+		else:
+			hud.show_world_banner("LEVEL %d" % level, Levels.world_title(level))
+		return
+	var e := gen.plan.entry(current_segment)
+	var lap := int(current_segment / Worlds.LIST.size()) + 1
+	var sub := "WORLD %d" % (current_segment % Worlds.LIST.size() + 1)
+	if lap > 1:
+		sub = "LAP %d  -  %s" % [lap, Worlds.TIMES[e.y]]
+	hud.show_world_banner(String(Worlds.info(e.x)["title"]), sub)
 
 
 # ---------------------------------------------------------------- death
@@ -405,11 +726,16 @@ func _kill(reason: String) -> void:
 func _finish_run() -> void:
 	var meters := score()
 	var new_best := false
-	if persist:
+	if level > 0:
+		Save.session_fails += 1
+	elif persist:
 		new_best = Save.submit_run(meters, drops)
 	_set_state(State.OVER)
 	var line := Narrator.game_over_line(death_reason, meters, new_best, Save.session_fails, run_time) if Save.narrator else ""
-	hud.show_game_over(meters, Save.best, drops, new_best, line, death_reason)
+	if level > 0:
+		hud.show_level_failed(level, level_progress(), drops, line, death_reason)
+	else:
+		hud.show_game_over(meters, Save.best, drops, new_best, line, death_reason)
 
 
 func _notification(what: int) -> void:
@@ -423,7 +749,7 @@ func _notification(what: int) -> void:
 					pause()
 				State.PAUSED:
 					resume()
-				State.OVER:
+				State.OVER, State.WON:
 					go_to_menu()
 				State.TITLE:
 					get_tree().quit()

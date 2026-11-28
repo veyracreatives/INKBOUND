@@ -17,6 +17,8 @@ var tutorial_runs := 0
 var scarf := 0
 var vibration := true
 var narrator := true
+## Best stars per finished level (level number -> 1..3).
+var level_stars := {}
 ## Failures in this app session only (not saved). Used by the narrator.
 var session_fails := 0
 
@@ -32,6 +34,9 @@ func _ready() -> void:
 		scarf = int(_cfg.get_value("style", "scarf", 0))
 		vibration = bool(_cfg.get_value("settings", "vibration", true))
 		narrator = bool(_cfg.get_value("settings", "narrator", true))
+		var ls: Dictionary = _cfg.get_value("levels", "stars", {})
+		for k in ls:
+			level_stars[int(k)] = int(ls[k])
 
 
 func show_tutorial() -> bool:
@@ -49,6 +54,33 @@ func submit_run(meters: int, drops: int) -> bool:
 		best = meters
 	_write()
 	return new_best
+
+
+## Highest level the player may start (one past their best finished level).
+func unlocked_level() -> int:
+	var top := 0
+	for k in level_stars:
+		top = maxi(top, int(k))
+	return mini(top + 1, Levels.COUNT)
+
+
+func stars_for(n: int) -> int:
+	return int(level_stars.get(n, 0))
+
+
+func total_stars() -> int:
+	var s := 0
+	for k in level_stars:
+		s += int(level_stars[k])
+	return s
+
+
+## Records a finished level; keeps the best star count.
+func record_level(n: int, stars: int) -> void:
+	tutorial_runs += 1
+	if stars > stars_for(n):
+		level_stars[n] = stars
+	_write()
 
 
 func scarf_color() -> Color:
@@ -88,4 +120,5 @@ func _write() -> void:
 	_cfg.set_value("style", "scarf", scarf)
 	_cfg.set_value("settings", "vibration", vibration)
 	_cfg.set_value("settings", "narrator", narrator)
+	_cfg.set_value("levels", "stars", level_stars)
 	_cfg.save(PATH)

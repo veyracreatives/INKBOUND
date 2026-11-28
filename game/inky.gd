@@ -3,7 +3,7 @@ extends Node2D
 ## INKY, the little ink-drop hero. Drawn in code for now (placeholder for final art),
 ## but already has run, idle, cheer, fall and splat reactions.
 
-enum Mode { IDLE, RUN, FALL, SPLAT }
+enum Mode { IDLE, RUN, FALL, SPLAT, LEAP, VICTORY }
 
 const R := 25.0
 const BODY := Color("#3a7bf0")
@@ -15,6 +15,8 @@ var dir := Vector2.UP
 var t := 0.0
 var dead_t := 0.0
 var cheer_t := 0.0
+## Blinks while invulnerable after a boss hit.
+var flicker := false
 var _look := Vector2.UP
 var scarf := Color("#ff6a3d")
 var scarf_dark := Color("#d9442a")
@@ -42,6 +44,18 @@ func run() -> void:
 func die(reason: String) -> void:
 	mode = Mode.FALL if reason == "fell" else Mode.SPLAT
 	dead_t = 0.0
+
+
+## Spinning battle leap (boss finishing move).
+func leap() -> void:
+	mode = Mode.LEAP
+	flicker = false
+
+
+func victory() -> void:
+	mode = Mode.VICTORY
+	flicker = false
+	cheer_t = 99.0
 
 
 func cheer() -> void:
@@ -83,9 +97,18 @@ func _draw() -> void:
 		Mode.SPLAT:
 			k = clampf(dead_t / 0.2, 0.0, 1.0)
 			scl = Vector2(1.0 + 0.55 * k, 1.0 - 0.45 * k)
+		Mode.LEAP:
+			rot = t * 16.0
+			scl = Vector2(1.25, 1.25)
+		Mode.VICTORY:
+			bob = absf(sin(t * 7.0)) * 26.0
+			var sq3 := 0.08 * cos(t * 14.0)
+			scl = Vector2(1.0 + sq3, 1.0 - sq3)
 
+	if flicker and fposmod(t, 0.16) < 0.08:
+		alpha *= 0.35
 	# Ground shadow.
-	if mode != Mode.FALL:
+	if mode != Mode.FALL and mode != Mode.LEAP:
 		draw_set_transform(Vector2(0, R + 6.0), 0.0, Vector2(1.0, 0.36))
 		draw_circle(Vector2.ZERO, R * (1.0 - bob / 30.0), Color(0.12, 0.05, 0.3, 0.22))
 	if mode == Mode.SPLAT:

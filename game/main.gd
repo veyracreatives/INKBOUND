@@ -672,7 +672,7 @@ func _win() -> void:
 	won_stars = stars
 	if persist:
 		var prev := Save.stars_for(level)
-		Save.record_level(level, stars)
+		Save.record_level(level, stars, drops)
 		Session.last_result = {"level": level, "stars": stars, "prev": prev, "first": prev == 0}
 		if gen.boss_level and prev == 0 and level < Levels.COUNT:
 			Session.celebrate_world = Levels.world_of(level) + 1

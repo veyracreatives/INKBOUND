@@ -130,6 +130,8 @@ static func _squish(b: Button, s: float) -> void:
 
 ## Five-pointed star drawn on any canvas item.
 static func draw_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	if r < 1.0:
+		return
 	var pts := PackedVector2Array()
 	for k in 10:
 		var a := -PI * 0.5 + PI * k / 5.0

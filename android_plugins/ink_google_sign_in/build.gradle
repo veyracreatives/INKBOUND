@@ -1,0 +1,45 @@
+// Godot Android plugin: "Sign in with Google" through Android's Credential Manager.
+// Build: gradlew assemble  (copies the .aar files into addons/ink_google_sign_in/bin)
+plugins {
+    id 'com.android.library' version '8.6.1'
+}
+
+// Keep these in step with addons/ink_google_sign_in/export_plugin.gd.
+ext.deps = [
+    godot      : 'org.godotengine:godot:4.7.2.stable',
+    credentials: 'androidx.credentials:credentials:1.5.0',
+    playAuth   : 'androidx.credentials:credentials-play-services-auth:1.5.0',
+    googleId   : 'com.google.android.libraries.identity.googleid:googleid:1.1.1',
+]
+
+android {
+    namespace 'com.veyra.inkbound.googlesignin'
+    compileSdk 36
+    defaultConfig {
+        minSdk 24
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly deps.godot
+    implementation deps.credentials
+    implementation deps.playAuth
+    implementation deps.googleId
+}
+
+def binDir = file('../../addons/ink_google_sign_in/bin')
+['debug', 'release'].each { variant ->
+    def copy = tasks.register("copy${variant.capitalize()}Aar", Copy) {
+        from layout.buildDirectory.dir("outputs/aar")
+        include "*-${variant}.aar"
+        into binDir
+        rename { "InkGoogleSignIn-${variant}.aar" }
+    }
+    afterEvaluate {
+        tasks.named("assemble${variant.capitalize()}").configure { finalizedBy copy }
+    }
+}

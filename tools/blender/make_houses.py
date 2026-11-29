@@ -580,8 +580,9 @@ def island(parent, r, thick, rng, top, rim, page_a, page_b, under, glow_rim=0.0,
 
 # ------------------------------------------------------------------ houses (world cards)
 
-def house_meadow(root, rng):
-    island(root, 3.3, 2.4, rng, "#93d66b", "#6cbf52", "#fff6e2", "#efdcb6", "#9b7a5a")
+def house_meadow(root, rng, base=True):
+    if base:
+        island(root, 3.3, 2.4, rng, "#93d66b", "#6cbf52", "#fff6e2", "#efdcb6", "#9b7a5a")
     h = empty("InkPot", root, (0, 0.4, 0))
     # The ink bottle body.
     part("Body", bm_sphere(1.6, 1.0, 0.9, 0.78, 28, 16), "#2d3a7c", h, (0, 0, 1.15))
@@ -607,7 +608,7 @@ def house_meadow(root, rng):
     # Front: door, round window, label.
     arch_door(h, (0.35, -1.38, 0.05), 0.72, 1.18, "#9a6436", rot=-0.18)
     glow_window(h, (-0.75, -1.3, 1.05), 0.5, 0.5, frame="#e8b84a", round_win=True)
-    plaque = empty("Plaque", h, (0.15, -1.42, 1.75), (0.25, 0, 0))
+    plaque = empty("Plaque", h, (0.15, -1.52, 1.5), (0.2, 0, 0))
     part("Board", bm_cone(0.42, 0.42, 0.06, 20), "#fff1d6", plaque, (0, 0, 0), rot=(math.pi / 2, 0, 0), scale=(1.4, 1.0, 1.0))
     text("INK", 0.32, "#2a2148", plaque, (0, -0.05, 0))
     # Garden.
@@ -1143,70 +1144,76 @@ def open_door(name, boss):
 
 # ------------------------------------------------------------------ main
 
-manifest_path = os.path.join(OUT, "houses.json")
-manifest = {"worlds": {}}
-if os.path.exists(manifest_path):
-    with open(manifest_path) as f:
-        manifest = json.load(f)
-manifest.setdefault("worlds", {})
+def main():
 
-for wi, name in enumerate(HOUSES):
-    if ONLY and name not in ONLY:
-        continue
-    entry = manifest["worlds"].get(name, {})
-    if PART in ("", "house"):
-        rng = random.Random(500 + wi)
-        v = View(22.0)
-        root = empty("House", None)
-        HOUSES[name](root, rng)
-        u0, u1, w0, w1 = v.bounds(root, 0.15)
-        ppu = HOUSE_W / (u1 - u0)
-        if (w1 - w0) * ppu > 1180:
-            ppu = 1180 / (w1 - w0)
-        v.frame(u0, u1, w0, w1, ppu)
-        fname = f"{name}_house.png"
-        render(os.path.join(OUT, fname))
-        entry["house"] = {"file": fname, "size": list(v.res), "fx": collect_fx(root, v)}
-        clear(root)
-    if PART in ("", "inside"):
-        rng = random.Random(900 + wi)
-        v = View(INSIDE_DEPRESSION)
-        root = build_inside(name, rng)
-        u0, u1, w0, w1 = v.bounds(root, 0.1)
-        v.frame(u0, u1, w0, w1, INSIDE_PPU)
-        fname = f"{name}_inside.png"
-        render(os.path.join(OUT, fname))
-        doors = []
-        for i, (x, z) in enumerate(door_slots()):
-            w, hh = (BOSS_W, BOSS_H) if i == 9 else (DOOR_W, DOOR_H)
-            bottom = v.px((x, WALL_Y - 0.1, z))
-            top = v.px((x, WALL_Y - 0.1, z + hh))
-            walk = v.px((x, WALK_Y, z))
-            doors.append({"bottom": bottom, "top": top, "w": round(w * INSIDE_PPU, 1), "walk": walk})
-        entry["inside"] = {"file": fname, "size": list(v.res), "doors": doors, "ppu": INSIDE_PPU}
-        clear(root)
-        # Open doors, rendered at the same scale; "anchor" is the door's bottom centre in the sprite.
-        for boss in (False, True):
-            root = open_door(name, boss)
-            u0, u1, w0, w1 = v.bounds(root, 0.06)
-            v.frame(u0, u1, w0, w1, INSIDE_PPU)
-            fname = f"{name}_{'boss_' if boss else ''}open.png"
+    manifest_path = os.path.join(OUT, "houses.json")
+    manifest = {"worlds": {}}
+    if os.path.exists(manifest_path):
+        with open(manifest_path) as f:
+            manifest = json.load(f)
+    manifest.setdefault("worlds", {})
+
+    for wi, name in enumerate(HOUSES):
+        if ONLY and name not in ONLY:
+            continue
+        entry = manifest["worlds"].get(name, {})
+        if PART in ("", "house"):
+            rng = random.Random(500 + wi)
+            v = View(22.0)
+            root = empty("House", None)
+            HOUSES[name](root, rng)
+            u0, u1, w0, w1 = v.bounds(root, 0.15)
+            ppu = HOUSE_W / (u1 - u0)
+            if (w1 - w0) * ppu > 1180:
+                ppu = 1180 / (w1 - w0)
+            v.frame(u0, u1, w0, w1, ppu)
+            fname = f"{name}_house.png"
             render(os.path.join(OUT, fname))
-            entry["boss_open" if boss else "open"] = {"file": fname, "size": list(v.res),
-                                                      "anchor": v.px((0, WALL_Y - 0.1, 0))}
+            entry["house"] = {"file": fname, "size": list(v.res), "fx": collect_fx(root, v)}
             clear(root)
-        # The boss door's leaf alone, so the game can rattle it.
-        pal = INSIDE[name]
-        root = empty("BossLeaf", None)
-        arch_door(root, (0, WALL_Y - 0.05, 0), BOSS_W, BOSS_H, pal["boss"], frame=pal["stone"], studs=True, leaf_only=True)
-        u0, u1, w0, w1 = v.bounds(root, 0.04)
-        v.frame(u0, u1, w0, w1, INSIDE_PPU)
-        fname = f"{name}_boss_closed.png"
-        render(os.path.join(OUT, fname))
-        entry["boss_closed"] = {"file": fname, "size": list(v.res), "anchor": v.px((0, WALL_Y - 0.1, 0))}
-        clear(root)
-    manifest["worlds"][name] = entry
+        if PART in ("", "inside"):
+            rng = random.Random(900 + wi)
+            v = View(INSIDE_DEPRESSION)
+            root = build_inside(name, rng)
+            u0, u1, w0, w1 = v.bounds(root, 0.1)
+            v.frame(u0, u1, w0, w1, INSIDE_PPU)
+            fname = f"{name}_inside.png"
+            render(os.path.join(OUT, fname))
+            doors = []
+            for i, (x, z) in enumerate(door_slots()):
+                w, hh = (BOSS_W, BOSS_H) if i == 9 else (DOOR_W, DOOR_H)
+                bottom = v.px((x, WALL_Y - 0.1, z))
+                top = v.px((x, WALL_Y - 0.1, z + hh))
+                walk = v.px((x, WALK_Y, z))
+                doors.append({"bottom": bottom, "top": top, "w": round(w * INSIDE_PPU, 1), "walk": walk})
+            entry["inside"] = {"file": fname, "size": list(v.res), "doors": doors, "ppu": INSIDE_PPU}
+            clear(root)
+            # Open doors, rendered at the same scale; "anchor" is the door's bottom centre in the sprite.
+            for boss in (False, True):
+                root = open_door(name, boss)
+                u0, u1, w0, w1 = v.bounds(root, 0.06)
+                v.frame(u0, u1, w0, w1, INSIDE_PPU)
+                fname = f"{name}_{'boss_' if boss else ''}open.png"
+                render(os.path.join(OUT, fname))
+                entry["boss_open" if boss else "open"] = {"file": fname, "size": list(v.res),
+                                                          "anchor": v.px((0, WALL_Y - 0.1, 0))}
+                clear(root)
+            # The boss door's leaf alone, so the game can rattle it.
+            pal = INSIDE[name]
+            root = empty("BossLeaf", None)
+            arch_door(root, (0, WALL_Y - 0.05, 0), BOSS_W, BOSS_H, pal["boss"], frame=pal["stone"], studs=True, leaf_only=True)
+            u0, u1, w0, w1 = v.bounds(root, 0.04)
+            v.frame(u0, u1, w0, w1, INSIDE_PPU)
+            fname = f"{name}_boss_closed.png"
+            render(os.path.join(OUT, fname))
+            entry["boss_closed"] = {"file": fname, "size": list(v.res), "anchor": v.px((0, WALL_Y - 0.1, 0))}
+            clear(root)
+        manifest["worlds"][name] = entry
 
-with open(manifest_path, "w") as f:
-    json.dump(manifest, f, indent=1)
-print("manifest", manifest_path)
+    with open(manifest_path, "w") as f:
+        json.dump(manifest, f, indent=1)
+    print("manifest", manifest_path)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,31 +1,42 @@
 extends Node3D
-## Main menu: 3D Inky on a floating sketchbook page, gooey ink buttons,
-## scarf customisation and settings.
+## Main menu: a pop-up storybook on sketchbook paper. 3D Inky stands on the book's cliff
+## (the book is a Blender render matched to this camera, see tools/blender/make_menu_book.py),
+## an ink road swoops to the ink-pot house, and the buttons are painted watercolour ink.
 ## Touch Inky to make them hop; drag sideways to spin them; their eyes follow your finger.
 
-const GAME_SCENE := "res://scenes/main.tscn"
 const DROPLET: PackedScene = preload("res://assets/models/droplet.glb")
-const PAPER: Shader = preload("res://game3d/paper.gdshader")
+const BOOK_JSON := "res://assets/menu/menu_book.json"
 const POKE_LINES := [
 	"Hehe! That tickles!", "Boop!", "Draw me a road!", "Again! Again!",
 	"I'm ready!", "Careful, I'm wet ink!", "Let's go!",
 ]
-const CAM_HOME := Vector3(0.0, 1.45, 5.6)
-const LOOK_HOME := Vector3(0.0, 0.27, 0.0)
-const CAM_CLOSE := Vector3(0.0, 1.35, 4.5)
-const LOOK_CLOSE := Vector3(0.0, -0.45, 0.0)
+## Space the title needs above the book, and the buttons below it (game pixels).
+const TITLE_SPACE := 300.0
+const BUTTON_SPACE := 470.0
+## Room for the profile badge and leaderboard button above the title.
+const HEADER := 112.0
+const CREAM := Color("#fff8e8")
 
 var camera: Camera3D
 var inky: Inky3D
-var home_island: MeshInstance3D
-var far_islands: Array[MeshInstance3D] = []
-var far_base: Array[Vector3] = []
+var inky_home := Vector3.ZERO
 var droplets: Array[Node3D] = []
-var background: Background
+var book := {}
+var book_tex: Texture2D
+var book_layer: BookPicture
+var book_fx: BookFx
+var paper: ColorRect
+var weather: Weather
 var goo: GooLayer
 var title_box: Control
 var menu_box: Control
-var best_pill: Label
+var logo: BrushTitle
+var subtitle: BrushTitle
+var best_label: Label
+var play_btn: Button
+var endless_btn: Button
+var style_btn: SketchButton
+var settings_btn: SketchButton
 var bubble: Label
 var style_sheet: PanelContainer
 var settings_sheet: PanelContainer
@@ -33,22 +44,47 @@ var swatches: Array[SwatchButton] = []
 var vib_toggle: Button
 var narr_toggle: Button
 var tutorial_button: Button
+var account_panel: AccountPanel
+var profile_badge: ProfileBadge
+var trophy_btn: TrophyButton
+var profile_card: ProfileCard
+var board_panel: LeaderboardPanel
+var account_label: Label
+var account_button: Button
+var delete_button: Button
+var toast: Label
+var toast_t := 0.0
 var safe_top := 0.0
 var t := 0.0
-var zoom := 0.0
-var zoom_target := 0.0
 var pressing := false
 var press_pos := Vector2.ZERO
 var moved := false
 var idle_look := 0.0
 var bubble_t := 0.0
+## Where the book's full render frame sits on screen, and the book picture inside it.
+var frame_rect := Rect2()
+var book_rect := Rect2()
 
 
 func _ready() -> void:
 	safe_top = UiKit.safe_top(get_viewport())
 	Music.play("menu")
+	book = JSON.parse_string(FileAccess.get_file_as_string(BOOK_JSON))
+	book_tex = load("res://assets/menu/" + String(book["file"]))
 	_build_world()
 	_build_ui()
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+## Blender (Z up) -> Godot (Y up).
+static func _g(v: Array) -> Vector3:
+	return Vector3(float(v[0]), float(v[2]), -float(v[1]))
+
+
+## A point given in the book render's frame (0..1) -> screen.
+func frame_point(p: Vector2) -> Vector2:
+	return frame_rect.position + p * frame_rect.size
 
 
 # ------------------------------------------------------------------ world
@@ -58,7 +94,7 @@ func _build_world() -> void:
 	env.background_mode = Environment.BG_CANVAS
 	env.background_canvas_max_layer = -1
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#b8a6ff")
+	env.ambient_light_color = Color("#c9b8ff")
 	env.ambient_light_energy = 0.45
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -67,68 +103,73 @@ func _build_world() -> void:
 	var bg_layer := CanvasLayer.new()
 	bg_layer.layer = -10
 	add_child(bg_layer)
-	background = Background.new()
-	bg_layer.add_child(background)
+	paper = ColorRect.new()
+	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pm := ShaderMaterial.new()
+	pm.shader = preload("res://ui/paper_bg.gdshader")
+	paper.material = pm
+	bg_layer.add_child(paper)
+	weather = Weather.new()
+	weather.set_state("petals", 0.0)
+	bg_layer.add_child(weather)
+	book_layer = BookPicture.new()
+	book_layer.menu = self
+	book_layer.material = UiKit.watercolor()
+	bg_layer.add_child(book_layer)
+	book_fx = BookFx.new()
+	book_fx.menu = self
+	bg_layer.add_child(book_fx)
 
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52.0, -32.0, 0.0)
+	sun.rotation_degrees = Vector3(-48.0, -34.0, 0.0)
 	sun.light_color = Color("#fff3e0")
-	sun.light_energy = 0.9
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 30.0
+	sun.light_energy = 0.95
 	add_child(sun)
 
 	camera = Camera3D.new()
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
-	camera.fov = 30.0
+	camera.fov = float(book["fov"])
 	add_child(camera)
 	camera.make_current()
-	camera.position = CAM_HOME
-	camera.look_at(LOOK_HOME)
-
-	home_island = _island(Vector2(1.25, 1.0), 0.3, 11, Color("#fffaf0"), Color("#f0dfbd"), true)
-	var far := [
-		[Vector3(-2.4, -1.6, -5.5), Vector2(1.0, 0.75), Color("#f3f8ff"), Color("#cfdcf5"), 0.5],
-		[Vector3(2.5, 0.4, -8.5), Vector2(1.1, 0.8), Color("#fff3f6"), Color("#f2cfd9"), -0.4],
-		[Vector3(-1.3, 2.6, -12.0), Vector2(1.2, 0.9), Color("#f3fff4"), Color("#cde8cf"), 0.2],
-		[Vector3(1.8, -2.9, -4.0), Vector2(0.7, 0.55), Color("#fffbe8"), Color("#efe0a8"), 0.9],
-	]
-	for i in far.size():
-		var f: Array = far[i]
-		var mi := _island(f[1], 0.22, 20 + i, f[2], f[3], false)
-		mi.position = f[0]
-		mi.rotation = Vector3(0.3, f[4], 0.0)
-		far_islands.append(mi)
-		far_base.append(f[0])
+	camera.position = _g(book["camera"])
+	camera.look_at(_g(book["target"]))
 
 	inky = Inky3D.new()
-	inky.position = Vector3(0.0, 0.0, 0.15)
+	inky_home = _g(book["inky"])
+	inky.position = inky_home
 	add_child(inky)
 
 	for i in 3:
 		var d := DROPLET.instantiate() as Node3D
 		add_child(d)
-		d.scale = Vector3.ONE * 0.26
+		d.scale = Vector3.ONE * 0.2
 		var mi := d.find_child("Droplet", true, false) as MeshInstance3D
 		if mi != null:
 			mi.material_override = Inky3D.toon(Color("#49c6ff"), 0.9, 0.06)
 		droplets.append(d)
 
 
-func _island(half: Vector2, thick: float, seed_value: int, paper: Color, edge: Color, road: bool) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = IslandMesh.build(IslandMesh.blob(half, seed_value), thick)
-	var top := ShaderMaterial.new()
-	top.shader = PAPER
-	top.set_shader_parameter("paper", paper)
-	top.set_shader_parameter("show_road", road)
-	top.set_shader_parameter("margin_x", -half.x * 0.62)
-	top.set_shader_parameter("light_scale", 0.12)
-	mi.set_surface_override_material(0, top)
-	mi.set_surface_override_material(1, Inky3D.toon(edge, 0.0, 0.02))
-	mi.set_surface_override_material(2, Inky3D.toon(edge.darkened(0.25), 0.0))
-	add_child(mi)
-	return mi
+## Puts the book (and with it the 3D view) so the title fits above it and the buttons
+## below, on any screen shape.
+func _layout() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var fr: Array = book["frame"]
+	var crop: Array = book["crop"]
+	var fh := vs.x * float(fr[1]) / float(fr[0])
+	var top0 := vs.y * 0.5 - fh * 0.5 + float(crop[1]) * fh
+	var bottom0 := vs.y * 0.5 - fh * 0.5 + float(crop[3]) * fh
+	var shift := clampf(safe_top + HEADER + TITLE_SPACE - top0, 0.0, maxf(0.0, vs.y - BUTTON_SPACE - bottom0))
+	frame_rect = Rect2(0.0, vs.y * 0.5 - fh * 0.5 + shift, vs.x, fh)
+	book_rect = Rect2(frame_point(Vector2(float(crop[0]), float(crop[1]))),
+		Vector2(float(crop[2]) - float(crop[0]), float(crop[3]) - float(crop[1])) * frame_rect.size)
+	# Moving the camera up by v_offset moves the scene down on screen by about this much.
+	var focal := vs.x * 0.5 / tan(deg_to_rad(camera.fov * 0.5))
+	var depth := camera.position.distance_to(inky_home)
+	camera.v_offset = shift * depth / focal
+	(paper.material as ShaderMaterial).set_shader_parameter("size", vs)
+	_place_ui(vs)
+	book_layer.queue_redraw()
 
 
 # ------------------------------------------------------------------ UI
@@ -147,34 +188,47 @@ func _build_ui() -> void:
 	root.add_child(goo)
 
 	title_box = _full(root)
-	var logo := _label("INKBOUND", 118, Color.WHITE, 22)
-	_place_wide(logo, 0.06, safe_top - 10.0, safe_top + 130.0)
+	logo = BrushTitle.new()
+	logo.text = "INKBOUND"
+	logo.font_size = 170
+	logo.seed_value = 5
 	title_box.add_child(logo)
-	var sub := _label("DRAW OR DIE", 48, UiKit.ORANGE, 14)
-	_place_wide(sub, 0.06, safe_top + 118.0, safe_top + 184.0)
-	title_box.add_child(sub)
-
-	best_pill = _label("", 32, UiKit.INK_DARK, 0)
-	best_pill.text = "LEVEL %d   -   BEST %d m" % [Save.unlocked_level(), Save.best] if Save.best > 0 or Save.total_stars() > 0 else "NEW HERE? TAP PLAY!"
-	_place_center(best_pill, 0.06, Vector2(430, 64))
-	best_pill.offset_top += safe_top + 240.0
-	best_pill.offset_bottom += safe_top + 240.0
-	title_box.add_child(best_pill)
+	subtitle = BrushTitle.new()
+	subtitle.text = "DRAW OR DIE"
+	subtitle.font_size = 96
+	subtitle.ink = Color("#ee5a24")
+	subtitle.splatter = false
+	subtitle.dashes = true
+	subtitle.seed_value = 9
+	title_box.add_child(subtitle)
+	best_label = _label("", 34, UiKit.INK_DARK, 0)
+	if Save.best > 0 or Save.total_stars() > 0:
+		best_label.text = "STAGE %d   •   BEST %d m" % [Save.unlocked_level(), Save.best]
+	else:
+		best_label.text = "NEW HERE?  TAP PLAY!"
+	title_box.add_child(best_label)
 
 	menu_box = _full(root)
-	var play := _goo_button("PLAY", 76, Color("#ff7a3d"), Vector2(440, 132), 0.665, 0.0)
-	play.pressed.connect(_on_play)
-	var endless := _goo_button("ENDLESS", 46, Color("#18b39a"), Vector2(330, 100), 0.775, 0.0)
-	endless.pressed.connect(_on_endless)
-	var style := _goo_button("STYLE", 44, Color("#9b6cf0"), Vector2(236, 100), 0.88, -132.0)
-	style.pressed.connect(open_style)
-	var settings := _goo_button("SETTINGS", 38, Color("#2f6fe4"), Vector2(236, 100), 0.88, 132.0)
-	settings.pressed.connect(open_settings)
-	goo.add_target(best_pill, UiKit.GOLD)
+	play_btn = _ink_button("PLAY", 86, Color("#f0602e"), "play")
+	play_btn.pressed.connect(_on_play)
+	endless_btn = _ink_button("ENDLESS", 50, Color("#1f9fa8"), "infinity")
+	endless_btn.pressed.connect(_on_endless)
+	style_btn = SketchButton.new()
+	style_btn.text = "STYLE"
+	style_btn.icon_kind = "brush"
+	style_btn.add_theme_font_size_override("font_size", 40)
+	style_btn.pressed.connect(open_style)
+	menu_box.add_child(style_btn)
+	settings_btn = SketchButton.new()
+	settings_btn.text = "SETTINGS"
+	settings_btn.icon_kind = "gear"
+	settings_btn.add_theme_font_size_override("font_size", 36)
+	settings_btn.pressed.connect(open_settings)
+	menu_box.add_child(settings_btn)
 
 	bubble = _label("", 32, UiKit.INK_DARK, 0)
 	var bs := StyleBoxFlat.new()
-	bs.bg_color = Color.WHITE
+	bs.bg_color = Color("#fffaf0")
 	bs.set_corner_radius_all(30)
 	bs.set_border_width_all(5)
 	bs.border_color = UiKit.INK_DARK
@@ -186,26 +240,93 @@ func _build_ui() -> void:
 	bubble.visible = false
 	root.add_child(bubble)
 
+	profile_badge = ProfileBadge.new()
+	profile_badge.pressed.connect(open_profile)
+	root.add_child(profile_badge)
+	trophy_btn = TrophyButton.new()
+	trophy_btn.pressed.connect(open_leaderboard)
+	root.add_child(trophy_btn)
+
 	_build_style_sheet(root)
 	_build_settings_sheet(root)
 
+	toast = _label("", 30, UiKit.INK_DARK, 0)
+	var ts := bs.duplicate() as StyleBoxFlat
+	toast.add_theme_stylebox_override("normal", ts)
+	toast.visible = false
+	root.add_child(toast)
+	profile_card = ProfileCard.new()
+	profile_card.visible = false
+	root.add_child(profile_card)
+	profile_card.sign_in_requested.connect(func() -> void: account_panel.open("choose"))
+	board_panel = LeaderboardPanel.new()
+	board_panel.visible = false
+	root.add_child(board_panel)
+	board_panel.sign_in_requested.connect(func() -> void: account_panel.open("choose"))
+	account_panel = AccountPanel.new()
+	account_panel.visible = false
+	root.add_child(account_panel)
+	account_panel.closed.connect(_refresh_account)
+	Account.changed.connect(_refresh_account)
+	Account.message.connect(_show_toast)
+	if Account.needs_age_check():
+		account_panel.open.call_deferred("age")
 
-func _goo_button(text: String, font_size: int, col: Color, sz: Vector2, anchor_y: float, x: float) -> Button:
+
+## Lays the title out above the book and the buttons below it.
+func _place_ui(vs: Vector2) -> void:
+	profile_badge.position = Vector2(14.0, safe_top + 12.0)
+	profile_badge.size = Vector2(minf(400.0, vs.x - 150.0), 100.0)
+	profile_badge.pivot_offset = Vector2(50.0, 50.0)
+	_set_rect(trophy_btn, Vector2(vs.x - 62.0, safe_top + 62.0), Vector2(96, 96))
+	var top := safe_top + HEADER
+	var room := maxf(220.0, book_rect.position.y - top)
+	var k := clampf(room / TITLE_SPACE, 0.78, 1.15)
+	var logo_h := 190.0 * k
+	var sub_h := 92.0 * k
+	var used := logo_h + sub_h + 44.0
+	var y := top + maxf(0.0, (room - used) * 0.45)
+	logo.position = Vector2(20.0, y)
+	logo.size = Vector2(vs.x - 40.0, logo_h)
+	subtitle.position = Vector2(60.0, y + logo_h - 26.0 * k)
+	subtitle.size = Vector2(vs.x - 120.0, sub_h)
+	best_label.position = Vector2(0.0, y + logo_h + sub_h - 34.0 * k)
+	best_label.size = Vector2(vs.x, 44.0)
+
+	var area_top := book_rect.end.y - 24.0
+	var area := maxf(400.0, vs.y - 24.0 - area_top)
+	var gap := clampf((area - 150.0 - 104.0 - 96.0) / 4.0, 18.0, 46.0)
+	var by := area_top + maxf(0.0, (area - (150.0 + 104.0 + 96.0 + gap * 2.0)) * 0.5)
+	_set_rect(play_btn, Vector2(vs.x * 0.5, by + 75.0), Vector2(560, 150))
+	_set_rect(endless_btn, Vector2(vs.x * 0.5, by + 150.0 + gap + 52.0), Vector2(400, 104))
+	var py := by + 150.0 + gap + 104.0 + gap + 48.0
+	_set_rect(style_btn, Vector2(vs.x * 0.5 - 168.0, py), Vector2(300, 96))
+	_set_rect(settings_btn, Vector2(vs.x * 0.5 + 168.0, py), Vector2(300, 96))
+
+
+func _set_rect(c: Control, center: Vector2, sz: Vector2) -> void:
+	c.position = center - sz * 0.5
+	c.size = sz
+	c.pivot_offset = sz * 0.5
+
+
+## A painted ink button (drawn by the goo layer) with a little icon left of its label.
+func _ink_button(text: String, font_size: int, col: Color, icon: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	for key in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		b.add_theme_stylebox_override(key, StyleBoxEmpty.new())
+		var e := StyleBoxEmpty.new()
+		e.content_margin_left = font_size * 0.95
+		b.add_theme_stylebox_override(key, e)
 	b.add_theme_font_override("font", UiKit.font(900))
 	b.add_theme_font_size_override("font_size", font_size)
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(key, Color.WHITE)
-	b.add_theme_color_override("font_outline_color", UiKit.INK_DARK)
-	b.add_theme_constant_override("outline_size", 12)
-	_place_center(b, anchor_y, sz)
-	b.offset_left += x
-	b.offset_right += x
-	b.resized.connect(func() -> void: b.pivot_offset = b.size * 0.5)
+		b.add_theme_color_override(key, CREAM)
+	b.add_theme_color_override("font_shadow_color", Color(col.darkened(0.45), 0.55))
+	b.add_theme_constant_override("shadow_offset_y", 4)
+	b.add_theme_constant_override("shadow_offset_x", 0)
+	b.draw.connect(func() -> void: _draw_icon(b, icon, font_size, col))
 	b.button_down.connect(func() -> void:
 		b.create_tween().tween_property(b, "scale", Vector2(1.08, 0.86), 0.08)
 		goo.splash(b)
@@ -217,6 +338,26 @@ func _goo_button(text: String, font_size: int, col: Color, sz: Vector2, anchor_y
 	return b
 
 
+func _draw_icon(b: Button, icon: String, font_size: int, col: Color) -> void:
+	var f := UiKit.font(900)
+	var tw := f.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var left := b.size.x * 0.5 - (tw + font_size * 0.95) * 0.5
+	var c := Vector2(left + font_size * 0.32, b.size.y * 0.5 + 2.0)
+	var s := font_size * 0.3
+	var shadow := Color(col.darkened(0.45), 0.55)
+	for pass_i in 2:
+		var o := Vector2(0, 4) if pass_i == 0 else Vector2.ZERO
+		var colr := shadow if pass_i == 0 else CREAM
+		if icon == "play":
+			b.draw_colored_polygon(PackedVector2Array([c + o + Vector2(-s * 0.8, -s), c + o + Vector2(s * 0.95, 0),
+				c + o + Vector2(-s * 0.8, s)]), colr)
+		else:
+			for side in [-1.0, 1.0]:
+				b.draw_set_transform(c + o + Vector2(side * s * 0.55, 0), 0.0, Vector2(1.0, 0.72))
+				b.draw_arc(Vector2.ZERO, s * 0.55, 0.0, TAU, 24, colr, s * 0.32, true)
+			b.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
 func _sheet(root: Control, title: String) -> Array:
 	var sheet := PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", UiKit.card_style())
@@ -226,7 +367,7 @@ func _sheet(root: Control, title: String) -> Array:
 	sheet.anchor_bottom = 1.0
 	sheet.offset_left = -320.0
 	sheet.offset_right = 320.0
-	sheet.offset_top = -620.0
+	sheet.offset_top = -760.0
 	sheet.offset_bottom = -50.0
 	sheet.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	sheet.visible = false
@@ -274,6 +415,29 @@ func _build_settings_sheet(root: Control) -> void:
 		Save.set_music(on)
 		Music.refresh())
 	narr_toggle = _setting_row(v, "Narrator jokes", Save.narrator, func(on: bool) -> void: Save.set_narrator(on))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 20)
+	v.add_child(row)
+	account_label = _label("", 28, UiKit.INK_DARK, 0)
+	account_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	account_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	account_label.clip_text = true
+	row.add_child(account_label)
+	account_button = UiKit.secondary_button("SIGN IN", 30)
+	account_button.custom_minimum_size = Vector2(190, 84)
+	account_button.pressed.connect(_account_pressed)
+	row.add_child(account_button)
+	delete_button = Button.new()
+	delete_button.text = "Delete my account"
+	delete_button.flat = true
+	delete_button.focus_mode = Control.FOCUS_NONE
+	delete_button.add_theme_font_override("font", UiKit.font(800))
+	delete_button.add_theme_font_size_override("font_size", 26)
+	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
+		delete_button.add_theme_color_override(key, Color("#c0392b"))
+	delete_button.pressed.connect(func() -> void: account_panel.open("delete"))
+	v.add_child(delete_button)
+	_refresh_account()
 	tutorial_button = UiKit.secondary_button("SHOW TUTORIAL AGAIN", 32)
 	tutorial_button.custom_minimum_size = Vector2(540, 92)
 	tutorial_button.pressed.connect(func() -> void:
@@ -309,6 +473,31 @@ func _setting_row(parent: VBoxContainer, text: String, value: bool, on_change: C
 	return b
 
 
+func _refresh_account() -> void:
+	if account_label == null:
+		return
+	account_label.text = Account.label()
+	account_button.visible = not Account.is_child()
+	account_button.text = "SIGN OUT" if Account.provider in ["google", "email"] else "SIGN IN"
+	delete_button.visible = Account.is_cloud()
+
+
+func _account_pressed() -> void:
+	if Account.provider in ["google", "email"]:
+		Account.sign_out()
+	else:
+		account_panel.open("choose")
+
+
+func _show_toast(text: String) -> void:
+	if account_panel.visible:
+		return
+	toast.text = text
+	toast.visible = true
+	toast.reset_size()
+	toast_t = 2.6
+
+
 func _show_toggle(b: Button) -> void:
 	b.text = "ON" if b.button_pressed else "OFF"
 	UiKit.restyle(b, b.button_pressed)
@@ -328,14 +517,22 @@ func _on_endless() -> void:
 	Session.play_endless()
 
 
+func open_profile() -> void:
+	close_sheets()
+	profile_card.open()
+
+
+func open_leaderboard() -> void:
+	close_sheets()
+	board_panel.open()
+
+
 func open_style() -> void:
 	_open(style_sheet)
-	zoom_target = 1.0
 
 
 func open_settings() -> void:
 	_open(settings_sheet)
-	zoom_target = 0.5
 
 
 func close_sheets() -> void:
@@ -343,7 +540,6 @@ func close_sheets() -> void:
 	settings_sheet.visible = false
 	menu_box.visible = true
 	title_box.visible = true
-	zoom_target = 0.0
 
 
 func _open(sheet: PanelContainer) -> void:
@@ -398,8 +594,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			pressing = false
 			inky.release()
 			if not moved and not style_sheet.visible and not settings_sheet.visible:
-				var head := camera.unproject_position(inky.global_position + Vector3(0, 0.7, 0))
-				if event.position.distance_to(head) < 170.0:
+				var head := camera.unproject_position(inky.global_position + Vector3(0, 0.6, 0))
+				if event.position.distance_to(head) < 120.0:
 					poke_inky()
 	elif event is InputEventMouseMotion:
 		inky.look_at_screen(event.position, camera)
@@ -413,7 +609,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if style_sheet.visible or settings_sheet.visible:
+		if account_panel.visible and not Account.needs_age_check():
+			account_panel.close()
+		elif style_sheet.visible or settings_sheet.visible:
 			close_sheets()
 		else:
 			get_tree().quit()
@@ -421,20 +619,9 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
-	zoom = lerpf(zoom, zoom_target, 1.0 - exp(-6.0 * delta))
-	var z := smoothstep(0.0, 1.0, zoom)
-	var sway := Vector3(sin(t * 0.3) * 0.08, sin(t * 0.45) * 0.04, 0.0)
-	camera.position = CAM_HOME.lerp(CAM_CLOSE, z) + sway
-	camera.look_at(LOOK_HOME.lerp(LOOK_CLOSE, z))
-
-	var bob := sin(t * 0.8) * 0.035
-	home_island.position.y = bob
-	inky.position.y = bob
-	for i in far_islands.size():
-		far_islands[i].position = far_base[i] + Vector3(0.0, sin(t * 0.5 + i * 1.7) * 0.12, 0.0)
 	for i in droplets.size():
-		var a := t * 0.55 + TAU * i / droplets.size()
-		droplets[i].position = Vector3(cos(a) * 1.35, 0.95 + sin(t * 1.4 + i) * 0.18 + i * 0.12, sin(a) * 0.9 - 0.2)
+		var a := t * 0.6 + TAU * i / droplets.size()
+		droplets[i].position = inky_home + Vector3(cos(a) * 0.75, 1.05 + sin(t * 1.4 + i) * 0.15 + i * 0.08, sin(a) * 0.5)
 		droplets[i].rotation.y = t * 1.5 + i
 
 	idle_look -= delta
@@ -442,12 +629,22 @@ func _process(delta: float) -> void:
 		inky.look_target = Vector2(randf_range(-0.8, 0.8), randf_range(-0.4, 0.6))
 		idle_look = randf_range(1.2, 2.6)
 
-	title_box.position.y = sin(t * 1.6) * 6.0
-	background.set_view(-t * 30.0, 0.0, delta)
+	title_box.position.y = sin(t * 1.4) * 4.0
+	weather.advance(delta, 0.0)
+	(paper.material as ShaderMaterial).set_shader_parameter("drift", t)
+	book_fx.queue_redraw()
+
+	if toast.visible:
+		toast_t -= delta
+		var vs := get_viewport().get_visible_rect().size
+		toast.position = Vector2((vs.x - toast.size.x) * 0.5, vs.y - toast.size.y - 40.0)
+		toast.modulate.a = clampf(toast_t / 0.3, 0.0, 1.0)
+		if toast_t <= 0.0:
+			toast.visible = false
 
 	if bubble.visible:
 		bubble_t -= delta
-		var head := camera.unproject_position(inky.global_position + Vector3(0, 1.75, 0))
+		var head := camera.unproject_position(inky.global_position + Vector3(0, 1.4, 0))
 		bubble.position = head - Vector2(bubble.size.x * 0.5, bubble.size.y)
 		if bubble_t <= 0.0:
 			bubble.visible = false
@@ -478,25 +675,64 @@ func _label(text: String, font_size: int, color: Color, outline: int) -> Label:
 	return l
 
 
-func _place_wide(c: Control, anchor_y: float, top: float, bottom: float) -> void:
-	c.anchor_left = 0.0
-	c.anchor_right = 1.0
-	c.anchor_top = anchor_y
-	c.anchor_bottom = anchor_y
-	c.offset_left = 0.0
-	c.offset_right = 0.0
-	c.offset_top = top
-	c.offset_bottom = bottom
+## The Blender-rendered pop-up book, drawn through the watercolour material.
+class BookPicture:
+	extends Control
+
+	var menu
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _draw() -> void:
+		draw_texture_rect(menu.book_tex, menu.book_rect, false)
 
 
-func _place_center(c: Control, anchor_y: float, sz: Vector2) -> void:
-	c.anchor_left = 0.5
-	c.anchor_right = 0.5
-	c.anchor_top = anchor_y
-	c.anchor_bottom = anchor_y
-	c.offset_left = -sz.x * 0.5
-	c.offset_right = sz.x * 0.5
-	c.offset_top = -sz.y * 0.5
-	c.offset_bottom = sz.y * 0.5
-	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	c.grow_vertical = Control.GROW_DIRECTION_BOTH
+## Life on the book: Inky's soft shadow, sparkles, butterflies, glowing windows and
+## glints running along the ink road.
+class BookFx:
+	extends Control
+
+	var menu
+	var t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _process(delta: float) -> void:
+		t += delta
+
+	func _draw() -> void:
+		var fr: Rect2 = menu.frame_rect
+		var fw := float(menu.book["frame"][0])
+		var s := fr.size.x / fw
+		# Inky's shadow on the cliff (shrinks while they hop).
+		var feet: Vector2 = menu.camera.unproject_position(menu.inky_home)
+		var lift: float = clampf((menu.inky.global_position.y - menu.inky_home.y) * 2.0, 0.0, 0.6)
+		draw_set_transform(feet + Vector2(0, 4), 0.0, Vector2(1.0, 0.32))
+		draw_circle(Vector2.ZERO, 56.0 * s * (1.0 - lift), Color(0.18, 0.1, 0.35, 0.28))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		# Effects exported from Blender, in frame pixels.
+		var fx: Array = []
+		for e in menu.book["fx"]:
+			var d: Dictionary = (e as Dictionary).duplicate()
+			var p := HouseArt.v2(d["p"])
+			d["p"] = [p.x * fw, p.y * fw * fr.size.y / fr.size.x]
+			d["r"] = float(d.get("r", 0.0)) * fw
+			fx.append(d)
+		HouseFx.draw(self, fx, fr.position, s, t, 1.0)
+		# Glints flowing along the wet ink road.
+		var road: Array = menu.book["road"]
+		if road.size() > 2:
+			for g in 3:
+				var u := fposmod(t * 0.22 + g / 3.0, 1.0)
+				var fi := u * (road.size() - 1)
+				var i := int(fi)
+				var a: Vector2 = menu.frame_point(HouseArt.v2(road[i]))
+				var b: Vector2 = menu.frame_point(HouseArt.v2(road[mini(i + 1, road.size() - 1)]))
+				var p2 := a.lerp(b, fi - i) + Vector2(0, -3)
+				var k := sin(u * PI)
+				UiKit.draw_glow(self, p2, 26.0 * s * 1.6, Color(0.8, 1.0, 1.0, 0.5 * k))
+				UiKit.draw_star(self, p2, 9.0 * k, Color(1, 1, 1, 0.9 * k))

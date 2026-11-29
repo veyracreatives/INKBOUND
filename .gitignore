@@ -13,3 +13,5 @@ android/build/
 export_credentials.cfg
 *.keystore
 *.jks
+firebase-debug.log
+__pycache__/

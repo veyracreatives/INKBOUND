@@ -80,6 +80,8 @@ static func _sparkle(ci: CanvasItem, p: Vector2, s: float, t: float, ph: float, 
 	if k <= 0.02:
 		return
 	var r := 22.0 * s * k
+	if r < 2.0:
+		return
 	UiKit.draw_glow(ci, p, r * 2.2, Color(col, 0.5 * k))
 	var pts := PackedVector2Array()
 	for i in 8:

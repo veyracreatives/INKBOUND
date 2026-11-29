@@ -26,33 +26,14 @@ Go to Authentication, then Sign-in method, and enable:
 
 ## 4. Create the Firestore database
 1. Go to Firestore Database and choose **Create database**. Use production mode, location `asia-south1` (Mumbai).
-2. Paste these rules under **Rules** and publish them. Each player can only read and write
-   their own save. Leaderboard entries are public to read, but a player can only write
-   their own, and only as name word indexes and numbers (no typed text):
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
-    }
-    match /scores/{uid} {
-      allow read: if true;
-      allow delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['na', 'nb', 'avatar', 'level', 'inks', 'endless', 'updated'])
-        && request.resource.data.na is int && request.resource.data.na >= 0 && request.resource.data.na < 64
-        && request.resource.data.nb is int && request.resource.data.nb >= 0 && request.resource.data.nb < 64
-        && request.resource.data.avatar is int && request.resource.data.avatar >= 0 && request.resource.data.avatar < 16
-        && request.resource.data.level is int && request.resource.data.level >= 1
-        && request.resource.data.inks is int && request.resource.data.inks >= 0
-        && request.resource.data.endless is int && request.resource.data.endless >= 0
-        && request.resource.data.updated is int;
-    }
-  }
-}
-```
+2. Paste the rules from `services/firestore.rules` under **Rules** and publish them.
+   They make sure that:
+   - each player can only read and write their own save (`users/<uid>`);
+   - leaderboard entries (`scores/<uid>`) are public to read, but only Google / email
+     accounts can write one, only their own, and only with valid numbers;
+   - every leaderboard name is unique (`names/<key>` belongs to one player), is 3-16
+     letters, numbers, spaces or _, and can change only once a week (the first change
+     after the game picks a name is free).
 
 ## 5. Fill in the game config
 Edit `services/firebase_config.json`:
@@ -77,5 +58,7 @@ above are what protect the data.
 - Google sign-in on the phone uses the InkGoogleSignIn Android plugin
   (`android_plugins/ink_google_sign_in`, built into `addons/ink_google_sign_in/bin` with
   `gradlew assemble`). Android exports use the Gradle build for it.
-- Leaderboard scores are sent by the game itself, so a modified app could post fake
-  numbers. Fine for now; server-side checks (Cloud Functions) would be the next step.
+- Leaderboard scores and the rude-word name filter run in the game, so a modified app
+  could post fake numbers or slip a rude name past the filter (the rules still enforce
+  uniqueness, format and the weekly limit). Server-side checks need Cloud Functions,
+  which need the paid Blaze plan.

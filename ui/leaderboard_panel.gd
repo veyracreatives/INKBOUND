@@ -75,7 +75,7 @@ func _ready() -> void:
 func open() -> void:
 	visible = true
 	_cache.clear()
-	join_button.visible = Account.can_sign_in() and not Account.is_cloud()
+	join_button.visible = Account.can_sign_in() and not Account.is_ranked()
 	await get_tree().process_frame
 	card.reset_size()
 	card.position = (size - card.size) * 0.5
@@ -113,12 +113,12 @@ func _load(key: String) -> void:
 	if not Account.configured():
 		status.text = "Leaderboards are coming soon."
 		return
-	if Account.is_cloud():
+	if Account.is_ranked():
 		await Account.push_now()
 	var mine := _my_value(key)
 	var res: Dictionary = await Account.top_scores(key)
 	var rank := 0
-	if res.ok and Account.is_cloud() and mine > 0:
+	if res.ok and Account.is_ranked() and mine > 0:
 		rank = await Account.my_rank(key, mine)
 	if ticket != _loading or not visible:
 		return
@@ -142,12 +142,12 @@ func _show(key: String) -> void:
 		var row := BoardRow.new()
 		row.custom_minimum_size = Vector2(600, 64)
 		var d: Dictionary = rows[i]
-		row.setup(i + 1, d, key, Account.is_cloud() and String(d.uid) == Account.uid)
+		row.setup(i + 1, d, key, Account.is_ranked() and String(d.uid) == Account.uid)
 		in_top = in_top or row.me
 		list.add_child(row)
 		row.modulate.a = 0.0
 		row.create_tween().tween_property(row, "modulate:a", 1.0, 0.2).set_delay(i * 0.035)
-	you_row.visible = res.ok and Account.is_cloud() and not in_top and _my_value(key) > 0
+	you_row.visible = res.ok and Account.is_ranked() and not in_top and _my_value(key) > 0
 	if you_row.visible:
 		you_row.setup(int(res.get("rank", 0)), {"name": Save.player_name(), "avatar": Save.avatar,
 			"level": Profile.level(), "value": _my_value(key)}, key, true)

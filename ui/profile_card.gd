@@ -9,6 +9,8 @@ signal sign_in_requested
 var card: PanelContainer
 var portrait: Control
 var name_label: Label
+var name_note: Label
+var name_editor: NameEditor
 var level_label: Label
 var xp_bar: Control
 var xp_label: Label
@@ -58,17 +60,15 @@ func _ready() -> void:
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_label.custom_minimum_size.x = 360
 	nv.add_child(name_label)
-	var reroll := UiKit.secondary_button("NEW NAME", 30)
-	reroll.custom_minimum_size = Vector2(240, 76)
-	reroll.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	reroll.pressed.connect(func() -> void:
-		Save.reroll_name()
-		Save.vibrate(10)
-		name_label.pivot_offset = name_label.size * 0.5
-		name_label.scale = Vector2(1.15, 1.15)
-		create_tween().tween_property(name_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		_refresh())
-	nv.add_child(reroll)
+	var rename := UiKit.secondary_button("CHANGE NAME", 28)
+	rename.custom_minimum_size = Vector2(270, 76)
+	rename.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rename.pressed.connect(func() -> void: name_editor.open())
+	nv.add_child(rename)
+	name_note = _text("", 22, UiKit.MUTED)
+	name_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	name_note.custom_minimum_size.x = 360
+	nv.add_child(name_note)
 
 	# Avatar colors.
 	var row := HBoxContainer.new()
@@ -132,6 +132,14 @@ func _ready() -> void:
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(close)
 	v.add_child(done)
+	name_editor = NameEditor.new()
+	name_editor.visible = false
+	add_child(name_editor)
+	name_editor.closed.connect(func() -> void:
+		name_label.pivot_offset = name_label.size * 0.5
+		name_label.scale = Vector2(1.12, 1.12)
+		create_tween().tween_property(name_label, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_refresh())
 
 
 func open() -> void:
@@ -155,6 +163,9 @@ func close() -> void:
 
 func _refresh() -> void:
 	name_label.text = Save.player_name()
+	var wait := Account.rename_wait_days()
+	name_note.text = ("Next change in %d day%s" % [wait, "" if wait == 1 else "s"]) if wait > 0 else ""
+	name_note.visible = wait > 0
 	var info := Profile.level_info(Profile.xp())
 	level_label.text = "LEVEL %d" % int(info["level"])
 	xp_label.text = "%d / %d XP to level %d" % [int(info["into"]), int(info["need"]), int(info["level"]) + 1]
@@ -167,11 +178,11 @@ func _refresh() -> void:
 	if Account.is_child():
 		account_note.text = "Your progress is saved on this phone."
 		sign_in_button.visible = false
-	elif Account.is_cloud():
+	elif Account.is_ranked():
 		account_note.text = "You're on the leaderboards as %s." % Save.player_name()
 		sign_in_button.visible = false
 	else:
-		account_note.text = "Sign in to save online and join the leaderboards."
+		account_note.text = "Sign in with Google or email to join the leaderboards."
 		sign_in_button.visible = Account.can_sign_in()
 	portrait.queue_redraw()
 	xp_bar.queue_redraw()

@@ -49,6 +49,16 @@ func _process(_delta: float) -> bool:
 			menu.board_panel._pick_tab("endless")
 		180:
 			_shot("p4_board_empty")
+			menu.board_panel.close()
+			menu.profile_card.open()
+		200:
+			menu.profile_card.name_editor.open()
+		230:
+			_shot("p5_name_editor")
+			menu.profile_card.name_editor.edit.text = "Sh1t Lord"
+			menu.profile_card.name_editor._check()
+		240:
+			_shot("p6_name_bad")
 			return true
 	return false
 

@@ -162,7 +162,8 @@ func _page_choose() -> void:
 	var e := _button("USE EMAIL", false, func() -> void: _show("email"))
 	e.disabled = not online
 	body.add_child(e)
-	var guest := _button("PLAY AS GUEST", false, _guest)
+	var already_guest := Account.provider == "anon" and Account.is_cloud()
+	var guest := _button("STAY A GUEST" if already_guest else "PLAY AS GUEST", false, _guest)
 	body.add_child(guest)
 	var hint := "You can sign in any time from Settings." if online else "Online sign-in is coming soon. Your progress is saved on this phone."
 	var h := _text(hint, 26, UiKit.MUTED)

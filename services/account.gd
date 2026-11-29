@@ -12,8 +12,13 @@ extends Node
 ## account that owns it merges "best of both"; guest progress joins the first account it
 ## signs in to; another account's progress is replaced by the new account's own save.
 ## Signing out clears the phone's progress (it is safe online). The save is pushed to
-## Firestore (users/<uid>) a few seconds after it changes, along with the public
-## leaderboard entry (scores/<uid>: name indexes, avatar, level, inks, endless best).
+## Firestore (users/<uid>) a few seconds after it changes.
+##
+## Leaderboards: only Google / email accounts appear (guests can play and save, but
+## abandoned guest accounts would leave entries behind forever). Each such account
+## reserves one unique name (names/<key> -> uid) and keeps a public entry in
+## scores/<uid> (name, avatar, level, inks, endless best). The name can be changed once a
+## week; the Firestore rules enforce uniqueness, the format and the weekly limit.
 ## Firebase settings live in res://services/firebase_config.json (see FIREBASE_SETUP.md).
 
 signal changed
@@ -102,6 +107,11 @@ func is_cloud() -> bool:
 	return provider in ["anon", "google", "email"] and _refresh_token != ""
 
 
+## Signed in with Google or email: on the leaderboards with a reserved name.
+func is_ranked() -> bool:
+	return provider in ["google", "email"] and is_cloud()
+
+
 func is_guest() -> bool:
 	return provider in ["", "local", "anon"]
 
@@ -132,6 +142,10 @@ func set_birth_year(year: int) -> void:
 
 ## Guest play. 13+ gets an anonymous online account so progress can be upgraded later.
 func play_as_guest() -> void:
+	if provider == "anon" and is_cloud():
+		# Already an online guest: keep that account (a new one would orphan it).
+		changed.emit()
+		return
 	if not can_sign_in():
 		provider = "local"
 		_store()
@@ -204,8 +218,11 @@ func delete_account() -> bool:
 	if token == "":
 		_set_busy(false)
 		return false
-	await _http(_doc_url(), HTTPClient.METHOD_DELETE, "", ["Authorization: Bearer " + token])
-	await _http(_doc_url("scores"), HTTPClient.METHOD_DELETE, "", ["Authorization: Bearer " + token])
+	var h := ["Authorization: Bearer " + token]
+	await _http(_doc_url(), HTTPClient.METHOD_DELETE, "", h)
+	await _http(_doc_url("scores"), HTTPClient.METHOD_DELETE, "", h)
+	if Save.claimed_key != "":
+		await _http("%s/names/%s" % [_base_url(), Save.claimed_key], HTTPClient.METHOD_DELETE, "", h)
 	var r := await _auth("delete", {"idToken": token})
 	_set_busy(false)
 	if not r.ok:
@@ -214,6 +231,8 @@ func delete_account() -> bool:
 	provider = "local"
 	_store()
 	Save.save_owner = ""
+	Save.set_player_name("", "", 0)
+	Save.renamed_at = 0
 	Save.reroll_name()
 	changed.emit()
 	message.emit("Your account and online save were deleted.")
@@ -262,7 +281,7 @@ func _combine(cloud: Dictionary) -> void:
 			Save.reset_progress()
 		else:
 			Save.load_cloud(cloud)
-	Save.set_save_owner(uid if provider in ["google", "email"] else "")
+	Save.set_save_owner(uid)
 
 
 func _schedule_push() -> void:
@@ -304,19 +323,126 @@ func _push(token: String) -> bool:
 	var r := await _http(_doc_url(), HTTPClient.METHOD_PATCH, JSON.stringify(body), headers)
 	if r.code != 200:
 		return false
-	var score := {"fields": {
-		"na": _int(Save.name_a), "nb": _int(Save.name_b), "avatar": _int(Save.avatar),
-		"level": _int(Profile.level()), "inks": _int(Save.total_drops), "endless": _int(Save.best),
-		"updated": {"integerValue": now},
-	}}
-	await _http(_doc_url("scores"), HTTPClient.METHOD_PATCH, JSON.stringify(score), headers)
+	if is_ranked():
+		if Save.claimed_key == "":
+			await _claim_first_name(token)
+		if Save.claimed_key != "":
+			# Only the numbers change here; the name changes through rename().
+			var mask := "updateMask.fieldPaths=avatar&updateMask.fieldPaths=level&updateMask.fieldPaths=inks" \
+				+ "&updateMask.fieldPaths=endless&updateMask.fieldPaths=updated"
+			await _http(_doc_url("scores") + "?" + mask, HTTPClient.METHOD_PATCH,
+				JSON.stringify({"fields": _score_stats()}), headers)
 	last_sync = int(Time.get_unix_time_from_system())
 	_store()
 	return true
 
 
+func _score_stats() -> Dictionary:
+	return {"avatar": _int(Save.avatar), "level": _int(Profile.level()), "inks": _int(Save.total_drops),
+		"endless": _int(Save.best), "updated": _int(int(Time.get_unix_time_from_system()))}
+
+
 static func _int(v: int) -> Dictionary:
 	return {"integerValue": str(v)}
+
+
+# ------------------------------------------------------------------ names
+
+## Days until a signed-in player may change their name again (0 = now).
+func rename_wait_days() -> int:
+	return NameFilter.days_until_rename(Save.renamed_at) if is_ranked() else 0
+
+
+## Changes the player's name. Signed in: reserves it online (unique, once a week).
+## Guests: just changes it on this phone. Returns "" when done, or why it didn't work.
+func rename(name: String) -> String:
+	name = name.strip_edges()
+	var bad := NameFilter.problem(name)
+	if bad != "":
+		return bad
+	if not is_ranked():
+		Save.set_player_name(name, "", 0)
+		return ""
+	if name == Save.custom_name:
+		return ""
+	var wait := rename_wait_days()
+	if wait > 0:
+		return "You can change your name again in %d day%s." % [wait, "" if wait == 1 else "s"]
+	_set_busy(true)
+	var token := await _fresh_token()
+	var res := "offline" if token == "" else await _claim(token, name, true)
+	_set_busy(false)
+	match res:
+		"ok":
+			return ""
+		"taken":
+			return "Someone already has that name. Try another!"
+		"denied":
+			return "You can only change your name once a week."
+	return "Couldn't reach the server. Check your internet and try again."
+
+
+## Reserves the player's current name when they first sign in (or a numbered version
+## if it's taken). This doesn't count as their weekly change.
+func _claim_first_name(token: String) -> void:
+	var want := Save.player_name()
+	if NameFilter.problem(want) != "":
+		want = Save.default_name()
+	# An entry from before names were reserved is replaced.
+	await _http(_doc_url("scores"), HTTPClient.METHOD_DELETE, "", ["Authorization: Bearer " + token])
+	var tries := [want]
+	for i in 3:
+		tries.append("%s %d" % [want.left(NameFilter.MAX_LEN - 3), randi_range(10, 99)])
+	for i in 3:
+		tries.append("%s %d" % [want.left(NameFilter.MAX_LEN - 5), randi_range(1000, 9999)])
+	for t in tries:
+		var res := await _claim(token, t, false)
+		if res == "ok":
+			if t != want:
+				message.emit("\"%s\" was taken, so you're %s. You can change it in your profile." % [want, t])
+			return
+		if res != "taken":
+			return
+
+
+## Reserves name for this account in one go: claims names/<key>, frees the old name and
+## rewrites the leaderboard entry. weekly marks it as the player's own change.
+## Returns "ok", "taken", "denied" (rules said no) or "offline".
+func _claim(token: String, name: String, weekly: bool) -> String:
+	var key := NameFilter.key(name)
+	var h := ["Authorization: Bearer " + token, "Content-Type: application/json"]
+	if key != Save.claimed_key:
+		var probe := await _http("%s/names/%s?key=%s" % [_base_url(), key, _api_key], HTTPClient.METHOD_GET, "", [])
+		if probe.code == 200:
+			return "taken"
+		if probe.code != 404:
+			return "offline"
+	var root := "projects/%s/databases/(default)/documents/" % _project
+	var writes := []
+	if key != Save.claimed_key:
+		writes.append({"update": {"name": root + "names/" + key, "fields": {"uid": {"stringValue": uid}}},
+			"currentDocument": {"exists": false}})
+		if Save.claimed_key != "":
+			writes.append({"delete": root + "names/" + Save.claimed_key})
+	var fields := _score_stats()
+	fields["name"] = {"stringValue": name}
+	fields["key"] = {"stringValue": key}
+	var score := {"update": {"name": root + "scores/" + uid, "fields": fields}}
+	if weekly:
+		score["updateTransforms"] = [{"fieldPath": "renamed", "setToServerValue": "REQUEST_TIME"}]
+	else:
+		fields["renamed"] = {"timestampValue": "1970-01-01T00:00:00Z"}
+	writes.append(score)
+	var r := await _http(_base_url() + ":commit", HTTPClient.METHOD_POST, JSON.stringify({"writes": writes}), h)
+	if r.code == 200:
+		Save.set_player_name(name, key, int(Time.get_unix_time_from_system()) if weekly else 0)
+		changed.emit()
+		return "ok"
+	if r.code == 0:
+		return "offline"
+	if r.code == 409:
+		return "taken"
+	return "denied"
 
 
 func _base_url() -> String:
@@ -351,11 +477,13 @@ func top_scores(field: String) -> Dictionary:
 		var f: Dictionary = doc.get("fields", {})
 		rows.append({
 			"uid": String(doc.get("name", "")).get_file(),
-			"name": Profile.name_for(_field(f, "na"), _field(f, "nb")),
+			"name": String((f.get("name", {}) as Dictionary).get("stringValue", "")),
 			"avatar": _field(f, "avatar"),
 			"level": maxi(1, _field(f, "level")),
 			"value": _field(f, field),
 		})
+		if String(rows[-1].name) == "":
+			rows.pop_back()
 	return {"ok": true, "rows": rows}
 
 
@@ -420,6 +548,9 @@ func _switch_to(data: Dictionary, kind: String) -> void:
 	if provider == "anon" and String(data.get("localId", "")) != uid:
 		old_anon_token = await _fresh_token()
 	var old_uid := uid
+	if provider == "anon" and Save.save_owner == old_uid:
+		# Upgrading a guest: their progress joins the new account.
+		Save.set_save_owner("")
 	_take_session(data, kind)
 	if old_anon_token != "":
 		# The guest's save and leaderboard entry go with it.

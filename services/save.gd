@@ -24,10 +24,16 @@ var narrator := true
 var music := true
 ## Best stars per finished level (level number -> 1..3).
 var level_stars := {}
-## Public profile: the name is two word indexes into Profile.ADJECTIVES / Profile.NOUNS,
-## so only kid-safe names can ever show up on the leaderboards.
+## Default name: two word indexes into Profile.ADJECTIVES / Profile.NOUNS ("Brave Otter").
 var name_a := -1
 var name_b := -1
+## A name the player typed ("" = use the default name above).
+var custom_name := ""
+## The unique leaderboard name this account has reserved online (names/<key>), "" if none.
+var claimed_key := ""
+## When the name was last changed by the player (unix seconds, 0 = never). Signed-in
+## players may change it once a week.
+var renamed_at := 0
 var avatar := 0
 ## Which online account this progress belongs to ("" = guest progress, not yet claimed).
 var save_owner := ""
@@ -50,6 +56,9 @@ func _ready() -> void:
 		name_a = int(_cfg.get_value("profile", "name_a", -1))
 		name_b = int(_cfg.get_value("profile", "name_b", -1))
 		avatar = int(_cfg.get_value("profile", "avatar", 0))
+		custom_name = String(_cfg.get_value("profile", "custom_name", ""))
+		claimed_key = String(_cfg.get_value("profile", "claimed_key", ""))
+		renamed_at = int(_cfg.get_value("profile", "renamed_at", 0))
 		save_owner = String(_cfg.get_value("profile", "owner", ""))
 		var ls: Dictionary = _cfg.get_value("levels", "stars", {})
 		for k in ls:
@@ -151,18 +160,35 @@ func set_avatar(index: int) -> void:
 
 
 func player_name() -> String:
+	return custom_name if custom_name != "" else default_name()
+
+
+func default_name() -> String:
 	return Profile.name_for(name_a, name_b)
 
 
-## Wipes progress (stars, best, inks, runs) but keeps settings, name and look.
-## Used when signing out, so the next player on this phone starts clean.
+## Sets the player's name. key is the reserved leaderboard name ("" while not reserved);
+## changed_at is when the player changed it (0 when the game picked it).
+func set_player_name(name: String, key: String, changed_at: int) -> void:
+	custom_name = name
+	claimed_key = key
+	if changed_at > 0:
+		renamed_at = changed_at
+	_write()
+
+
+## Wipes progress (stars, best, inks, runs) and the account's name, keeping settings and
+## look. Used when signing out, so the next player on this phone starts clean.
 func reset_progress() -> void:
 	best = 0
 	runs = 0
 	total_drops = 0
 	level_stars = {}
 	save_owner = ""
-	_write()
+	custom_name = ""
+	claimed_key = ""
+	renamed_at = 0
+	reroll_name()
 
 
 func reset_tutorial() -> void:
@@ -181,7 +207,8 @@ func to_cloud() -> Dictionary:
 	for k in level_stars:
 		ls[str(k)] = int(level_stars[k])
 	return {"best": best, "runs": runs, "total_drops": total_drops, "tutorial_runs": tutorial_runs,
-		"scarf": scarf, "levels": ls, "name_a": name_a, "name_b": name_b, "avatar": avatar}
+		"scarf": scarf, "levels": ls, "name_a": name_a, "name_b": name_b, "avatar": avatar,
+		"custom_name": custom_name, "claimed_key": claimed_key, "renamed_at": renamed_at}
 
 
 ## Replaces this phone's progress with an account's cloud save (signing in to an account
@@ -204,6 +231,9 @@ func merge_cloud(d: Dictionary, take_profile := false) -> bool:
 		name_b = clampi(int(d["name_b"]), 0, Profile.NOUNS.size() - 1)
 		avatar = clampi(int(d.get("avatar", 0)), 0, Profile.AVATARS.size() - 1)
 		scarf = clampi(int(d.get("scarf", 0)), 0, SCARF_COLORS.size() - 1)
+		custom_name = String(d.get("custom_name", ""))
+		claimed_key = String(d.get("claimed_key", ""))
+		renamed_at = int(d.get("renamed_at", 0))
 	best = maxi(best, int(d.get("best", 0)))
 	runs = maxi(runs, int(d.get("runs", 0)))
 	total_drops = maxi(total_drops, int(d.get("total_drops", 0)))
@@ -233,5 +263,8 @@ func _write() -> void:
 	_cfg.set_value("profile", "name_b", name_b)
 	_cfg.set_value("profile", "avatar", avatar)
 	_cfg.set_value("profile", "owner", save_owner)
+	_cfg.set_value("profile", "custom_name", custom_name)
+	_cfg.set_value("profile", "claimed_key", claimed_key)
+	_cfg.set_value("profile", "renamed_at", renamed_at)
 	_cfg.save(PATH)
 	changed.emit()

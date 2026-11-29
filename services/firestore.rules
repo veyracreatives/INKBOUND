@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+match /databases/{database}/documents {
+function me(uid) { return request.auth != null && request.auth.uid == uid; }
+function real() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'; }
+function entry() { return request.resource.data; }
+function nameOk() { return entry().name is string && entry().name.matches('[A-Za-z0-9][A-Za-z0-9 _]{1,14}[A-Za-z0-9]') && entry().key == entry().name.lower().replace('[^a-z0-9]', '') && getAfter(/databases/$(database)/documents/names/$(entry().key)).data.uid == request.auth.uid; }
+function firstName() { return resource == null && (entry().renamed == request.time || entry().renamed == timestamp.value(0)); }
+function sameName() { return resource != null && entry().name == resource.data.name && entry().renamed == resource.data.renamed; }
+function weeklyRename() { return resource != null && entry().name != resource.data.name && entry().renamed == request.time && request.time > resource.data.renamed + duration.value(7, 'd'); }
+match /users/{uid} {
+allow read, write: if me(uid);
+}
+match /names/{key} {
+allow read: if true;
+allow create: if real() && request.resource.data.keys().hasOnly(['uid']) && request.resource.data.uid == request.auth.uid && getAfter(/databases/$(database)/documents/scores/$(request.auth.uid)).data.key == key;
+allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+}
+match /scores/{uid} {
+allow read: if true;
+allow delete: if me(uid);
+allow create, update: if me(uid) && real() && entry().keys().hasOnly(['name', 'key', 'avatar', 'level', 'inks', 'endless', 'renamed', 'updated']) && nameOk() && (firstName() || sameName() || weeklyRename()) && entry().avatar is int && entry().avatar >= 0 && entry().avatar < 16 && entry().level is int && entry().level >= 1 && entry().inks is int && entry().inks >= 0 && entry().endless is int && entry().endless >= 0 && entry().updated is int;
+}
+}
+}

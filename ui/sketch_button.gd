@@ -53,6 +53,10 @@ func _draw() -> void:
 	var ic := Vector2(r.position.x + 52.0, r.get_center().y)
 	if icon_kind == "gear":
 		_gear(ic, 20.0)
+	elif icon_kind == "bag":
+		_bag(ic, 21.0)
+	elif icon_kind == "box":
+		_box(ic, 21.0)
 	else:
 		_brush(ic, 22.0)
 
@@ -93,3 +97,25 @@ func _gear(c: Vector2, s: float) -> void:
 		draw_line(c + d * s * 0.6, c + d * s * 1.02, UiKit.INK_DARK, s * 0.42, false)
 	draw_circle(c, s * 0.78, UiKit.INK_DARK)
 	draw_circle(c, s * 0.32, Color(1.0, 0.97, 0.9))
+
+
+## Shopping bag: a tote with two handles and a little star.
+func _bag(c: Vector2, s: float) -> void:
+	var body := PackedVector2Array([c + Vector2(-s * 0.72, -s * 0.3), c + Vector2(s * 0.72, -s * 0.3),
+		c + Vector2(s * 0.92, s * 0.9), c + Vector2(-s * 0.92, s * 0.9)])
+	draw_colored_polygon(body, UiKit.INK_DARK)
+	for side in [-1.0, 1.0]:
+		draw_arc(c + Vector2(side * s * 0.3, -s * 0.3), s * 0.28, PI * 1.05, TAU * 0.975, 10, UiKit.INK_DARK, s * 0.14, true)
+	UiKit.draw_star(self, c + Vector2(0, s * 0.32), s * 0.34, Color(1.0, 0.97, 0.9))
+
+
+## Treasure box (inventory).
+func _box(c: Vector2, s: float) -> void:
+	var lid := Rect2(c + Vector2(-s * 0.9, -s * 0.7), Vector2(s * 1.8, s * 0.55))
+	var base_r := Rect2(c + Vector2(-s * 0.82, -s * 0.12), Vector2(s * 1.64, s * 0.95))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = UiKit.INK_DARK
+	sb.set_corner_radius_all(int(s * 0.16))
+	draw_style_box(sb, lid)
+	draw_style_box(sb, base_r)
+	draw_rect(Rect2(c + Vector2(-s * 0.16, -s * 0.3), Vector2(s * 0.32, s * 0.42)), Color(1.0, 0.97, 0.9))

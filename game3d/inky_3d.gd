@@ -12,6 +12,11 @@ var model: Node3D
 var parts := {}
 var base := {}
 var scarf_mat: ShaderMaterial
+var body_mat: ShaderMaterial
+var feet_mat: ShaderMaterial
+## The looks in use (shop item ids).
+var inky_id := ""
+var ribbon_id := ""
 var t := 0.0
 var hop_t := -1.0
 var yaw := 0.0
@@ -53,7 +58,11 @@ func _collect(n: Node) -> void:
 
 
 func _apply_materials() -> void:
-	_set_mat("Body", toon(Color("#3a7bf0"), 0.6, 0.02))
+	inky_id = Save.equipped_id("inky")
+	ribbon_id = Save.equipped_id("ribbon")
+	body_mat = toon(Shop.color(inky_id), 0.6, 0.02)
+	feet_mat = toon(Shop.dark(Shop.color(inky_id)), 0.3, 0.016)
+	_set_mat("Body", body_mat)
 	var shine := StandardMaterial3D.new()
 	shine.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	shine.albedo_color = Color.WHITE
@@ -62,9 +71,9 @@ func _apply_materials() -> void:
 		_set_mat("Pupil" + s, toon(Color("#1b1b2f"), 0.9))
 		_set_mat("Shine" + s, shine)
 		_set_mat("Cheek" + s, toon(Color("#ff8fb1"), 0.0))
-		_set_mat("Foot" + s, toon(Color("#1d3f8f"), 0.3, 0.016))
+		_set_mat("Foot" + s, feet_mat)
 	_set_mat("Mouth", toon(Color("#1b1b2f"), 0.0))
-	scarf_mat = toon(Save.scarf_color(), 0.25, 0.016)
+	scarf_mat = toon(Shop.color(ribbon_id), 0.25, 0.016)
 	_set_mat("Scarf", scarf_mat)
 	_set_mat("ScarfTail", scarf_mat)
 
@@ -77,6 +86,20 @@ func _set_mat(part: String, mat: Material) -> void:
 
 func set_scarf_color(c: Color) -> void:
 	scarf_mat.set_shader_parameter("albedo", c)
+
+
+## Switches to new shop looks (after the shop or inventory closes).
+func set_look(inky: String, ribbon: String) -> void:
+	inky_id = inky
+	ribbon_id = ribbon
+	_update_look()
+
+
+func _update_look() -> void:
+	var b := Shop.color(inky_id, t * 0.22)
+	body_mat.set_shader_parameter("albedo", b)
+	feet_mat.set_shader_parameter("albedo", Shop.dark(b))
+	scarf_mat.set_shader_parameter("albedo", Shop.color(ribbon_id, t * 0.22 + 0.4))
 
 
 ## Happy hop with a spin.
@@ -107,6 +130,8 @@ func look_at_screen(screen_pos: Vector2, cam: Camera3D) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	if Shop.is_special(inky_id) or Shop.is_special(ribbon_id):
+		_update_look()
 	if not dragging:
 		yaw_vel += (-yaw * 16.0 - yaw_vel * 4.5) * delta
 		yaw += yaw_vel * delta

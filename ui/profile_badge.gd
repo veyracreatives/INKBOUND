@@ -4,6 +4,7 @@ extends Button
 ## Tapping it opens the profile.
 
 var _shown_xp := -1.0
+var _t := 0.0
 
 
 func _ready() -> void:
@@ -17,6 +18,9 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_t += delta
+	if Save.vip:
+		queue_redraw()
 	# The XP bar fills smoothly when XP changes.
 	var target := float(Profile.xp())
 	if _shown_xp < 0.0:
@@ -31,17 +35,24 @@ func _draw() -> void:
 	var h := size.y
 	var r := h * 0.5
 	var plate := Rect2(Vector2(r * 0.6, h * 0.14), Vector2(size.x - r * 0.6, h * 0.72))
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#fffaf0")
-	sb.set_corner_radius_all(int(plate.size.y * 0.5))
-	sb.set_border_width_all(5)
-	sb.border_color = UiKit.INK_DARK
-	sb.shadow_color = Color(0.16, 0.12, 0.3, 0.18)
-	sb.shadow_size = 6
-	sb.shadow_offset = Vector2(0, 4)
-	draw_style_box(sb, plate)
+	if Save.vip:
+		VipStyle.plate(self, plate, _t)
+	else:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color("#fffaf0")
+		sb.set_corner_radius_all(int(plate.size.y * 0.5))
+		sb.set_border_width_all(5)
+		sb.border_color = UiKit.INK_DARK
+		sb.shadow_color = Color(0.16, 0.12, 0.3, 0.18)
+		sb.shadow_size = 6
+		sb.shadow_offset = Vector2(0, 4)
+		draw_style_box(sb, plate)
 	var info := Profile.level_info(int(_shown_xp) if _shown_xp >= 0.0 else Profile.xp())
+	if Save.vip:
+		VipStyle.ring(self, Vector2(r, r), r, _t)
 	AvatarIcon.paint(self, Vector2(r, r), r, Save.avatar)
+	if Save.vip:
+		VipStyle.crown(self, Vector2(r * 0.55, r * 0.42), r * 0.62, _t)
 	AvatarIcon.paint_level(self, Vector2(r * 1.62, h - r * 0.4), r * 0.4, int(info["level"]))
 	var x := r * 2.0 + 10.0
 	var w := size.x - x - 22.0
@@ -50,7 +61,8 @@ func _draw() -> void:
 	var label := Save.player_name()
 	while name_size > 18 and f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, name_size).x > w:
 		name_size -= 2
-	draw_string(f, Vector2(x, h * 0.47), label, HORIZONTAL_ALIGNMENT_LEFT, w, name_size, UiKit.INK_DARK)
+	draw_string(f, Vector2(x, h * 0.47), label, HORIZONTAL_ALIGNMENT_LEFT, w, name_size,
+		VipStyle.BROWN if Save.vip else UiKit.INK_DARK)
 	var bar := Rect2(Vector2(x, h * 0.57), Vector2(w, h * 0.17))
 	draw_xp_bar(self, bar, float(info["into"]) / float(info["need"]))
 

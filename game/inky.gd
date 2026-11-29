@@ -20,11 +20,27 @@ var flicker := false
 var _look := Vector2.UP
 var scarf := Color("#ff6a3d")
 var scarf_dark := Color("#d9442a")
+## The looks in use (shop item ids). The shop preview sets these directly.
+var inky_id := ""
+var ribbon_id := ""
+var body := BODY
+var body_dark := BODY_DARK
 
 
 func _ready() -> void:
-	scarf = Save.scarf_color()
-	scarf_dark = scarf.darkened(0.2)
+	if inky_id == "":
+		inky_id = Save.equipped_id("inky")
+	if ribbon_id == "":
+		ribbon_id = Save.equipped_id("ribbon")
+	_refresh_colors()
+
+
+## Colors from the shop looks (flowing ones like Rainbow change over time).
+func _refresh_colors() -> void:
+	body = Shop.color(inky_id, t * 0.22)
+	body_dark = Shop.dark(body)
+	scarf = Shop.color(ribbon_id, t * 0.22 + 0.4)
+	scarf_dark = scarf.darkened(0.25)
 
 
 func reset(p: Vector2) -> void:
@@ -72,6 +88,7 @@ func advance(delta: float) -> void:
 
 
 func _draw() -> void:
+	_refresh_colors()
 	var k := 0.0
 	var scl := Vector2.ONE
 	var rot := 0.0
@@ -115,15 +132,15 @@ func _draw() -> void:
 		draw_set_transform(Vector2(0, R * 0.6), 0.0, Vector2(1.0, 0.5))
 		for i in 7:
 			var a := TAU * i / 7.0 + 0.4
-			draw_circle(Vector2(cos(a), sin(a)) * (R + 18.0 * k), 9.0 * k, BODY)
-		draw_circle(Vector2.ZERO, (R + 10.0) * k, BODY)
+			draw_circle(Vector2(cos(a), sin(a)) * (R + 18.0 * k), 9.0 * k, body)
+		draw_circle(Vector2.ZERO, (R + 10.0) * k, body)
 
 	draw_set_transform_matrix(Transform2D(rot, scl, 0.0, off + Vector2(0, -bob)))
 	_draw_scarf_tail(alpha, phase)
 	_draw_feet(alpha, phase)
 	# Body: an ink drop.
-	draw_colored_polygon(Shapes.drop(Vector2(0, 4), R + 3.5), Color(BODY_DARK, alpha))
-	draw_colored_polygon(Shapes.drop(Vector2(0, 4), R), Color(BODY, alpha))
+	draw_colored_polygon(Shapes.drop(Vector2(0, 4), R + 3.5), Color(body_dark, alpha))
+	draw_colored_polygon(Shapes.drop(Vector2(0, 4), R), Color(body, alpha))
 	draw_circle(Vector2(-10, -7), 6.5, Color(1, 1, 1, 0.45 * alpha))
 	draw_circle(Vector2(-3, -24), 3.0, Color(1, 1, 1, 0.35 * alpha))
 	# Scarf band.
@@ -147,8 +164,8 @@ func _draw_scarf_tail(alpha: float, phase: float) -> void:
 
 func _draw_feet(alpha: float, phase: float) -> void:
 	var step := sin(phase) * 3.5 if mode == Mode.RUN else 0.0
-	draw_colored_polygon(Shapes.ellipse(Vector2(-10, R + 2.0 + step), 8.0, 5.5, 12), Color(BODY_DARK, alpha))
-	draw_colored_polygon(Shapes.ellipse(Vector2(10, R + 2.0 - step), 8.0, 5.5, 12), Color(BODY_DARK, alpha))
+	draw_colored_polygon(Shapes.ellipse(Vector2(-10, R + 2.0 + step), 8.0, 5.5, 12), Color(body_dark, alpha))
+	draw_colored_polygon(Shapes.ellipse(Vector2(10, R + 2.0 - step), 8.0, 5.5, 12), Color(body_dark, alpha))
 
 
 func _draw_face(alpha: float) -> void:

@@ -39,9 +39,11 @@ func _draw() -> void:
 	var inner := bar.grow(-6)
 	var w := inner.size.x * clampf(_shown, 0.0, 1.0)
 	if w > 4.0:
-		var col := UiKit.BLUE
+		# Same color as the road being drawn (the equipped shop track).
+		var base_col := Shop.color(Save.equipped_id("track"), _t * 0.3)
+		var col := base_col
 		if _shown < 0.2:
-			col = UiKit.BLUE.lerp(Color("#ff4d6d"), 0.5 + 0.5 * sin(_t * 10.0))
+			col = base_col.lerp(Color("#ff4d6d"), 0.5 + 0.5 * sin(_t * 10.0))
 		_fill.bg_color = col
 		_fill.set_corner_radius_all(int(minf(inner.size.y * 0.5, w * 0.5)))
 		draw_style_box(_fill, Rect2(inner.position, Vector2(w, inner.size.y)))

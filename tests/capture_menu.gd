@@ -25,15 +25,13 @@ func _process(_delta: float) -> bool:
 		75:
 			_shot("m2_poke")
 		140:
-			menu.open_style()
-			menu._pick_scarf(3)
+			menu.open_shop()
 		200:
 			_shot("m3_style")
-			menu.close_sheets()
+			menu.shop_panel.close()
 			menu.open_settings()
 		250:
 			_shot("m4_settings")
-			menu._pick_scarf(0)
 			return true
 	return false
 

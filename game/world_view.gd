@@ -25,6 +25,8 @@ const SLEEVE := Color("#4f86e8")
 
 var main: Node
 var time := 0.0
+## The drawn road's look (a shop "track" item).
+var track_id := Save.equipped_id("track")
 var _eraser_box := StyleBoxFlat.new()
 var _sleeve_box := StyleBoxFlat.new()
 
@@ -179,19 +181,7 @@ func _draw_ink(track: Track) -> void:
 
 
 func _ink_stroke(run: PackedVector2Array) -> void:
-	var a := run[0]
-	var b := run[run.size() - 1]
-	if run.size() == 1:
-		draw_circle(a, 11.0, INK_DARK)
-		draw_circle(a, 7.0, INK)
-		return
-	draw_polyline(run, INK_DARK, 22.0, true)
-	draw_circle(a, 11.0, INK_DARK)
-	draw_circle(b, 11.0, INK_DARK)
-	draw_polyline(run, INK, 14.0, true)
-	draw_circle(a, 7.0, INK)
-	draw_circle(b, 7.0, INK)
-	draw_polyline(run, INK_SHINE, 4.0, true)
+	Shop.draw_track(self, run, track_id, time)
 
 
 func _draw_droplet(dp: Droplet) -> void:

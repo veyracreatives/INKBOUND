@@ -35,6 +35,17 @@ var claimed_key := ""
 ## players may change it once a week.
 var renamed_at := 0
 var avatar := 0
+## Shop: items bought (ids from Shop.ITEMS), the look in use per category, and ink drops
+## spent. The spendable balance is total_drops - spent, so spending never lowers the
+## lifetime total the leaderboards use.
+var owned: Array = []
+var equipped := {"inky": "", "ribbon": "", "track": ""}
+var spent := 0
+## VIP (the Google Play subscription, kept up to date by Store): double ink to spend and
+## a golden profile. bonus_drops is the extra ink VIP has earned (wallet only; the
+## leaderboards count real pickups).
+var vip := false
+var bonus_drops := 0
 ## Which online account this progress belongs to ("" = guest progress, not yet claimed).
 var save_owner := ""
 ## Failures in this app session only (not saved). Used by the narrator.
@@ -63,6 +74,16 @@ func _ready() -> void:
 		var ls: Dictionary = _cfg.get_value("levels", "stars", {})
 		for k in ls:
 			level_stars[int(k)] = int(ls[k])
+		owned = Array(_cfg.get_value("shop", "owned", []))
+		var eq: Dictionary = _cfg.get_value("shop", "equipped", {})
+		for cat in equipped:
+			equipped[cat] = String(eq.get(cat, ""))
+		spent = int(_cfg.get_value("shop", "spent", 0))
+		vip = bool(_cfg.get_value("shop", "vip", false))
+		bonus_drops = int(_cfg.get_value("shop", "bonus_drops", 0))
+	if equipped.ribbon == "":
+		# Saves from before the shop: keep the scarf color picked in the old style menu.
+		equipped.ribbon = Shop.OLD_SCARVES[clampi(scarf, 0, Shop.OLD_SCARVES.size() - 1)]
 	if name_a < 0 or name_b < 0:
 		reroll_name()
 
@@ -77,6 +98,7 @@ func submit_run(meters: int, drops: int) -> bool:
 	tutorial_runs += 1
 	session_fails += 1
 	total_drops += drops
+	_vip_bonus(drops)
 	var new_best := meters > best
 	if new_best:
 		best = meters
@@ -90,6 +112,14 @@ func unlocked_level() -> int:
 	for k in level_stars:
 		top = maxi(top, int(k))
 	return mini(top + 1, Levels.COUNT)
+
+
+## A level that wasn't finished: ink drops picked up still count toward the lifetime total.
+func record_fail(drops: int) -> void:
+	if drops > 0:
+		total_drops += drops
+		_vip_bonus(drops)
+		_write()
 
 
 func stars_for(n: int) -> int:
@@ -108,13 +138,80 @@ func total_stars() -> int:
 func record_level(n: int, stars: int, drops := 0) -> void:
 	tutorial_runs += 1
 	total_drops += drops
+	_vip_bonus(drops)
 	if stars > stars_for(n):
 		level_stars[n] = stars
 	_write()
 
 
 func scarf_color() -> Color:
-	return SCARF_COLORS[clampi(scarf, 0, SCARF_COLORS.size() - 1)]
+	return Shop.color(equipped_id("ribbon"))
+
+
+# ------------------------------------------------------------------ shop
+
+## Ink drops the player can spend (VIP's extra ink included).
+func ink_balance() -> int:
+	return maxi(0, total_drops + bonus_drops - spent)
+
+
+## VIP doubles the ink drops picked up (the extra goes to the wallet).
+func _vip_bonus(drops: int) -> void:
+	if vip and drops > 0:
+		bonus_drops += drops
+
+
+func set_vip(on: bool) -> void:
+	if vip != on:
+		vip = on
+		_write()
+
+
+## Adds a paid look the player bought with money (from Store), optionally putting it on.
+func grant(id: String, wear := true) -> void:
+	if Shop.item(id).is_empty():
+		return
+	if not id in owned:
+		owned.append(id)
+	if wear:
+		equipped[Shop.category_of(id)] = id
+	_write()
+
+
+func owns(id: String) -> bool:
+	return id in owned or (int(Shop.item(id).get("price", -1)) == 0 and not Shop.is_money(id))
+
+
+## Buys an item with ink drops and puts it on. False if it can't be bought.
+func buy(id: String) -> bool:
+	var it := Shop.item(id)
+	if it.is_empty() or owns(id) or Shop.is_money(id) or ink_balance() < int(it.price):
+		return false
+	spent += int(it.price)
+	owned.append(id)
+	equipped[Shop.category_of(id)] = id
+	_write()
+	return true
+
+
+## Puts on an owned item.
+func equip(id: String) -> void:
+	if owns(id):
+		equipped[Shop.category_of(id)] = id
+		_write()
+
+
+## The item in use for a category, falling back to the free default.
+func equipped_id(cat: String) -> String:
+	var id := String(equipped.get(cat, ""))
+	return id if id != "" and owns(id) and Shop.category_of(id) == cat else Shop.default_id(cat)
+
+
+func _reset_shop() -> void:
+	owned = []
+	spent = 0
+	bonus_drops = 0
+	equipped = {"inky": "", "ribbon": "", "track": ""}
 
 
 func set_scarf(index: int) -> void:
@@ -188,6 +285,7 @@ func reset_progress() -> void:
 	custom_name = ""
 	claimed_key = ""
 	renamed_at = 0
+	_reset_shop()
 	reroll_name()
 
 
@@ -208,7 +306,8 @@ func to_cloud() -> Dictionary:
 		ls[str(k)] = int(level_stars[k])
 	return {"best": best, "runs": runs, "total_drops": total_drops, "tutorial_runs": tutorial_runs,
 		"scarf": scarf, "levels": ls, "name_a": name_a, "name_b": name_b, "avatar": avatar,
-		"custom_name": custom_name, "claimed_key": claimed_key, "renamed_at": renamed_at}
+		"custom_name": custom_name, "claimed_key": claimed_key, "renamed_at": renamed_at,
+		"owned": owned, "equipped": equipped, "spent": spent, "bonus_drops": bonus_drops}
 
 
 ## Replaces this phone's progress with an account's cloud save (signing in to an account
@@ -218,6 +317,7 @@ func load_cloud(d: Dictionary) -> void:
 	runs = 0
 	total_drops = 0
 	level_stars = {}
+	_reset_shop()
 	merge_cloud(d, true)
 
 
@@ -234,6 +334,10 @@ func merge_cloud(d: Dictionary, take_profile := false) -> bool:
 		custom_name = String(d.get("custom_name", ""))
 		claimed_key = String(d.get("claimed_key", ""))
 		renamed_at = int(d.get("renamed_at", 0))
+		var eq: Dictionary = d.get("equipped", {})
+		for cat in equipped:
+			if String(eq.get(cat, "")) != "":
+				equipped[cat] = String(eq[cat])
 	best = maxi(best, int(d.get("best", 0)))
 	runs = maxi(runs, int(d.get("runs", 0)))
 	total_drops = maxi(total_drops, int(d.get("total_drops", 0)))
@@ -244,6 +348,12 @@ func merge_cloud(d: Dictionary, take_profile := false) -> bool:
 	for k in ls:
 		var n := int(k)
 		level_stars[n] = maxi(int(level_stars.get(n, 0)), clampi(int(ls[k]), 0, 3))
+	# Purchases from either side are kept.
+	for id in d.get("owned", []):
+		if not String(id) in owned and not Shop.item(String(id)).is_empty():
+			owned.append(String(id))
+	spent = maxi(spent, int(d.get("spent", 0)))
+	bonus_drops = maxi(bonus_drops, int(d.get("bonus_drops", 0)))
 	var moved := JSON.stringify(before) != JSON.stringify(to_cloud())
 	_write()
 	return moved
@@ -266,5 +376,10 @@ func _write() -> void:
 	_cfg.set_value("profile", "custom_name", custom_name)
 	_cfg.set_value("profile", "claimed_key", claimed_key)
 	_cfg.set_value("profile", "renamed_at", renamed_at)
+	_cfg.set_value("shop", "owned", owned)
+	_cfg.set_value("shop", "equipped", equipped)
+	_cfg.set_value("shop", "spent", spent)
+	_cfg.set_value("shop", "vip", vip)
+	_cfg.set_value("shop", "bonus_drops", bonus_drops)
 	_cfg.save(PATH)
 	changed.emit()

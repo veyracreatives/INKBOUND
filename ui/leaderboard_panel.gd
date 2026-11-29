@@ -150,7 +150,7 @@ func _show(key: String) -> void:
 	you_row.visible = res.ok and Account.is_ranked() and not in_top and _my_value(key) > 0
 	if you_row.visible:
 		you_row.setup(int(res.get("rank", 0)), {"name": Save.player_name(), "avatar": Save.avatar,
-			"level": Profile.level(), "value": _my_value(key)}, key, true)
+			"level": Profile.level(), "value": _my_value(key), "vip": Save.vip}, key, true)
 
 
 func _clear_rows() -> void:
@@ -192,14 +192,27 @@ class BoardRow:
 		me = is_me
 		queue_redraw()
 
+	var t := 0.0
+
+	func _process(delta: float) -> void:
+		t += delta
+		if bool(data.get("vip", false)):
+			queue_redraw()
+
 	func _draw() -> void:
 		var h := size.y
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color("#ffe2c4") if me else Color("#fff4dc")
-		sb.set_corner_radius_all(int(h * 0.5))
-		sb.set_border_width_all(4 if me else 3)
-		sb.border_color = UiKit.ORANGE if me else Color(UiKit.INK_DARK, 0.35)
-		draw_style_box(sb, Rect2(Vector2.ZERO, size))
+		var vip := bool(data.get("vip", false))
+		if vip:
+			VipStyle.plate(self, Rect2(Vector2.ZERO, size), t + rank * 0.37)
+			if me:
+				draw_style_box(_ring(), Rect2(Vector2.ZERO, size))
+		else:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color("#ffe2c4") if me else Color("#fff4dc")
+			sb.set_corner_radius_all(int(h * 0.5))
+			sb.set_border_width_all(4 if me else 3)
+			sb.border_color = UiKit.ORANGE if me else Color(UiKit.INK_DARK, 0.35)
+			draw_style_box(sb, Rect2(Vector2.ZERO, size))
 		var c := Vector2(h * 0.62, h * 0.5)
 		var medals := [Color("#ffc93c"), Color("#c9d3e0"), Color("#e09a5c")]
 		if rank >= 1 and rank <= 3:
@@ -208,16 +221,28 @@ class BoardRow:
 			UiKit.draw_text(self, str(rank), c.x, c.y + 10.0, 28, UiKit.INK_DARK)
 		else:
 			UiKit.draw_text(self, str(rank) if rank > 0 else "-", c.x, c.y + 10.0, 28 if rank < 100 else 22, UiKit.INK_DARK)
+		if vip:
+			VipStyle.ring(self, Vector2(h * 1.6, h * 0.5), h * 0.4, t)
 		AvatarIcon.paint(self, Vector2(h * 1.6, h * 0.5), h * 0.4, int(data.get("avatar", 0)))
+		if vip:
+			VipStyle.crown(self, Vector2(h * 1.38, h * 0.2), h * 0.36, t)
 		var f := UiKit.font(900)
 		var x := h * 2.15
 		var value := ProfileCard._num(int(data.get("value", 0))) + (" m" if kind == "endless" else "")
 		var vw := f.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 		var name_w := size.x - x - vw - 40.0
 		var label := String(data.get("name", "")) + ("  (you)" if me else "")
-		draw_string(f, Vector2(x, h * 0.48), label, HORIZONTAL_ALIGNMENT_LEFT, name_w, 26, UiKit.INK_DARK,
-			TextServer.JUSTIFICATION_NONE)
-		draw_string(UiKit.font(800), Vector2(x, h * 0.82), "LEVEL %d" % int(data.get("level", 1)), HORIZONTAL_ALIGNMENT_LEFT,
-			name_w, 19, UiKit.MUTED)
+		draw_string(f, Vector2(x, h * 0.48), label, HORIZONTAL_ALIGNMENT_LEFT, name_w, 26,
+			VipStyle.BROWN if vip else UiKit.INK_DARK, TextServer.JUSTIFICATION_NONE)
+		draw_string(UiKit.font(800), Vector2(x, h * 0.82), ("VIP  •  LEVEL %d" if vip else "LEVEL %d") % int(data.get("level", 1)),
+			HORIZONTAL_ALIGNMENT_LEFT, name_w, 19, VipStyle.GOLD_DEEP if vip else UiKit.MUTED)
 		draw_string(f, Vector2(size.x - vw - 24.0, h * 0.63), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 30,
 			UiKit.ORANGE_DARK if me else UiKit.INK_DARK)
+
+	static func _ring() -> StyleBoxFlat:
+		var sb := StyleBoxFlat.new()
+		sb.draw_center = false
+		sb.set_corner_radius_all(32)
+		sb.set_border_width_all(4)
+		sb.border_color = UiKit.ORANGE
+		return sb

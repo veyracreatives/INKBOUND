@@ -329,7 +329,7 @@ func _push(token: String) -> bool:
 		if Save.claimed_key != "":
 			# Only the numbers change here; the name changes through rename().
 			var mask := "updateMask.fieldPaths=avatar&updateMask.fieldPaths=level&updateMask.fieldPaths=inks" \
-				+ "&updateMask.fieldPaths=endless&updateMask.fieldPaths=updated"
+				+ "&updateMask.fieldPaths=endless&updateMask.fieldPaths=vip&updateMask.fieldPaths=updated"
 			await _http(_doc_url("scores") + "?" + mask, HTTPClient.METHOD_PATCH,
 				JSON.stringify({"fields": _score_stats()}), headers)
 	last_sync = int(Time.get_unix_time_from_system())
@@ -339,7 +339,8 @@ func _push(token: String) -> bool:
 
 func _score_stats() -> Dictionary:
 	return {"avatar": _int(Save.avatar), "level": _int(Profile.level()), "inks": _int(Save.total_drops),
-		"endless": _int(Save.best), "updated": _int(int(Time.get_unix_time_from_system()))}
+		"endless": _int(Save.best), "vip": {"booleanValue": Save.vip},
+		"updated": _int(int(Time.get_unix_time_from_system()))}
 
 
 static func _int(v: int) -> Dictionary:
@@ -481,6 +482,7 @@ func top_scores(field: String) -> Dictionary:
 			"avatar": _field(f, "avatar"),
 			"level": maxi(1, _field(f, "level")),
 			"value": _field(f, field),
+			"vip": bool((f.get("vip", {}) as Dictionary).get("booleanValue", false)),
 		})
 		if String(rows[-1].name) == "":
 			rows.pop_back()

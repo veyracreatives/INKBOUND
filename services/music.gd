@@ -4,8 +4,12 @@ extends Node
 ## tools/audio/make_music.py). Missing tracks are simply skipped.
 ## Looping tracks are repeated by crossfading their last seconds into a fresh start, so a
 ## generated track that ends with a flourish or a fade still loops smoothly.
+## Short sound effects (assets/sfx/<id>.mp3, made with tools/audio/make_sfx.py) play
+## over everything through sfx(); they follow the same sound setting.
 
 const DIR := "res://assets/music/"
+const SFX_DIR := "res://assets/sfx/"
+const SFX_DB := -4.0
 const VOLUME_DB := -5.0
 const SILENT_DB := -40.0
 const JINGLES := ["win", "lose"]
@@ -18,6 +22,8 @@ var _jingle: AudioStreamPlayer
 var _current := ""
 var _streams := {}
 var _fades: Array[Tween] = [null, null]
+var _sfx: Array[AudioStreamPlayer] = []
+var _sfx_next := 0
 
 
 func _ready() -> void:
@@ -30,6 +36,32 @@ func _ready() -> void:
 	_jingle = AudioStreamPlayer.new()
 	_jingle.volume_db = VOLUME_DB + 1.0
 	add_child(_jingle)
+	for i in 4:
+		var s := AudioStreamPlayer.new()
+		s.volume_db = SFX_DB
+		add_child(s)
+		_sfx.append(s)
+
+
+## Plays a short sound effect once, over the music. pitch varies it a little.
+func sfx(id: String, pitch := 1.0, volume_db := 0.0) -> void:
+	if not Save.music:
+		return
+	var key := "sfx/" + id
+	if not _streams.has(key):
+		var path := SFX_DIR + id + ".mp3"
+		var st: AudioStream = load(path) if ResourceLoader.exists(path) else null
+		if st is AudioStreamMP3:
+			(st as AudioStreamMP3).loop = false
+		_streams[key] = st
+	if _streams[key] == null:
+		return
+	var p := _sfx[_sfx_next]
+	_sfx_next = (_sfx_next + 1) % _sfx.size()
+	p.stream = _streams[key]
+	p.pitch_scale = pitch
+	p.volume_db = SFX_DB + volume_db
+	p.play()
 
 
 ## Crossfades to a looping track ("menu", "houses", a world id, "boss"). Same track: no-op.

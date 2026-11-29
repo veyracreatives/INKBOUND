@@ -35,12 +35,12 @@ var subtitle: BrushTitle
 var best_label: Label
 var play_btn: Button
 var endless_btn: Button
-var style_btn: SketchButton
-var settings_btn: SketchButton
+var shop_btn: SketchButton
+var inventory_btn: SketchButton
+var settings_btn: RoundIconButton
+var shop_panel: ShopPanel
 var bubble: Label
-var style_sheet: PanelContainer
 var settings_sheet: PanelContainer
-var swatches: Array[SwatchButton] = []
 var vib_toggle: Button
 var narr_toggle: Button
 var tutorial_button: Button
@@ -213,18 +213,18 @@ func _build_ui() -> void:
 	play_btn.pressed.connect(_on_play)
 	endless_btn = _ink_button("ENDLESS", 50, Color("#1f9fa8"), "infinity")
 	endless_btn.pressed.connect(_on_endless)
-	style_btn = SketchButton.new()
-	style_btn.text = "STYLE"
-	style_btn.icon_kind = "brush"
-	style_btn.add_theme_font_size_override("font_size", 40)
-	style_btn.pressed.connect(open_style)
-	menu_box.add_child(style_btn)
-	settings_btn = SketchButton.new()
-	settings_btn.text = "SETTINGS"
-	settings_btn.icon_kind = "gear"
-	settings_btn.add_theme_font_size_override("font_size", 36)
-	settings_btn.pressed.connect(open_settings)
-	menu_box.add_child(settings_btn)
+	shop_btn = SketchButton.new()
+	shop_btn.text = "SHOP"
+	shop_btn.icon_kind = "bag"
+	shop_btn.add_theme_font_size_override("font_size", 40)
+	shop_btn.pressed.connect(open_shop)
+	menu_box.add_child(shop_btn)
+	inventory_btn = SketchButton.new()
+	inventory_btn.text = "INVENTORY"
+	inventory_btn.icon_kind = "box"
+	inventory_btn.add_theme_font_size_override("font_size", 30)
+	inventory_btn.pressed.connect(open_inventory)
+	menu_box.add_child(inventory_btn)
 
 	bubble = _label("", 32, UiKit.INK_DARK, 0)
 	var bs := StyleBoxFlat.new()
@@ -246,8 +246,11 @@ func _build_ui() -> void:
 	trophy_btn = TrophyButton.new()
 	trophy_btn.pressed.connect(open_leaderboard)
 	root.add_child(trophy_btn)
+	settings_btn = RoundIconButton.new()
+	settings_btn.icon_kind = "gear"
+	settings_btn.pressed.connect(open_settings)
+	root.add_child(settings_btn)
 
-	_build_style_sheet(root)
 	_build_settings_sheet(root)
 
 	toast = _label("", 30, UiKit.INK_DARK, 0)
@@ -255,6 +258,12 @@ func _build_ui() -> void:
 	toast.add_theme_stylebox_override("normal", ts)
 	toast.visible = false
 	root.add_child(toast)
+	shop_panel = ShopPanel.new()
+	shop_panel.visible = false
+	root.add_child(shop_panel)
+	shop_panel.closed.connect(func() -> void:
+		inky.set_look(Save.equipped_id("inky"), Save.equipped_id("ribbon"))
+		inky.poke())
 	profile_card = ProfileCard.new()
 	profile_card.visible = false
 	root.add_child(profile_card)
@@ -269,6 +278,7 @@ func _build_ui() -> void:
 	account_panel.closed.connect(_refresh_account)
 	Account.changed.connect(_refresh_account)
 	Account.message.connect(_show_toast)
+	Store.message.connect(_show_toast)
 	if Account.needs_age_check():
 		account_panel.open.call_deferred("age")
 
@@ -276,9 +286,10 @@ func _build_ui() -> void:
 ## Lays the title out above the book and the buttons below it.
 func _place_ui(vs: Vector2) -> void:
 	profile_badge.position = Vector2(14.0, safe_top + 12.0)
-	profile_badge.size = Vector2(minf(400.0, vs.x - 150.0), 100.0)
+	profile_badge.size = Vector2(minf(400.0, vs.x - 250.0), 100.0)
 	profile_badge.pivot_offset = Vector2(50.0, 50.0)
 	_set_rect(trophy_btn, Vector2(vs.x - 62.0, safe_top + 62.0), Vector2(96, 96))
+	_set_rect(settings_btn, Vector2(vs.x - 168.0, safe_top + 62.0), Vector2(96, 96))
 	var top := safe_top + HEADER
 	var room := maxf(220.0, book_rect.position.y - top)
 	var k := clampf(room / TITLE_SPACE, 0.78, 1.15)
@@ -300,8 +311,8 @@ func _place_ui(vs: Vector2) -> void:
 	_set_rect(play_btn, Vector2(vs.x * 0.5, by + 75.0), Vector2(560, 150))
 	_set_rect(endless_btn, Vector2(vs.x * 0.5, by + 150.0 + gap + 52.0), Vector2(400, 104))
 	var py := by + 150.0 + gap + 104.0 + gap + 48.0
-	_set_rect(style_btn, Vector2(vs.x * 0.5 - 168.0, py), Vector2(300, 96))
-	_set_rect(settings_btn, Vector2(vs.x * 0.5 + 168.0, py), Vector2(300, 96))
+	_set_rect(shop_btn, Vector2(vs.x * 0.5 - 168.0, py), Vector2(300, 96))
+	_set_rect(inventory_btn, Vector2(vs.x * 0.5 + 168.0, py), Vector2(300, 96))
 
 
 func _set_rect(c: Control, center: Vector2, sz: Vector2) -> void:
@@ -378,30 +389,6 @@ func _sheet(root: Control, title: String) -> Array:
 	sheet.add_child(v)
 	v.add_child(_label(title, 52, UiKit.INK_DARK, 0))
 	return [sheet, v]
-
-
-func _build_style_sheet(root: Control) -> void:
-	var made := _sheet(root, "INKY'S SCARF")
-	style_sheet = made[0]
-	var v: VBoxContainer = made[1]
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 28)
-	grid.add_theme_constant_override("v_separation", 18)
-	grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(grid)
-	for i in Save.SCARF_COLORS.size():
-		var sw := SwatchButton.new()
-		sw.swatch = Save.SCARF_COLORS[i]
-		sw.selected = i == Save.scarf
-		sw.pressed.connect(_pick_scarf.bind(i))
-		grid.add_child(sw)
-		swatches.append(sw)
-	var done := UiKit.primary_button("DONE", 52)
-	done.custom_minimum_size = Vector2(380, 112)
-	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	done.pressed.connect(close_sheets)
-	v.add_child(done)
 
 
 func _build_settings_sheet(root: Control) -> void:
@@ -527,8 +514,14 @@ func open_leaderboard() -> void:
 	board_panel.open()
 
 
-func open_style() -> void:
-	_open(style_sheet)
+func open_shop() -> void:
+	close_sheets()
+	shop_panel.open("shop", safe_top)
+
+
+func open_inventory() -> void:
+	close_sheets()
+	shop_panel.open("inventory", safe_top)
 
 
 func open_settings() -> void:
@@ -536,7 +529,6 @@ func open_settings() -> void:
 
 
 func close_sheets() -> void:
-	style_sheet.visible = false
 	settings_sheet.visible = false
 	menu_box.visible = true
 	title_box.visible = true
@@ -552,16 +544,6 @@ func _open(sheet: PanelContainer) -> void:
 	var tw := sheet.create_tween().set_parallel(true)
 	tw.tween_property(sheet, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(sheet, "modulate:a", 1.0, 0.18)
-
-
-func _pick_scarf(i: int) -> void:
-	Save.set_scarf(i)
-	inky.set_scarf_color(Save.scarf_color())
-	inky.poke()
-	Save.vibrate(15)
-	for k in swatches.size():
-		swatches[k].selected = k == i
-		swatches[k].queue_redraw()
 
 
 func poke_inky() -> void:
@@ -593,7 +575,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			pressing = false
 			inky.release()
-			if not moved and not style_sheet.visible and not settings_sheet.visible:
+			if not moved and not settings_sheet.visible:
 				var head := camera.unproject_position(inky.global_position + Vector3(0, 0.6, 0))
 				if event.position.distance_to(head) < 120.0:
 					poke_inky()
@@ -611,7 +593,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if account_panel.visible and not Account.needs_age_check():
 			account_panel.close()
-		elif style_sheet.visible or settings_sheet.visible:
+		elif shop_panel.visible:
+			shop_panel.close()
+		elif settings_sheet.visible:
 			close_sheets()
 		else:
 			get_tree().quit()

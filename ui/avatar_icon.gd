@@ -30,10 +30,13 @@ static func paint(ci: CanvasItem, c: Vector2, r: float, color_index: int) -> voi
 	ci.draw_circle(c, r, UiKit.INK_DARK)
 	ci.draw_circle(c, r * 0.9, Color("#fff4dc"))
 	ci.draw_circle(c + Vector2(0, r * 0.55), r * 0.62, Color(col, 0.18))
-	# The drop: a circle with a point on top.
-	var dc := c + Vector2(0, r * 0.2)
-	var rad := r * 0.5
-	var apex := c + Vector2(0, -r * 0.68)
+	paint_drop(ci, c + Vector2(0, r * 0.2), r * 0.5, col)
+
+
+## An ink-drop face: the round part centred at dc with radius rad, point on top.
+static func paint_drop(ci: CanvasItem, dc: Vector2, rad: float, col: Color) -> void:
+	var r := rad * 2.0
+	var apex := dc + Vector2(0, -rad * 1.76)
 	var phi := acos(clampf(rad / dc.distance_to(apex), -1.0, 1.0))
 	var pts := PackedVector2Array([apex])
 	var a0 := -PI * 0.5 + phi

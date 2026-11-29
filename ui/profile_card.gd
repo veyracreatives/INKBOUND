@@ -10,6 +10,7 @@ var card: PanelContainer
 var portrait: Control
 var name_label: Label
 var name_note: Label
+var vip_chip: Control
 var name_editor: NameEditor
 var level_label: Label
 var xp_bar: Control
@@ -47,7 +48,12 @@ func _ready() -> void:
 	portrait = Control.new()
 	portrait.custom_minimum_size = Vector2(170, 170)
 	portrait.draw.connect(func() -> void:
-		AvatarIcon.paint(portrait, Vector2(85, 85), 85, Save.avatar)
+		var tt := Time.get_ticks_msec() / 1000.0
+		if Save.vip:
+			VipStyle.ring(portrait, Vector2(85, 85), 80, tt)
+		AvatarIcon.paint(portrait, Vector2(85, 85), 80 if Save.vip else 85, Save.avatar)
+		if Save.vip:
+			VipStyle.crown(portrait, Vector2(40, 34), 54, tt)
 		AvatarIcon.paint_level(portrait, Vector2(140, 142), 30, Profile.level()))
 	top.add_child(portrait)
 	var nv := VBoxContainer.new()
@@ -55,6 +61,12 @@ func _ready() -> void:
 	nv.add_theme_constant_override("separation", 12)
 	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(nv)
+	vip_chip = Control.new()
+	vip_chip.custom_minimum_size = Vector2(150, 50)
+	vip_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	vip_chip.draw.connect(func() -> void:
+		VipStyle.chip(vip_chip, Rect2(Vector2.ZERO, vip_chip.size), Time.get_ticks_msec() / 1000.0))
+	nv.add_child(vip_chip)
 	name_label = _text("", 44, UiKit.INK_DARK)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -142,6 +154,12 @@ func _ready() -> void:
 		_refresh())
 
 
+func _process(_delta: float) -> void:
+	if visible and Save.vip:
+		portrait.queue_redraw()
+		vip_chip.queue_redraw()
+
+
 func open() -> void:
 	visible = true
 	_refresh()
@@ -184,6 +202,8 @@ func _refresh() -> void:
 	else:
 		account_note.text = "Sign in with Google or email to join the leaderboards."
 		sign_in_button.visible = Account.can_sign_in()
+	vip_chip.visible = Save.vip
+	name_label.add_theme_color_override("font_color", VipStyle.BROWN if Save.vip else UiKit.INK_DARK)
 	portrait.queue_redraw()
 	xp_bar.queue_redraw()
 

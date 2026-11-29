@@ -44,6 +44,9 @@ var complete_sub: Label
 var complete_stars: StarsUI
 var complete_detail: Label
 var next_btn: Button
+var complete_xp: XpGain
+var over_xp: XpGain
+var level_burst: LevelUpBurst
 var level := 0
 var safe_top := 0.0
 var mode := ""
@@ -61,6 +64,8 @@ func _ready() -> void:
 	_build_pause()
 	_build_over()
 	_build_complete()
+	level_burst = LevelUpBurst.new()
+	root.add_child(level_burst)
 	set_mode("title", 0)
 
 
@@ -109,10 +114,27 @@ func show_level_complete(lvl: int, stars: int, drops: int, total: int, boss: boo
 	if boss:
 		complete_detail.text = "Hearts left: %d   -   New world unlocked!" % stars if lvl < Levels.COUNT else "You beat the Eraser King!"
 	else:
-		complete_detail.text = "Ink drops: %d / %d" % [drops, total]
+		complete_detail.text = "Ink drops: %d / %d" % [drops, total] + _vip_extra(drops)
 	next_btn.visible = has_next
 	complete_stars.play(stars)
 	_pop(complete_card)
+
+
+## Shows the XP earned on the result card that's open, and the level-up burst when the
+## bar passes a level. parts: [["Inks", 12], ["Stars", 100], ...].
+func show_xp(before: int, after: int, parts: Array) -> void:
+	var w := complete_xp if complete_ui.visible else over_xp
+	w.play(before, after, parts)
+
+
+func hide_xp() -> void:
+	complete_xp.visible = false
+	over_xp.visible = false
+
+
+## "  (+9 VIP)" when VIP doubled the ink picked up.
+static func _vip_extra(drops: int) -> String:
+	return "  (+%d VIP)" % drops if Save.vip and drops > 0 else ""
 
 
 func show_level_failed(lvl: int, progress: float, drops: int, line: String, reason: String) -> void:
@@ -176,7 +198,7 @@ func show_game_over(meters: int, best: int, drops: int, new_best: bool, line: St
 	else:
 		over_best.text = "Best: %d m" % best
 		over_best.add_theme_color_override("font_color", UiKit.INK_DARK)
-	over_drops.text = "Ink drops collected: %d" % drops
+	over_drops.text = "Ink drops collected: %d" % drops + _vip_extra(drops)
 	over_card.pivot_offset = over_card.size * 0.5
 	over_card.scale = Vector2(0.85, 0.85)
 	over_card.modulate.a = 0.0
@@ -323,6 +345,10 @@ func _build_over() -> void:
 	over_drops = _label("", 30, UiKit.MUTED, 0)
 	over_drops.add_theme_font_override("font", UiKit.font(700))
 	v.add_child(over_drops)
+	over_xp = XpGain.new()
+	over_xp.visible = false
+	over_xp.level_up.connect(func(lv: int) -> void: level_burst.trigger(lv))
+	v.add_child(over_xp)
 
 	var retry := UiKit.primary_button("RETRY", 68)
 	_place_center(retry, 0.8, Vector2(460, 140))
@@ -360,6 +386,10 @@ func _build_complete() -> void:
 	complete_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	complete_detail.custom_minimum_size = Vector2(540, 0)
 	v.add_child(complete_detail)
+	complete_xp = XpGain.new()
+	complete_xp.visible = false
+	complete_xp.level_up.connect(func(lv: int) -> void: level_burst.trigger(lv))
+	v.add_child(complete_xp)
 
 	next_btn = UiKit.primary_button("NEXT LEVEL", 60)
 	_place_center(next_btn, 0.77, Vector2(480, 136))

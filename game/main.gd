@@ -333,6 +333,11 @@ func _reached_goal() -> bool:
 	return gen.goal_id >= 0 and not gen.boss_level and track.owners[track.size() - 1] == gen.goal_id
 
 
+## The road reaches the finish island of a (non-boss) level: nothing left to draw.
+func _goal_connected() -> bool:
+	return level > 0 and gen.goal_id > 0 and not gen.boss_level and target_id > gen.goal_id
+
+
 func _camera_target_y() -> float:
 	return inky.position.y - (Tuning.INKY_SCREEN_Y - 0.5) * get_viewport_rect().size.y
 
@@ -388,7 +393,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Finger down at world position p. Starts drawing from the road end, or cuts
 ## your own ink ahead of Inky to redraw from there.
 func begin_stroke(p: Vector2) -> void:
-	if state != State.PLAYING:
+	if state != State.PLAYING or _goal_connected():
 		return
 	var end_i := track.size() - 1
 	var best_i := -1
@@ -483,8 +488,9 @@ func _try_connect(p: Vector2) -> bool:
 	isl.connected = true
 	target_id += 1
 	drawing = false
-	fx.burst(join, Color("#ffc93c"), 18, 220.0)
-	fx.popup(join + Vector2(0, -30), "Nice!", Color("#ffc93c"))
+	var finish := _goal_connected()
+	fx.burst(join, Color("#ffc93c"), 30 if finish else 18, 260.0 if finish else 220.0)
+	fx.popup(join + Vector2(0, -30), "FINISH!" if finish else "Nice!", Color("#ffc93c"))
 	inky.cheer()
 	Save.vibrate(25)
 	if gen.boss_level and isl.id < gen.goal_id and isl.id > boss_damaged_upto:
@@ -670,8 +676,11 @@ func _win() -> void:
 		var ratio := float(drops) / maxf(1.0, float(gen.droplets_total))
 		stars = 1 + (1 if ratio >= 0.5 else 0) + (1 if ratio >= 0.85 else 0)
 	won_stars = stars
+	var xp_before := Profile.xp()
+	var xp_parts := []
 	if persist:
 		var prev := Save.stars_for(level)
+		xp_parts = [["Inks", drops * Profile.XP_PER_DROP], ["Stars", maxi(0, stars - prev) * Profile.XP_PER_STAR]]
 		Save.record_level(level, stars, drops)
 		Session.last_result = {"level": level, "stars": stars, "prev": prev, "first": prev == 0}
 		if gen.boss_level and prev == 0 and level < Levels.COUNT:
@@ -681,6 +690,10 @@ func _win() -> void:
 	fx.burst(inky.position + Vector2(0, -40), Color("#ffc93c"), 30, 320.0)
 	Save.vibrate(60)
 	hud.show_level_complete(level, stars, drops, gen.droplets_total, gen.boss_level, level < Levels.COUNT)
+	if persist:
+		hud.show_xp(xp_before, Profile.xp(), xp_parts)
+	else:
+		hud.hide_xp()
 
 
 # ---------------------------------------------------------------- world look
@@ -746,10 +759,15 @@ func _kill(reason: String) -> void:
 func _finish_run() -> void:
 	var meters := score()
 	var new_best := false
+	var xp_before := Profile.xp()
+	var xp_parts := [["Inks", drops * Profile.XP_PER_DROP]]
 	if level > 0:
 		Save.session_fails += 1
+		if persist:
+			Save.record_fail(drops)
 	elif persist:
 		new_best = Save.submit_run(meters, drops)
+		xp_parts.append(["Run", Profile.XP_PER_RUN])
 	_set_state(State.OVER)
 	Music.jingle("lose")
 	var line := Narrator.game_over_line(death_reason, meters, new_best, Save.session_fails, run_time) if Save.narrator else ""
@@ -757,6 +775,10 @@ func _finish_run() -> void:
 		hud.show_level_failed(level, level_progress(), drops, line, death_reason)
 	else:
 		hud.show_game_over(meters, Save.best, drops, new_best, line, death_reason)
+	if persist:
+		hud.show_xp(xp_before, Profile.xp(), xp_parts)
+	else:
+		hud.hide_xp()
 
 
 func _notification(what: int) -> void:

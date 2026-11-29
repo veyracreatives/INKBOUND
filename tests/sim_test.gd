@@ -44,6 +44,7 @@ func _run_all() -> void:
 	for s in [11, 22, 33]:
 		_bot_run(s, false)
 	_test_levels()
+	_test_no_drawing_after_finish()
 	if failures.is_empty():
 		print("RESULT: PASS")
 		quit(0)
@@ -120,6 +121,46 @@ func _test_levels() -> void:
 	print("boss level 10: bot won %d/4" % boss_wins)
 	if boss_wins == 0:
 		failures.append("bot should be able to beat the level 10 boss at least once")
+
+
+## Once the road reaches a level's finish island, drawing past it must not be possible
+## (it used to let you draw off the end and fall instead of winning).
+func _test_no_drawing_after_finish() -> void:
+	var tried := 0
+	var blocked := 0
+	var won := 0
+	for s in [101, 202, 303, 404]:
+		_start(s + 1, 1)
+		var t := 0.0
+		var tried_here := false
+		while main.is_active() and t < 300.0:
+			if main.target_id > main.gen.goal_id and not tried_here:
+				tried_here = true
+				tried += 1
+				var end: Vector2 = main.track.end_point()
+				main.begin_stroke(end)
+				if not main.drawing:
+					blocked += 1
+				else:
+					_drag_to(end + Vector2(160, -260))
+				main.end_stroke()
+			elif not main.drawing and main.track.length() - main.inky_d < 560.0:
+				var plan := _plan(true)
+				if plan.size() > 1:
+					main.begin_stroke(plan[0])
+					for q in plan:
+						main.set_finger(q)
+						main._advance_pen(DT)
+					main.end_stroke()
+			main.tick(DT)
+			t += DT
+		if main.is_won():
+			won += 1
+	print("finish line: tried %d, drawing blocked %d, won %d" % [tried, blocked, won])
+	if tried == 0 or blocked != tried:
+		failures.append("drawing must stop once the finish island is connected")
+	if won < tried:
+		failures.append("reaching the finish island should always win")
 
 
 func _drag_to(p: Vector2) -> void:

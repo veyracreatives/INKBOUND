@@ -9,6 +9,7 @@ var _t := 0.0
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
+	button_down.connect(func() -> void: Music.sfx("tap", randf_range(0.95, 1.08), -4.0))
 	for key in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(key, StyleBoxEmpty.new())
 	button_down.connect(func() -> void: create_tween().tween_property(self, "scale", Vector2(0.95, 0.95), 0.07))

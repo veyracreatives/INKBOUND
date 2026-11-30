@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Registers the plugin with Godot; the game reaches it as Engine.get_singleton("InkCrash"). -->
+        <meta-data
+            android:name="org.godotengine.plugin.v2.InkCrash"
+            android:value="com.veyra.inkbound.crash.InkCrash" />
+    </application>
+</manifest>

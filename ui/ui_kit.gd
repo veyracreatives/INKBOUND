@@ -85,6 +85,7 @@ static func card_style() -> StyleBoxFlat:
 
 static func _button(text: String, font_size: int, bg: Color, bg_down: Color, fg: Color, outline: int) -> Button:
 	var b := Button.new()
+	b.button_down.connect(tap)
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_override("font", font(900))
@@ -211,3 +212,12 @@ static func glow_texture() -> Texture2D:
 
 static func draw_glow(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	ci.draw_texture_rect(glow_texture(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+
+## The button tap sound. (Looked up by path: this script also loads in tools where the
+## Music service doesn't exist.)
+static func tap() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var music: Node = tree.root.get_node_or_null("Music") if tree != null else null
+	if music != null:
+		music.sfx("tap", randf_range(0.95, 1.08), -4.0)

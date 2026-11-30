@@ -22,6 +22,8 @@ var scarf := 0
 var vibration := true
 var narrator := true
 var music := true
+## Sound effects (separate from music).
+var sound := true
 ## Best stars per finished level (level number -> 1..3).
 var level_stars := {}
 ## Default name: two word indexes into Profile.ADJECTIVES / Profile.NOUNS ("Brave Otter").
@@ -46,6 +48,8 @@ var spent := 0
 ## leaderboards count real pickups).
 var vip := false
 var bonus_drops := 0
+## Daily rewards, missions, achievements and their counters (see services/goals.gd).
+var goals := {}
 ## Which online account this progress belongs to ("" = guest progress, not yet claimed).
 var save_owner := ""
 ## Failures in this app session only (not saved). Used by the narrator.
@@ -64,6 +68,7 @@ func _ready() -> void:
 		vibration = bool(_cfg.get_value("settings", "vibration", true))
 		narrator = bool(_cfg.get_value("settings", "narrator", true))
 		music = bool(_cfg.get_value("settings", "music", true))
+		sound = bool(_cfg.get_value("settings", "sound", true))
 		name_a = int(_cfg.get_value("profile", "name_a", -1))
 		name_b = int(_cfg.get_value("profile", "name_b", -1))
 		avatar = int(_cfg.get_value("profile", "avatar", 0))
@@ -81,6 +86,7 @@ func _ready() -> void:
 		spent = int(_cfg.get_value("shop", "spent", 0))
 		vip = bool(_cfg.get_value("shop", "vip", false))
 		bonus_drops = int(_cfg.get_value("shop", "bonus_drops", 0))
+		goals = _cfg.get_value("goals", "data", {})
 	if equipped.ribbon == "":
 		# Saves from before the shop: keep the scarf color picked in the old style menu.
 		equipped.ribbon = Shop.OLD_SCARVES[clampi(scarf, 0, Shop.OLD_SCARVES.size() - 1)]
@@ -161,6 +167,16 @@ func _vip_bonus(drops: int) -> void:
 		bonus_drops += drops
 
 
+## Ink from rewards (daily, missions, achievements): wallet only, like VIP's bonus.
+func add_bonus(ink: int) -> void:
+	bonus_drops += maxi(0, ink)
+	_write()
+
+
+func write() -> void:
+	_write()
+
+
 func set_vip(on: bool) -> void:
 	if vip != on:
 		vip = on
@@ -211,6 +227,7 @@ func _reset_shop() -> void:
 	owned = []
 	spent = 0
 	bonus_drops = 0
+	goals = {}
 	equipped = {"inky": "", "ribbon": "", "track": ""}
 
 
@@ -226,6 +243,11 @@ func set_vibration(on: bool) -> void:
 
 func set_narrator(on: bool) -> void:
 	narrator = on
+	_write()
+
+
+func set_sound(on: bool) -> void:
+	sound = on
 	_write()
 
 
@@ -307,7 +329,7 @@ func to_cloud() -> Dictionary:
 	return {"best": best, "runs": runs, "total_drops": total_drops, "tutorial_runs": tutorial_runs,
 		"scarf": scarf, "levels": ls, "name_a": name_a, "name_b": name_b, "avatar": avatar,
 		"custom_name": custom_name, "claimed_key": claimed_key, "renamed_at": renamed_at,
-		"owned": owned, "equipped": equipped, "spent": spent, "bonus_drops": bonus_drops}
+		"owned": owned, "equipped": equipped, "spent": spent, "bonus_drops": bonus_drops, "goals": goals}
 
 
 ## Replaces this phone's progress with an account's cloud save (signing in to an account
@@ -354,9 +376,40 @@ func merge_cloud(d: Dictionary, take_profile := false) -> bool:
 			owned.append(String(id))
 	spent = maxi(spent, int(d.get("spent", 0)))
 	bonus_drops = maxi(bonus_drops, int(d.get("bonus_drops", 0)))
+	_merge_goals(d.get("goals", {}), take_profile)
 	var moved := JSON.stringify(before) != JSON.stringify(to_cloud())
 	_write()
 	return moved
+
+
+## Goals from the cloud: achievements are combined, counters keep the higher value, and
+## the daily streak / missions come from whichever side claimed most recently.
+func _merge_goals(g: Variant, take_all: bool) -> void:
+	if not g is Dictionary or (g as Dictionary).is_empty():
+		return
+	var c: Dictionary = g
+	if take_all or goals.is_empty():
+		goals = c.duplicate(true)
+		return
+	var ach: Array = goals.get("achievements", [])
+	for a in c.get("achievements", []):
+		if not a in ach:
+			ach.append(a)
+	goals["achievements"] = ach
+	for k in ["missions_done", "best_streak", "daily_runs", "road_px"]:
+		goals[k] = maxf(float(goals.get(k, 0)), float(c.get(k, 0))) if k == "road_px" \
+			else maxi(int(goals.get(k, 0)), int(c.get(k, 0)))
+	if int(c.get("claim_day", -1)) > int(goals.get("claim_day", -1)):
+		goals["claim_day"] = c.claim_day
+		goals["streak"] = c.get("streak", 0)
+	if int(c.get("mission_day", -1)) > int(goals.get("mission_day", -1)):
+		goals["mission_day"] = c.mission_day
+		goals["missions"] = c.get("missions", [])
+	var db: Dictionary = c.get("daily_best", {})
+	var mine: Dictionary = goals.get("daily_best", {})
+	if String(db.get("id", "")) > String(mine.get("id", "")) or (db.get("id", "") == mine.get("id", "")
+			and int(db.get("meters", 0)) > int(mine.get("meters", 0))):
+		goals["daily_best"] = db
 
 
 func _write() -> void:
@@ -368,6 +421,7 @@ func _write() -> void:
 	_cfg.set_value("settings", "vibration", vibration)
 	_cfg.set_value("settings", "narrator", narrator)
 	_cfg.set_value("settings", "music", music)
+	_cfg.set_value("settings", "sound", sound)
 	_cfg.set_value("levels", "stars", level_stars)
 	_cfg.set_value("profile", "name_a", name_a)
 	_cfg.set_value("profile", "name_b", name_b)
@@ -381,5 +435,6 @@ func _write() -> void:
 	_cfg.set_value("shop", "spent", spent)
 	_cfg.set_value("shop", "vip", vip)
 	_cfg.set_value("shop", "bonus_drops", bonus_drops)
+	_cfg.set_value("goals", "data", goals)
 	_cfg.save(PATH)
 	changed.emit()

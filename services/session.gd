@@ -16,6 +16,8 @@ var celebrate_world := -1
 var last_result := {}
 ## After the return animation, walk straight into the next level (the NEXT button).
 var auto_next := false
+## The daily page has greeted the player this app session.
+var daily_shown := false
 
 
 func is_level() -> bool:
@@ -25,6 +27,16 @@ func is_level() -> bool:
 func play_endless() -> void:
 	mode = "endless"
 	Transition.go_to(GAME)
+
+
+## Today's daily run: an endless run on the same world for everyone (Goals.daily_seed()).
+func play_daily() -> void:
+	mode = "daily"
+	Transition.go_to(GAME)
+
+
+func is_daily() -> bool:
+	return mode == "daily"
 
 
 func play_level(n: int) -> void:

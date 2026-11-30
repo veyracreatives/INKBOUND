@@ -6,6 +6,8 @@ extends Node
 ## the game comes back to the front) the game asks Play what's owned, so VIP switches
 ## off when the subscription ends and paid looks come back after a reinstall.
 ## Product IDs must match the ones set up in the Play Console (see STORE_SETUP.md).
+## With "verify_purchases" on (firebase_config.json), each purchase token is checked by the
+## verifyPurchase Cloud Function, and VIP comes from the server's answer.
 
 signal changed
 signal message(text: String)
@@ -98,7 +100,8 @@ func _on_products(json: String) -> void:
 	changed.emit()
 
 
-func _on_purchased(product_id: String) -> void:
+func _on_purchased(product_id: String, token: String) -> void:
+	_verify(product_id, token)
 	if product_id == VIP_ID:
 		Save.set_vip(true)
 		message.emit("Welcome to VIP! Double ink and a golden profile are on.")
@@ -111,15 +114,35 @@ func _on_purchased(product_id: String) -> void:
 
 
 ## What Play says the player owns right now (on start, resume, and after purchases).
-func _on_owned(type: String, csv: String) -> void:
-	var ids := csv.split(",", false)
+func _on_owned(type: String, json: String) -> void:
+	var list: Variant = JSON.parse_string(json)
+	var ids := []
+	if list is Array:
+		for p in list:
+			ids.append(String(p.get("id", "")))
+			_verify(String(p.get("id", "")), String(p.get("token", "")))
 	if type == "subs":
-		Save.set_vip(VIP_ID in ids)
+		if not Account.verify_purchases:
+			Save.set_vip(VIP_ID in ids)
+		elif not VIP_ID in ids:
+			Save.set_vip(false)
 	else:
 		for id in ids:
-			if id.begins_with(LOOK_PREFIX):
-				Save.grant(id.trim_prefix(LOOK_PREFIX), false)
+			if String(id).begins_with(LOOK_PREFIX):
+				Save.grant(String(id).trim_prefix(LOOK_PREFIX), false)
 	changed.emit()
+
+
+## Server check of a purchase (when switched on): VIP is whatever the server says.
+func _verify(product_id: String, token: String) -> void:
+	if token == "" or not Account.verify_purchases:
+		return
+	var res: Dictionary = await Account.verify_purchase(product_id, token)
+	if res.is_empty():
+		return
+	if product_id == VIP_ID:
+		Save.set_vip(bool(res.get("vip", false)))
+		changed.emit()
 
 
 func _on_failed(reason: String) -> void:

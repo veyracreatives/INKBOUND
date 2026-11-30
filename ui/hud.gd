@@ -127,6 +127,12 @@ func show_xp(before: int, after: int, parts: Array) -> void:
 	w.play(before, after, parts)
 
 
+## The daily run's game over shows today's best instead of the all-time best.
+func show_daily_best(best: int, new_best: bool) -> void:
+	over_best.text = "NEW DAILY BEST!" if new_best else "Today's best: %d m" % best
+	over_best.add_theme_color_override("font_color", UiKit.ORANGE if new_best else UiKit.INK_DARK)
+
+
 func hide_xp() -> void:
 	complete_xp.visible = false
 	over_xp.visible = false

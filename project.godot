@@ -24,6 +24,8 @@ Session="*res://services/session.gd"
 Music="*res://services/music.gd"
 Account="*res://services/account.gd"
 Store="*res://services/store.gd"
+Goals="*res://services/goals.gd"
+Crash="*res://services/crash.gd"
 
 [display]
 
@@ -51,4 +53,4 @@ texture={
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/ink_google_sign_in/plugin.cfg", "res://addons/ink_billing/plugin.cfg")
+enabled=PackedStringArray("res://addons/ink_google_sign_in/plugin.cfg", "res://addons/ink_billing/plugin.cfg", "res://addons/ink_crash/plugin.cfg")

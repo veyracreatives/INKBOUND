@@ -32,6 +32,10 @@ var finger_smooth := Vector2.ZERO
 var start_y := 0.0
 var progress := 0.0
 var drops := 0
+## Length of ink drawn this run (px), for the road-building achievement.
+var drawn_px := 0.0
+## Today's daily run (same world for everyone).
+var daily := false
 var run_time := 0.0
 var death_reason := ""
 var death_timer := 0.0
@@ -98,7 +102,8 @@ func _ready() -> void:
 	hud.restart_pressed.connect(restart)
 	hud.menu_pressed.connect(go_to_menu)
 	hud.next_pressed.connect(next_level)
-	new_run(randi())
+	daily = Session.is_daily() and level == 0
+	new_run(_seed())
 	_set_state(State.TITLE)
 	start_playing()
 
@@ -109,7 +114,12 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- run control
 
+func _seed() -> int:
+	return Goals.daily_seed() if daily else randi()
+
+
 func new_run(seed_value: int) -> void:
+	drawn_px = 0.0
 	gen.level = level
 	Session.last_result = {}
 	gen.reset(seed_value)
@@ -171,7 +181,7 @@ func resume() -> void:
 
 
 func restart() -> void:
-	new_run(randi())
+	new_run(_seed())
 	_set_state(State.PLAYING)
 	inky.run()
 
@@ -247,6 +257,7 @@ func _speed_for(prog: float) -> float:
 
 func tick(delta: float) -> void:
 	delta = minf(delta, 0.05)
+	Music.drawing(state == State.PLAYING and drawing, finger_raw.distance_to(finger_smooth) / 60.0 + 0.4)
 	nib_hint = maxf(0.0, nib_hint - delta)
 	match state:
 		State.PLAYING:
@@ -442,9 +453,12 @@ func _advance_pen(delta: float) -> void:
 				drawing = false
 				finger_queue.clear()
 				hud.ink_empty()
+				Music.sfx("ink_empty")
 				return
 			var np := end.move_toward(goal, minf(Tuning.POINT_SPACING, ink))
-			ink = maxf(0.0, ink - track.add(np, Track.Kind.INK))
+			var cost := track.add(np, Track.Kind.INK)
+			drawn_px += cost
+			ink = maxf(0.0, ink - cost)
 			end = np
 			if _try_connect(np):
 				finger_queue.clear()
@@ -490,12 +504,14 @@ func _try_connect(p: Vector2) -> bool:
 	drawing = false
 	var finish := _goal_connected()
 	fx.burst(join, Color("#ffc93c"), 30 if finish else 18, 260.0 if finish else 220.0)
+	Music.sfx("connect", 1.1 if finish else randf_range(0.96, 1.06))
 	fx.popup(join + Vector2(0, -30), "FINISH!" if finish else "Nice!", Color("#ffc93c"))
 	inky.cheer()
 	Save.vibrate(25)
 	if gen.boss_level and isl.id < gen.goal_id and isl.id > boss_damaged_upto:
 		boss_damaged_upto = isl.id
 		boss.damage(1.0 / float(gen.goal_id - 1))
+		Music.sfx("boss_hit", randf_range(0.95, 1.08))
 		fx.burst(boss.hit_point(), boss.body_color(), 16, 240.0)
 	return true
 
@@ -535,6 +551,7 @@ func _collect(pos: Vector2) -> void:
 			gen.droplets.remove_at(i)
 			ink = minf(Tuning.INK_MAX, ink + Tuning.DROPLET_INK)
 			drops += 1
+			Music.sfx("pickup", 0.95 + minf(0.35, drops * 0.02))
 			fx.burst(dp.pos, Color("#49c6ff"), 14, 180.0)
 			fx.popup(dp.pos + Vector2(0, -36), "+ink", Color("#49c6ff"))
 
@@ -616,6 +633,7 @@ func _boss_hit() -> void:
 		return
 	hearts -= 1
 	invuln = 1.6
+	Music.sfx("hurt")
 	shake = 0.7
 	Save.vibrate(90)
 	fx.burst(inky.position, Color("#ff4d6d"), 20, 240.0)
@@ -651,6 +669,7 @@ func _finisher_step(delta: float) -> void:
 			finisher_hit = true
 			boss.die()
 			inky.victory()
+			Music.sfx("boss_hit", 0.8, 3.0)
 			fx.burst(target, boss.body_color(), 44, 460.0, 14.0)
 			fx.burst(target, Color("#ffc93c"), 30, 380.0, 9.0)
 			fx.burst(target, Color.WHITE, 20, 300.0, 8.0)
@@ -692,6 +711,8 @@ func _win() -> void:
 	hud.show_level_complete(level, stars, drops, gen.droplets_total, gen.boss_level, level < Levels.COUNT)
 	if persist:
 		hud.show_xp(xp_before, Profile.xp(), xp_parts)
+		Goals.run_finished({"ink": drops, "islands": target_id - 1, "road_px": drawn_px, "level_won": true,
+			"stars": stars})
 	else:
 		hud.hide_xp()
 
@@ -749,6 +770,7 @@ func _kill(reason: String) -> void:
 	drawing = false
 	_set_state(State.DYING)
 	inky.die(reason)
+	Music.sfx({"fell": "fall", "blot": "splat", "eraser": "erased", "boss": "hurt"}.get(reason, "splat"))
 	if reason == "fell":
 		fx.burst(inky.position, Color(1, 1, 1, 0.9), 12, 120.0, 10.0)
 	else:
@@ -776,6 +798,11 @@ func _finish_run() -> void:
 	else:
 		hud.show_game_over(meters, Save.best, drops, new_best, line, death_reason)
 	if persist:
+		var daily_before := Goals.daily_best()
+		Goals.run_finished({"ink": drops, "islands": target_id - 1, "road_px": drawn_px, "endless": level == 0,
+			"meters": meters, "daily": daily})
+		if daily:
+			hud.show_daily_best(Goals.daily_best(), meters > daily_before)
 		hud.show_xp(xp_before, Profile.xp(), xp_parts)
 	else:
 		hud.hide_xp()

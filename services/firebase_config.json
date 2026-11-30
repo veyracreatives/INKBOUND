@@ -1,5 +1,9 @@
 {
  "api_key": "AIzaSyB3kconGgEtMvqN3uRdnr94ukI7ZlfjTPs",
  "project_id": "inkbound-94055",
- "web_client_id": "286143016975-q5e5f5u3s3hua1b27lojcca33q4oiolu.apps.googleusercontent.com"
+ "web_client_id": "286143016975-q5e5f5u3s3hua1b27lojcca33q4oiolu.apps.googleusercontent.com",
+ "sender_id": "286143016975",
+ "android_app_id": "1:286143016975:android:3c0007b1a4145d26db737a",
+ "functions_region": "asia-south1",
+ "verify_purchases": false
 }

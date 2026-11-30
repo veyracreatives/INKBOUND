@@ -5,6 +5,7 @@ extends Control
 
 signal closed
 signal sign_in_requested
+signal achievements_requested
 
 var card: PanelContainer
 var portrait: Control
@@ -18,6 +19,8 @@ var xp_label: Label
 var stat_labels := {}
 var picks: Array[AvatarIcon] = []
 var account_note: Label
+var badges: Control
+var badges_btn: Button
 var sign_in_button: Button
 
 
@@ -128,6 +131,28 @@ func _ready() -> void:
 	for key in ["inks", "endless", "stars", "levels"]:
 		grid.add_child(_stat(key))
 
+	# Achievements: the latest badges and a button to see them all.
+	var brow := HBoxContainer.new()
+	brow.add_theme_constant_override("separation", 12)
+	brow.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(brow)
+	badges = Control.new()
+	badges.custom_minimum_size = Vector2(250, 64)
+	badges.draw.connect(func() -> void:
+		var have: Array = Save.goals.get("achievements", [])
+		var shown := have.slice(maxi(0, have.size() - 4))
+		for i in 4:
+			var c := Vector2(32 + i * 62, 32)
+			if i < shown.size():
+				BadgeIcon.draw(badges, c, 28, String(Goals.achievement(shown[i])[4]))
+			else:
+				badges.draw_circle(c, 28, Color(UiKit.INK_DARK, 0.12)))
+	brow.add_child(badges)
+	badges_btn = UiKit.secondary_button("", 26)
+	badges_btn.custom_minimum_size = Vector2(290, 70)
+	badges_btn.pressed.connect(func() -> void: achievements_requested.emit())
+	brow.add_child(badges_btn)
+
 	# Account.
 	account_note = _text("", 27, UiKit.INK_DARK)
 	account_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -203,6 +228,8 @@ func _refresh() -> void:
 		account_note.text = "Sign in with Google or email to join the leaderboards."
 		sign_in_button.visible = Account.can_sign_in()
 	vip_chip.visible = Save.vip
+	badges_btn.text = "ACHIEVEMENTS %d/%d" % [Goals.unlocked_count(), Goals.ACHIEVEMENTS.size()]
+	badges.queue_redraw()
 	name_label.add_theme_color_override("font_color", VipStyle.BROWN if Save.vip else UiKit.INK_DARK)
 	portrait.queue_redraw()
 	xp_bar.queue_redraw()

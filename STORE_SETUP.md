@@ -66,11 +66,39 @@ subscriptions renew every few minutes.
 - Purchases belong to the **Google Play account on the phone**.
 - "Manage" on the VIP banner opens Play's subscription page, where players can cancel.
 
-## Not done yet (worth doing before real money flows)
-- **Server-side checks.** Right now the game trusts its own copy of the purchase, so a
-  hacked app could fake VIP or the golden badge. The proper fix is a Cloud Function that
-  verifies purchase tokens with the Google Play Developer API and sets VIP itself. That
-  needs Firebase's paid Blaze plan.
-- **Real-time developer notifications** (Pub/Sub) for refunds and cancellations.
+## 5. Server-side purchase checks (stops hacked apps faking VIP)
+The code is ready: `functions/index.js` holds two Cloud Functions.
+- **`verifyPurchase`** is called by the game after every purchase and on every start. It
+  asks the Google Play Developer API whether the purchase is real, records it in
+  `entitlements/<uid>`, and sets the public VIP flag on the leaderboard itself.
+- **`expireVip`** runs every 6 hours and turns VIP off when a subscription has run out.
+
+Each purchase belongs to the first game account that verifies it. To switch it on:
+1. **Blaze plan.** Go to Firebase console, then Usage and billing, and upgrade. Add a budget
+   alert (e.g. $5). At INKBOUND's size this should stay inside the free allowance.
+2. **Google Play Android Developer API.** Turn it on in Google Cloud console for project
+   `inkbound-94055` (APIs and services, then Library).
+3. **Deploy the functions** (Node 20 and the Firebase CLI installed):
+   ```
+   firebase login
+   cd functions
+   npm install
+   cd ..
+   firebase deploy --only functions
+   ```
+4. **Let the functions read purchases.** Play Console, then Users and permissions, then
+   invite `286143016975-compute@developer.gserviceaccount.com`. Give it "View financial
+   data" and "Manage orders and subscriptions" for INKBOUND.
+5. **Switch the game over.**
+   - Publish `services/firestore.verified.rules` as the Firestore rules. After this, only the
+     server can set VIP.
+   - Set `"verify_purchases": true` in `services/firebase_config.json`.
+   - Rebuild the game.
+
+Until then, the game trusts Google Play's answer on the phone, as it does now.
+
+## Still worth adding later
+- **Real-time developer notifications** (Pub/Sub). Refunds would then switch VIP off right
+  away, instead of at the next 6-hourly check.
 - Google Play's Families policy applies because kids play the game. Keep the store
   honest and clear about what's bought, with no pressure tactics.

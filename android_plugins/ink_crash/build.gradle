@@ -1,0 +1,43 @@
+// Godot Android plugin: Firebase Crashlytics (crash reports, including native crashes).
+// Build: gradlew assemble  (copies the .aar files into addons/ink_crash/bin)
+plugins {
+    id 'com.android.library' version '8.6.1'
+}
+
+// Keep in step with addons/ink_crash/plugin.gd.
+ext.deps = [
+    godot: 'org.godotengine:godot:4.7.2.stable',
+    bom  : 'com.google.firebase:firebase-bom:34.0.0',
+]
+
+android {
+    namespace 'com.veyra.inkbound.crash'
+    compileSdk 36
+    defaultConfig {
+        minSdk 24
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly deps.godot
+    implementation platform(deps.bom)
+    implementation 'com.google.firebase:firebase-crashlytics'
+    implementation 'com.google.firebase:firebase-crashlytics-ndk'
+}
+
+def binDir = file('../../addons/ink_crash/bin')
+['debug', 'release'].each { variant ->
+    def copy = tasks.register("copy${variant.capitalize()}Aar", Copy) {
+        from layout.buildDirectory.dir("outputs/aar")
+        include "*-${variant}.aar"
+        into binDir
+        rename { "InkCrash-${variant}.aar" }
+    }
+    afterEvaluate {
+        tasks.named("assemble${variant.capitalize()}").configure { finalizedBy copy }
+    }
+}

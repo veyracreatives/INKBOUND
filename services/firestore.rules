@@ -21,5 +21,13 @@ allow read: if true;
 allow delete: if me(uid);
 allow create, update: if me(uid) && real() && entry().keys().hasOnly(['name', 'key', 'avatar', 'level', 'inks', 'endless', 'vip', 'renamed', 'updated']) && (!('vip' in entry()) || entry().vip is bool) && nameOk() && (firstName() || sameName() || weeklyRename()) && entry().avatar is int && entry().avatar >= 0 && entry().avatar < 16 && entry().level is int && entry().level >= 1 && entry().inks is int && entry().inks >= 0 && entry().endless is int && entry().endless >= 0 && entry().updated is int;
 }
+match /daily/{day}/scores/{uid} {
+allow read: if true;
+allow delete: if me(uid);
+allow create, update: if me(uid) && real() && day.matches('[0-9]{8}') && entry().keys().hasOnly(['name', 'avatar', 'level', 'vip', 'meters', 'updated']) && entry().name == get(/databases/$(database)/documents/scores/$(uid)).data.name && entry().meters is int && entry().meters >= 0 && entry().meters < 1000000 && entry().avatar is int && entry().level is int && entry().vip is bool && entry().updated is int;
+}
+match /entitlements/{uid} {
+allow read: if me(uid);
+}
 }
 }

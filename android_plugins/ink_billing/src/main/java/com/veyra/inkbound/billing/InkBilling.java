@@ -38,8 +38,9 @@ import java.util.Set;
  * Signals:
  *   connected(ok: bool)
  *   products(json: String)              [{"id", "price", "type"}] with Play's local prices
- *   purchased(product_id: String)       a purchase went through (already acknowledged)
- *   owned(type: String, csv: String)    what the player owns now ("inapp" or "subs")
+ *   purchased(product_id, token)        a purchase went through (already acknowledged)
+ *   owned(type: String, json: String)   what the player owns now ("inapp" or "subs"):
+ *                                       [{"id", "token"}], tokens let a server verify them
  *   failed(reason: String)              "cancelled", "pending", "unavailable" or a message
  */
 public class InkBilling extends GodotPlugin implements PurchasesUpdatedListener {
@@ -66,7 +67,7 @@ public class InkBilling extends GodotPlugin implements PurchasesUpdatedListener 
         Set<SignalInfo> s = new HashSet<>();
         s.add(new SignalInfo("connected", Boolean.class));
         s.add(new SignalInfo("products", String.class));
-        s.add(new SignalInfo("purchased", String.class));
+        s.add(new SignalInfo("purchased", String.class, String.class));
         s.add(new SignalInfo("owned", String.class, String.class));
         s.add(new SignalInfo("failed", String.class));
         return s;
@@ -203,16 +204,22 @@ public class InkBilling extends GodotPlugin implements PurchasesUpdatedListener 
         for (String type : new String[]{BillingClient.ProductType.INAPP, BillingClient.ProductType.SUBS}) {
             client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(type).build(), (r, list) -> {
                 if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) return;
-                StringBuilder csv = new StringBuilder();
+                JSONArray out = new JSONArray();
                 for (Purchase p : list) {
                     if (p.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
                     handle(p, false);
                     for (String id : p.getProducts()) {
-                        if (csv.length() > 0) csv.append(',');
-                        csv.append(id);
+                        try {
+                            JSONObject o = new JSONObject();
+                            o.put("id", id);
+                            o.put("token", p.getPurchaseToken());
+                            out.put(o);
+                        } catch (Exception e) {
+                            Log.w(TAG, "bad purchase", e);
+                        }
                     }
                 }
-                send2("owned", type, csv.toString());
+                send2("owned", type, out.toString());
             });
         }
     }
@@ -234,7 +241,7 @@ public class InkBilling extends GodotPlugin implements PurchasesUpdatedListener 
             });
         }
         if (announce) {
-            for (String id : p.getProducts()) send("purchased", id);
+            for (String id : p.getProducts()) send2("purchased", id, p.getPurchaseToken());
         }
     }
 

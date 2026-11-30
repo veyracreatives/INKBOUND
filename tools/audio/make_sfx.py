@@ -26,12 +26,35 @@ SOUNDS = {
                    "very short."),
     "xp_tick": (0.5, "Tiny soft cartoon coin tick, a single short bright pluck for a counting-up score, "
                      "very short and clean."),
+    # Gameplay (a third value True asks for a seamless loop)
+    "draw_loop": (2.0, "Seamless loop of a felt-tip marker scribbling quickly on paper, soft and pleasant "
+                       "scratchy drawing sound, steady, no pauses.", True),
+    "pickup": (0.5, "Cute bubbly water droplet collect sound for a cartoon game, a single bright plip "
+                    "with a tiny sparkle, very short."),
+    "connect": (0.9, "Satisfying cartoon snap and sparkle when a drawn road connects to an island, a bright "
+                     "pop followed by a quick magical twinkle."),
+    "fall": (1.5, "Cartoon falling whistle, a descending slide whistle as a little character drops away, "
+                  "playful not scary."),
+    "splat": (0.8, "Wet cartoon ink splat, a squishy blob splash, funny and short."),
+    "erased": (0.9, "Rubber eraser rubbing quickly on paper with a squeaky cartoon swish, short."),
+    "hurt": (0.6, "Cute cartoon bonk when a small character gets bumped, a soft hollow knock with a "
+                  "tiny squeak, short."),
+    "boss_hit": (0.9, "Big cartoon impact on a monster: a punchy thump with a wobbly boing, satisfying."),
+    "ink_empty": (0.6, "Dry marker pen squeak on paper, the pen has run out of ink, short and comic."),
+    "tap": (0.5, "Soft rounded UI button tap for a cartoon mobile game, a gentle wooden pop, extremely short."),
+    "reward": (1.6, "Treasure chest opening in a cartoon game: a creak, a burst of coins and sparkles, "
+                    "joyful and rewarding."),
+    "achievement": (1.6, "Achievement unlocked sound for a kids game: a bright trumpet flourish with "
+                         "glockenspiel sparkle, short and triumphant."),
+    "mission": (0.8, "Cheerful checklist complete ding with a small sparkle, short and satisfying."),
 }
 
 
-def make(sound_id, seconds, prompt, key):
+def make(sound_id, seconds, prompt, key, loop=False):
     path = os.path.join(OUT, sound_id + ".mp3")
     body = {"text": prompt, "duration_seconds": seconds, "prompt_influence": 0.6}
+    if loop:
+        body["loop"] = True
     for attempt in range(3):
         r = requests.post(API, params={"output_format": "mp3_44100_128"},
                           headers={"xi-api-key": key, "Content-Type": "application/json"},
@@ -55,7 +78,7 @@ def main():
         sys.exit("ELEVENLABS_API_KEY is not set.")
     os.makedirs(OUT, exist_ok=True)
     ids = sys.argv[1:] or list(SOUNDS)
-    ok = all(make(i, *SOUNDS[i], key) for i in ids)
+    ok = all(make(i, SOUNDS[i][0], SOUNDS[i][1], key, *SOUNDS[i][2:]) for i in ids)
     sys.exit(0 if ok else 1)
 
 

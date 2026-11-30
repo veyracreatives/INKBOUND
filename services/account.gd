@@ -45,6 +45,10 @@ var last_sync := 0
 var _api_key := ""
 var _project := ""
 var web_client_id := ""
+## When true, purchases are checked by the verifyPurchase Cloud Function and only the
+## server sets VIP (see functions/ and STORE_SETUP.md).
+var verify_purchases := false
+var _region := "asia-south1"
 var _refresh_token := ""
 var _id_token := ""
 var _token_expiry := 0.0
@@ -61,6 +65,8 @@ func _ready() -> void:
 		_api_key = String(parsed.get("api_key", ""))
 		_project = String(parsed.get("project_id", ""))
 		web_client_id = String(parsed.get("web_client_id", ""))
+		verify_purchases = bool(parsed.get("verify_purchases", false))
+		_region = String(parsed.get("functions_region", "asia-south1"))
 	if _cfg.load(STATE) == OK:
 		age_band = String(_cfg.get_value("account", "age_band", ""))
 		provider = String(_cfg.get_value("account", "provider", ""))
@@ -221,6 +227,7 @@ func delete_account() -> bool:
 	var h := ["Authorization: Bearer " + token]
 	await _http(_doc_url(), HTTPClient.METHOD_DELETE, "", h)
 	await _http(_doc_url("scores"), HTTPClient.METHOD_DELETE, "", h)
+	await _http("%s/daily/%s/scores/%s" % [_base_url(), Goals.daily_id(), uid], HTTPClient.METHOD_DELETE, "", h)
 	if Save.claimed_key != "":
 		await _http("%s/names/%s" % [_base_url(), Save.claimed_key], HTTPClient.METHOD_DELETE, "", h)
 	var r := await _auth("delete", {"idToken": token})
@@ -329,7 +336,7 @@ func _push(token: String) -> bool:
 		if Save.claimed_key != "":
 			# Only the numbers change here; the name changes through rename().
 			var mask := "updateMask.fieldPaths=avatar&updateMask.fieldPaths=level&updateMask.fieldPaths=inks" \
-				+ "&updateMask.fieldPaths=endless&updateMask.fieldPaths=vip&updateMask.fieldPaths=updated"
+				+ "&updateMask.fieldPaths=endless&updateMask.fieldPaths=updated" 				+ ("" if verify_purchases else "&updateMask.fieldPaths=vip")
 			await _http(_doc_url("scores") + "?" + mask, HTTPClient.METHOD_PATCH,
 				JSON.stringify({"fields": _score_stats()}), headers)
 	last_sync = int(Time.get_unix_time_from_system())
@@ -338,9 +345,27 @@ func _push(token: String) -> bool:
 
 
 func _score_stats() -> Dictionary:
-	return {"avatar": _int(Save.avatar), "level": _int(Profile.level()), "inks": _int(Save.total_drops),
-		"endless": _int(Save.best), "vip": {"booleanValue": Save.vip},
-		"updated": _int(int(Time.get_unix_time_from_system()))}
+	var d := {"avatar": _int(Save.avatar), "level": _int(Profile.level()), "inks": _int(Save.total_drops),
+		"endless": _int(Save.best), "updated": _int(int(Time.get_unix_time_from_system()))}
+	if not verify_purchases:
+		# Once purchases are checked on the server, only the server writes VIP.
+		d["vip"] = {"booleanValue": Save.vip}
+	return d
+
+
+## Asks the server to check a Google Play purchase. {} when it couldn't be checked.
+func verify_purchase(product_id: String, token: String) -> Dictionary:
+	if not verify_purchases or not is_cloud():
+		return {}
+	var id_token := await _fresh_token()
+	if id_token == "":
+		return {}
+	var url := "https://%s-%s.cloudfunctions.net/verifyPurchase" % [_region, _project]
+	var r := await _http(url, HTTPClient.METHOD_POST, JSON.stringify({"data": {"productId": product_id, "token": token}}),
+		["Authorization: Bearer " + id_token, "Content-Type: application/json"])
+	if r.code == 200 and r.data is Dictionary:
+		return (r.data as Dictionary).get("result", {})
+	return {}
 
 
 static func _int(v: int) -> Dictionary:
@@ -487,6 +512,52 @@ func top_scores(field: String) -> Dictionary:
 		if String(rows[-1].name) == "":
 			rows.pop_back()
 	return {"ok": true, "rows": rows}
+
+
+## Today's daily run board: the best runs of signed-in players on today's world.
+## Same row format as top_scores (value = meters).
+func top_daily() -> Dictionary:
+	var q := {"structuredQuery": {
+		"from": [{"collectionId": "scores"}],
+		"where": {"fieldFilter": {"field": {"fieldPath": "meters"}, "op": "GREATER_THAN", "value": _int(0)}},
+		"orderBy": [{"field": {"fieldPath": "meters"}, "direction": "DESCENDING"}],
+		"limit": BOARD_SIZE,
+	}}
+	var r := await _http("%s/daily/%s:runQuery?key=%s" % [_base_url(), Goals.daily_id(), _api_key], HTTPClient.METHOD_POST,
+		JSON.stringify(q), ["Content-Type: application/json"])
+	if r.code != 200 or not r.data is Array:
+		return {"ok": false, "rows": []}
+	var rows := []
+	for item in r.data:
+		var doc: Dictionary = (item as Dictionary).get("document", {})
+		if doc.is_empty():
+			continue
+		var f: Dictionary = doc.get("fields", {})
+		rows.append({
+			"uid": String(doc.get("name", "")).get_file(),
+			"name": String((f.get("name", {}) as Dictionary).get("stringValue", "")),
+			"avatar": _field(f, "avatar"),
+			"level": maxi(1, _field(f, "level")),
+			"value": _field(f, "meters"),
+			"vip": bool((f.get("vip", {}) as Dictionary).get("booleanValue", false)),
+		})
+	return {"ok": true, "rows": rows}
+
+
+## Posts a new best daily run (signed-in players with a reserved name only).
+func push_daily(meters: int) -> void:
+	if not is_ranked() or Save.claimed_key == "" or meters <= 0:
+		return
+	var token := await _fresh_token()
+	if token == "":
+		return
+	var body := {"fields": {
+		"name": {"stringValue": Save.player_name()}, "avatar": _int(Save.avatar), "level": _int(Profile.level()),
+		"vip": {"booleanValue": Save.vip}, "meters": _int(meters),
+		"updated": _int(int(Time.get_unix_time_from_system())),
+	}}
+	await _http("%s/daily/%s/scores/%s" % [_base_url(), Goals.daily_id(), uid], HTTPClient.METHOD_PATCH,
+		JSON.stringify(body), ["Authorization: Bearer " + token, "Content-Type: application/json"])
 
 
 ## The player's place on a board (1 = top), or 0 when it can't be worked out.

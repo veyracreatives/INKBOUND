@@ -1,14 +1,16 @@
 class_name RoundIconButton
 extends Button
 ## Round cream button with a drawn icon, matching the leaderboard trophy button.
-## icon_kind: "gear" (settings).
+## icon_kind: "gear" (settings) or "gift" (daily). dot shows a red "something new" dot.
 
 var icon_kind := "gear"
+var dot := false
 var t := 0.0
 
 
 func _ready() -> void:
 	focus_mode = Control.FOCUS_NONE
+	button_down.connect(func() -> void: Music.sfx("tap", randf_range(0.95, 1.08), -4.0))
 	for key in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		add_theme_stylebox_override(key, StyleBoxEmpty.new())
 	button_down.connect(func() -> void: create_tween().tween_property(self, "scale", Vector2(0.9, 0.9), 0.07))
@@ -36,3 +38,18 @@ func _draw() -> void:
 			draw_line(c + d * s * 0.6, c + d * s * 1.08, UiKit.INK_DARK, s * 0.44, false)
 		draw_circle(c, s * 0.8, UiKit.INK_DARK)
 		draw_circle(c, s * 0.34, Color("#fffaf0"))
+	elif icon_kind == "gift":
+		var s2 := r * 0.4
+		var wob := sin(t * 3.0) * 0.08 if dot else 0.0
+		draw_set_transform(c + Vector2(0, s2 * 0.15), wob, Vector2.ONE)
+		var box := Rect2(Vector2(-s2, -s2 * 0.35), Vector2(s2 * 2, s2 * 1.3))
+		draw_rect(box, UiKit.ORANGE)
+		draw_rect(Rect2(Vector2(-s2 * 1.1, -s2 * 0.8), Vector2(s2 * 2.2, s2 * 0.5)), UiKit.ORANGE_DARK)
+		draw_rect(Rect2(Vector2(-s2 * 0.18, -s2 * 0.8), Vector2(s2 * 0.36, s2 * 1.75)), UiKit.GOLD)
+		for side in [-1.0, 1.0]:
+			draw_arc(Vector2(side * s2 * 0.35, -s2 * 0.95), s2 * 0.32, 0.0, TAU, 12, UiKit.GOLD, s2 * 0.16, true)
+		draw_rect(box, UiKit.INK_DARK, false, 3.0)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+	if dot:
+		draw_circle(c + Vector2(r * 0.62, -r * 0.62), r * 0.22, UiKit.INK_DARK)
+		draw_circle(c + Vector2(r * 0.62, -r * 0.62), r * 0.16, Color("#ff3b5c"))

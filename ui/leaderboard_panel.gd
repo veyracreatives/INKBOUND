@@ -6,7 +6,7 @@ extends Control
 signal closed
 signal sign_in_requested
 
-const TABS := {"inks": "INKS", "endless": "ENDLESS"}
+const TABS := {"inks": "INKS", "endless": "ENDLESS", "daily": "TODAY"}
 
 var card: PanelContainer
 var tab_buttons := {}
@@ -43,7 +43,7 @@ func _ready() -> void:
 	v.add_child(tabs)
 	for key in TABS:
 		var b := UiKit.secondary_button(String(TABS[key]), 34)
-		b.custom_minimum_size = Vector2(270, 80)
+		b.custom_minimum_size = Vector2(190, 80)
 		b.pressed.connect(_pick_tab.bind(key))
 		tabs.add_child(b)
 		tab_buttons[key] = b
@@ -116,9 +116,13 @@ func _load(key: String) -> void:
 	if Account.is_ranked():
 		await Account.push_now()
 	var mine := _my_value(key)
-	var res: Dictionary = await Account.top_scores(key)
+	var res: Dictionary
+	if key == "daily":
+		res = await Account.top_daily()
+	else:
+		res = await Account.top_scores(key)
 	var rank := 0
-	if res.ok and Account.is_ranked() and mine > 0:
+	if res.ok and Account.is_ranked() and mine > 0 and key != "daily":
 		rank = await Account.my_rank(key, mine)
 	if ticket != _loading or not visible:
 		return
@@ -136,7 +140,7 @@ func _show(key: String) -> void:
 	if not res.ok:
 		status.text = "Couldn't load the leaderboard. Check your internet and try again."
 	elif rows.is_empty():
-		status.text = "Nobody's here yet. Be the first!"
+		status.text = "Nobody has played today's run yet. Be the first!" if key == "daily" else "Nobody's here yet. Be the first!"
 	var in_top := false
 	for i in rows.size():
 		var row := BoardRow.new()
@@ -161,7 +165,12 @@ func _clear_rows() -> void:
 
 
 static func _my_value(key: String) -> int:
-	return Save.total_drops if key == "inks" else Save.best
+	match key:
+		"inks":
+			return Save.total_drops
+		"daily":
+			return Goals.daily_best()
+	return Save.best
 
 
 func _text(t: String, size: int, col: Color) -> Label:
@@ -228,7 +237,7 @@ class BoardRow:
 			VipStyle.crown(self, Vector2(h * 1.38, h * 0.2), h * 0.36, t)
 		var f := UiKit.font(900)
 		var x := h * 2.15
-		var value := ProfileCard._num(int(data.get("value", 0))) + (" m" if kind == "endless" else "")
+		var value := ProfileCard._num(int(data.get("value", 0))) + (" m" if kind != "inks" else "")
 		var vw := f.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 		var name_w := size.x - x - vw - 40.0
 		var label := String(data.get("name", "")) + ("  (you)" if me else "")

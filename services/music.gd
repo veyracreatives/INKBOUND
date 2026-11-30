@@ -5,7 +5,8 @@ extends Node
 ## Looping tracks are repeated by crossfading their last seconds into a fresh start, so a
 ## generated track that ends with a flourish or a fade still loops smoothly.
 ## Short sound effects (assets/sfx/<id>.mp3, made with tools/audio/make_sfx.py) play
-## over everything through sfx(); they follow the same sound setting.
+## over everything through sfx(); they follow the Sound setting (Save.sound). The
+## drawing scribble is a loop that plays while the finger draws (drawing()).
 
 const DIR := "res://assets/music/"
 const SFX_DIR := "res://assets/sfx/"
@@ -24,6 +25,9 @@ var _streams := {}
 var _fades: Array[Tween] = [null, null]
 var _sfx: Array[AudioStreamPlayer] = []
 var _sfx_next := 0
+var _draw: AudioStreamPlayer
+var _draw_on := false
+var _draw_frame := 0
 
 
 func _ready() -> void:
@@ -36,7 +40,10 @@ func _ready() -> void:
 	_jingle = AudioStreamPlayer.new()
 	_jingle.volume_db = VOLUME_DB + 1.0
 	add_child(_jingle)
-	for i in 4:
+	_draw = AudioStreamPlayer.new()
+	_draw.volume_db = -60.0
+	add_child(_draw)
+	for i in 6:
 		var s := AudioStreamPlayer.new()
 		s.volume_db = SFX_DB
 		add_child(s)
@@ -45,20 +52,14 @@ func _ready() -> void:
 
 ## Plays a short sound effect once, over the music. pitch varies it a little.
 func sfx(id: String, pitch := 1.0, volume_db := 0.0) -> void:
-	if not Save.music:
+	if not Save.sound:
 		return
-	var key := "sfx/" + id
-	if not _streams.has(key):
-		var path := SFX_DIR + id + ".mp3"
-		var st: AudioStream = load(path) if ResourceLoader.exists(path) else null
-		if st is AudioStreamMP3:
-			(st as AudioStreamMP3).loop = false
-		_streams[key] = st
-	if _streams[key] == null:
+	var st := _sfx_stream(id, false)
+	if st == null:
 		return
 	var p := _sfx[_sfx_next]
 	_sfx_next = (_sfx_next + 1) % _sfx.size()
-	p.stream = _streams[key]
+	p.stream = st
 	p.pitch_scale = pitch
 	p.volume_db = SFX_DB + volume_db
 	p.play()
@@ -114,6 +115,36 @@ func refresh() -> void:
 		_jingle.stop()
 
 
+## The scribble loop while the player draws (call every frame; it fades in and out).
+func drawing(on: bool, speed := 1.0) -> void:
+	_draw_frame = Engine.get_process_frames()
+	on = on and Save.sound
+	if on and not _draw_on:
+		var st := _sfx_stream("draw_loop", true)
+		if st == null:
+			return
+		if _draw.stream != st or not _draw.playing:
+			_draw.stream = st
+			_draw.play()
+	_draw_on = on
+	var target := (-9.0 + clampf(speed, 0.0, 1.0) * 5.0) if on else -60.0
+	_draw.volume_db = move_toward(_draw.volume_db, target, 2.5 if on else 4.0)
+	_draw.pitch_scale = 0.92 + clampf(speed, 0.0, 1.0) * 0.16
+	if not on and _draw.volume_db <= -59.0 and _draw.playing:
+		_draw.stop()
+
+
+func _sfx_stream(id: String, loop: bool) -> AudioStream:
+	var key := "sfx/" + id
+	if not _streams.has(key):
+		var path := SFX_DIR + id + ".mp3"
+		var st: AudioStream = load(path) if ResourceLoader.exists(path) else null
+		if st is AudioStreamMP3:
+			(st as AudioStreamMP3).loop = loop
+		_streams[key] = st
+	return _streams[key]
+
+
 func _stream(id: String, loop: bool) -> AudioStream:
 	if not _streams.has(id):
 		var path := DIR + id + ".mp3"
@@ -125,6 +156,9 @@ func _stream(id: String, loop: bool) -> AudioStream:
 
 
 func _process(_delta: float) -> void:
+	# Nobody asked for the scribble this frame (left the game mid-draw): fade it out.
+	if _draw.playing and Engine.get_process_frames() - _draw_frame > 2:
+		drawing(false)
 	if _current == "" or JINGLES.has(_current):
 		return
 	var p := _players[_active]

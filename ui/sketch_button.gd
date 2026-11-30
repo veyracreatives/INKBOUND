@@ -8,6 +8,7 @@ var _t := 0.0
 
 
 func _ready() -> void:
+	button_down.connect(func() -> void: Music.sfx("tap", randf_range(0.95, 1.08), -4.0))
 	focus_mode = Control.FOCUS_NONE
 	for key in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		var fill := StyleBoxFlat.new()

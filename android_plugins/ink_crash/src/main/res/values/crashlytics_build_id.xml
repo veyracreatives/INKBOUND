@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Crashlytics refuses to start without a build id, which its Gradle plugin normally adds.
+     The game isn't obfuscated, so a fixed id is fine. -->
+<resources>
+    <string name="com.google.firebase.crashlytics.mapping_file_id" translatable="false">d75c9cc994414b8dbdcaa4a97fb2df74</string>
+    <string name="com.crashlytics.android.build_id" translatable="false">d75c9cc994414b8dbdcaa4a97fb2df74</string>
+</resources>

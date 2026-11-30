@@ -38,6 +38,9 @@ var endless_btn: Button
 var shop_btn: SketchButton
 var inventory_btn: SketchButton
 var settings_btn: RoundIconButton
+var daily_btn: RoundIconButton
+var daily_panel: DailyPanel
+var achievements_panel: AchievementsPanel
 var shop_panel: ShopPanel
 var bubble: Label
 var settings_sheet: PanelContainer
@@ -250,6 +253,10 @@ func _build_ui() -> void:
 	settings_btn.icon_kind = "gear"
 	settings_btn.pressed.connect(open_settings)
 	root.add_child(settings_btn)
+	daily_btn = RoundIconButton.new()
+	daily_btn.icon_kind = "gift"
+	daily_btn.pressed.connect(open_daily)
+	root.add_child(daily_btn)
 
 	_build_settings_sheet(root)
 
@@ -264,10 +271,24 @@ func _build_ui() -> void:
 	shop_panel.closed.connect(func() -> void:
 		inky.set_look(Save.equipped_id("inky"), Save.equipped_id("ribbon"))
 		inky.poke())
+	daily_panel = DailyPanel.new()
+	daily_panel.visible = false
+	root.add_child(daily_panel)
+	daily_panel.play_daily.connect(func() -> void: Session.play_daily())
+	daily_panel.open_board.connect(func() -> void:
+		daily_panel.close()
+		board_panel.tab = "daily"
+		board_panel.open())
+	achievements_panel = AchievementsPanel.new()
+	achievements_panel.visible = false
+	root.add_child(achievements_panel)
 	profile_card = ProfileCard.new()
 	profile_card.visible = false
 	root.add_child(profile_card)
 	profile_card.sign_in_requested.connect(func() -> void: account_panel.open("choose"))
+	profile_card.achievements_requested.connect(func() -> void:
+		profile_card.close()
+		achievements_panel.open(safe_top))
 	board_panel = LeaderboardPanel.new()
 	board_panel.visible = false
 	root.add_child(board_panel)
@@ -281,15 +302,20 @@ func _build_ui() -> void:
 	Store.message.connect(_show_toast)
 	if Account.needs_age_check():
 		account_panel.open.call_deferred("age")
+	elif Goals.reward_ready() and not Session.daily_shown:
+		# Once a session, the daily page greets the player while today's reward waits.
+		Session.daily_shown = true
+		open_daily.call_deferred()
 
 
 ## Lays the title out above the book and the buttons below it.
 func _place_ui(vs: Vector2) -> void:
 	profile_badge.position = Vector2(14.0, safe_top + 12.0)
-	profile_badge.size = Vector2(minf(400.0, vs.x - 250.0), 100.0)
+	profile_badge.size = Vector2(minf(400.0, vs.x - 356.0), 100.0)
 	profile_badge.pivot_offset = Vector2(50.0, 50.0)
 	_set_rect(trophy_btn, Vector2(vs.x - 62.0, safe_top + 62.0), Vector2(96, 96))
 	_set_rect(settings_btn, Vector2(vs.x - 168.0, safe_top + 62.0), Vector2(96, 96))
+	_set_rect(daily_btn, Vector2(vs.x - 274.0, safe_top + 62.0), Vector2(96, 96))
 	var top := safe_top + HEADER
 	var room := maxf(220.0, book_rect.position.y - top)
 	var k := clampf(room / TITLE_SPACE, 0.78, 1.15)
@@ -341,6 +367,7 @@ func _ink_button(text: String, font_size: int, col: Color, icon: String) -> Butt
 	b.button_down.connect(func() -> void:
 		b.create_tween().tween_property(b, "scale", Vector2(1.08, 0.86), 0.08)
 		goo.splash(b)
+		Music.sfx("splat", randf_range(1.2, 1.35), -8.0)
 		Save.vibrate(12))
 	b.button_up.connect(func() -> void:
 		b.create_tween().tween_property(b, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT))
@@ -398,6 +425,9 @@ func _build_settings_sheet(root: Control) -> void:
 	vib_toggle = _setting_row(v, "Vibration", Save.vibration, func(on: bool) -> void:
 		Save.set_vibration(on)
 		Save.vibrate(30))
+	_setting_row(v, "Sound effects", Save.sound, func(on: bool) -> void:
+		Save.set_sound(on)
+		Music.sfx("tap"))
 	_setting_row(v, "Music", Save.music, func(on: bool) -> void:
 		Save.set_music(on)
 		Music.refresh())
@@ -514,6 +544,11 @@ func open_leaderboard() -> void:
 	board_panel.open()
 
 
+func open_daily() -> void:
+	close_sheets()
+	daily_panel.open(safe_top)
+
+
 func open_shop() -> void:
 	close_sheets()
 	shop_panel.open("shop", safe_top)
@@ -595,6 +630,10 @@ func _notification(what: int) -> void:
 			account_panel.close()
 		elif shop_panel.visible:
 			shop_panel.close()
+		elif daily_panel.visible:
+			daily_panel.close()
+		elif achievements_panel.visible:
+			achievements_panel.close()
 		elif settings_sheet.visible:
 			close_sheets()
 		else:
@@ -603,6 +642,7 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	t += delta
+	daily_btn.dot = Goals.anything_to_claim()
 	for i in droplets.size():
 		var a := t * 0.6 + TAU * i / droplets.size()
 		droplets[i].position = inky_home + Vector3(cos(a) * 0.75, 1.05 + sin(t * 1.4 + i) * 0.15 + i * 0.08, sin(a) * 0.5)

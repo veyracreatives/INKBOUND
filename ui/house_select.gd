@@ -54,7 +54,7 @@ func _ready() -> void:
 	back.size = Vector2(90, 84)
 	back.pressed.connect(func() -> void:
 		if _celebrate_clock < 0.0:
-			Session.open_menu())
+			Session.open_play())
 	add_child(back)
 	target = clampi(Session.world, 0, Worlds.LIST.size() - 1)
 	var cw := Session.celebrate_world
@@ -213,7 +213,7 @@ func _enter(w: int) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and _celebrate_clock < 0.0:
-		Session.open_menu()
+		Session.open_play()
 
 
 ## The house pictures, drawn through the watercolour material.

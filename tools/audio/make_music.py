@@ -60,6 +60,13 @@ TRACKS = {
              "drums and taiko, low brass stabs, fast ostinato strings, a heroic horn melody that "
              "answers a menacing villain motif, choir-like synth pads. 140 BPM, minor key, "
              "high energy, exciting rather than scary."),
+    "boss_ice": (90, "Instrumental boss battle music for a cartoon mobile game for kids and families. "
+                 "No vocals. " + LOOP +
+                 "An icy wizard showdown in a frozen arena: shimmering celesta and glass-harmonica "
+                 "ostinato, icy plucked harp, driving orchestral percussion with taiko and sleigh-bell "
+                 "accents, low brass stabs for the villain motif, a heroic horn melody fighting back, "
+                 "howling wind-like synth pads. 138 BPM, minor key, frosty and thrilling, exciting "
+                 "rather than scary."),
     "win": (7, STYLE +
             "Short victory jingle, about 6 seconds: a joyful rising fanfare on brass and "
             "glockenspiel with a cymbal swell, ending on a bright major chord that rings out."),

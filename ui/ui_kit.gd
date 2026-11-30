@@ -210,6 +210,93 @@ static func glow_texture() -> Texture2D:
 	return _glow
 
 
+static var _paper: Texture2D
+
+
+## Aged paper: cream with soft fibrous blotches (512x512, for parchment plaques).
+static func paper_texture() -> Texture2D:
+	if _paper == null:
+		var nz := FastNoiseLite.new()
+		nz.seed = 7
+		nz.frequency = 0.008
+		nz.fractal_octaves = 5
+		var fine := FastNoiseLite.new()
+		fine.seed = 3
+		fine.frequency = 0.09
+		var img := Image.create(512, 512, false, Image.FORMAT_RGBA8)
+		var base := Color("#f6ead0")
+		for y in 512:
+			for x in 512:
+				var n := nz.get_noise_2d(x, y) * 0.5 + 0.5
+				var g := fine.get_noise_2d(x, y) * 0.5 + 0.5
+				var c := base.darkened(0.16 * n * n + 0.05 * g)
+				img.set_pixel(x, y, Color(c.r, c.g * 0.995, c.b * 0.97, 1.0))
+		_paper = ImageTexture.create_from_image(img)
+	return _paper
+
+
+## A torn piece of parchment: rough edges, a drop shadow, paper grain, an inked rim.
+## tint colours the paper (white = plain cream). rough = how torn the edges are.
+static func draw_parchment(ci: CanvasItem, r: Rect2, tint := Color.WHITE, seed_value := 1, rough := 5.0,
+		shadow := true) -> void:
+	var pts := PackedVector2Array()
+	var step := 16.0
+	var sides := [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.end.x, r.position.y), r.end],
+		[r.end, Vector2(r.position.x, r.end.y)], [Vector2(r.position.x, r.end.y), r.position]]
+	var i := 0
+	for sd in sides:
+		var a: Vector2 = sd[0]
+		var b: Vector2 = sd[1]
+		var n := maxi(2, int(a.distance_to(b) / step))
+		var nrm := (b - a).normalized().orthogonal()
+		for k in n:
+			var h := sin(float(i * 12.9898 + seed_value * 78.233)) * 43758.5453
+			var j := (h - floorf(h) - 0.5) * 2.0 * rough
+			pts.append(a.lerp(b, float(k) / n) - nrm * j)
+			i += 1
+	if shadow:
+		var sh := PackedVector2Array()
+		for p in pts:
+			sh.append(p + Vector2(5, 8))
+		ci.draw_colored_polygon(sh, Color(0.1, 0.05, 0.15, 0.35))
+	var uvs := PackedVector2Array()
+	var span := maxf(r.size.x, r.size.y)
+	var off := Vector2(fmod(seed_value * 0.137, 0.5), fmod(seed_value * 0.291, 0.5))
+	for p in pts:
+		uvs.append(off + (p - r.position) / span * 0.5)
+	ci.draw_colored_polygon(pts, tint, uvs, paper_texture())
+	var rim := pts.duplicate()
+	rim.append(pts[0])
+	ci.draw_polyline(rim, Color(0.45, 0.3, 0.18, 0.35), 6.0, true)
+	ci.draw_polyline(rim, Color(0.18, 0.12, 0.1, 0.85), 2.5, true)
+
+
+static var _vignette: Texture2D
+
+
+## Clear in the middle, darkening towards the edges (stretch it over a picture, tint it).
+static func vignette_texture() -> Texture2D:
+	if _vignette == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 0))
+		g.set_color(1, Color(1, 1, 1, 1))
+		g.add_point(0.55, Color(1, 1, 1, 0))
+		g.add_point(0.85, Color(1, 1, 1, 0.45))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.05, 1.05)
+		t.width = 128
+		t.height = 128
+		_vignette = t
+	return _vignette
+
+
+static func draw_vignette(ci: CanvasItem, r: Rect2, col: Color) -> void:
+	ci.draw_texture_rect(vignette_texture(), r, false, col)
+
+
 static func draw_glow(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
 	ci.draw_texture_rect(glow_texture(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
 

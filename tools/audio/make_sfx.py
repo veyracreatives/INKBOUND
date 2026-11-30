@@ -54,7 +54,57 @@ SOUNDS = {
                        "cute and buzzy, rising pitch."),
     "near_miss": (0.6, "Quick cartoon whoosh as something narrowly zips past, airy and exciting, very short."),
     "milestone": (1.0, "Short cheerful milestone chime for a running game, two bright bell notes going up."),
+    # Boss duels
+    "parry": (0.6, "Sharp cartoon parry clang, a quick bright metallic ting with an inky splash, punchy."),
+    "perfect_parry": (1.5, "Perfect parry in a cartoon action game: a crisp ringing clang that stretches into a "
+                           "slow-motion shimmer and a deep whoosh, epic and satisfying."),
+    "laser_charge": (1.1, "Magic laser charging up, a rising humming whine with crackling sparkles, cartoon."),
+    "laser_fire": (0.8, "Magic laser beam firing, a bright zapping blast that fades, cartoon, not scary."),
+    "stone_throw": (0.6, "A rock being hurled, a quick whooshing throw sound, cartoon, short."),
+    "vs_slam": (1.2, "Big dramatic versus screen slam for a cartoon fighting game: a heavy impact boom with a "
+                     "metallic shing."),
+    "critical": (1.4, "Huge critical hit in a cartoon game: a mighty punch impact with a shockwave boom and "
+                      "sparkly ring, very satisfying."),
     "mission": (0.8, "Cheerful checklist complete ding with a small sparkle, short and satisfying."),
+    # Glacius, the Ice Wizard
+    "ice_shard": (0.6, "A sharp ice crystal shard hurled through the air, a glassy whoosh with a crystalline "
+                       "shimmer, cartoon, short."),
+    "ice_knife": (0.5, "A thin ice dagger thrown fast, a whistling swish with a tiny glassy ting, cartoon, very short."),
+    "ice_quake": (1.4, "A wizard slams his staff into frozen ground: a deep heavy thud, ice cracking and rumbling "
+                       "as spikes of ice burst up out of the ground, cartoon."),
+    "icicle_fall": (1.2, "Big icicles falling from the sky, a descending whistle building up, cartoon, no impact."),
+    "ice_shatter": (0.6, "Ice crystal smashing into tiny pieces, a bright glassy crunch and tinkle, cartoon, short."),
+    "spear_charge": (1.2, "A magic ice spear charging up, a rising crystalline hum with frosty crackles and a "
+                          "chilly wind, cartoon."),
+    "blizzard": (2.2, "A howling blizzard rushing in all at once: roaring icy wind, swirling snow and a deep "
+                      "magical boom, dramatic but cartoon, not scary."),
+    "freeze": (0.8, "A small cartoon character instantly freezing solid in a block of ice: a quick crackling frost "
+                    "crunch and a glassy clink."),
+    # Glacius on Nightmare
+    "snowball_roll": (1.4, "A giant snowball rolling fast over ice and snow, a deep crunchy rumble getting closer, cartoon."),
+    "sword_summon": (1.4, "A giant magic ice sword forming in the air: crystals cracking and growing together with a rising "
+                          "icy shimmer and a ringing blade shing at the end, epic, cartoon."),
+    "sword_slash": (0.8, "A huge sword slicing through the air in one sweep, a heavy deep whoosh with an icy whistle, epic."),
+    "sword_clang": (1.0, "A giant ice sword struck hard and knocked away: a huge ringing metallic and glassy clang with a "
+                         "sparkly echo, epic, satisfying."),
+    "rage_roar": (2.5, "An angry ice wizard bursting into rage: a deep furious magical roar with crackling energy, rumbling "
+                       "thunder and a howling wind, dramatic, cartoon, not too scary."),
+    "gust": (1.2, "A sudden strong gust of icy wind sweeping past, whooshing and howling, short."),
+    "absolute_zero": (4.0, "A colossal freezing spell charging up: deep rising drone, ice crackling and spreading everywhere, "
+                           "wind building to a peak, ending in a huge frozen impact boom, epic, cinematic."),
+    "heart_pickup": (0.8, "A warm magical healing chime with a soft heartbeat thump and sparkles, cute, short."),
+    # The story book
+    "page_turn": (0.9, "A single thick storybook page being turned, a crisp papery flip and soft whoosh, close up."),
+    "rain": (6.0, "Steady gentle rain falling on paper and puddles at night, soft and melancholy, with distant "
+                  "low thunder rumble, no music."),
+    "thunder": (2.5, "A distant rolling thunder clap, deep and soft, cinematic, not too loud."),
+    "magic_glow": (2.5, "A warm magical light slowly appearing: a soft rising shimmer of chimes and a gentle "
+                        "angelic hum, hopeful."),
+    "staff_tap": (1.4, "A wooden staff tapping the ground once with a burst of magic: a woody knock, a bright "
+                       "ringing chime and a whoosh of wind, cartoon."),
+    "wind_temple": (5.0, "High mountain wind blowing softly past a temple above the clouds, with a faint wind chime, "
+                         "peaceful, no music."),
+    "bully_laugh": (2.0, "A gang of mean cartoon blob monsters laughing and jeering together, goofy, kids cartoon."),
 }
 
 

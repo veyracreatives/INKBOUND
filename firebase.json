@@ -4,5 +4,12 @@
   },
   "firestore": {
     "rules": "services/firestore.rules"
+  },
+  "hosting": {
+    "public": "web",
+    "ignore": [
+      "firebase.json",
+      "**/.*"
+    ]
   }
 }

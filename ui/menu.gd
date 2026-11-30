@@ -6,6 +6,8 @@ extends Node3D
 
 const DROPLET: PackedScene = preload("res://assets/models/droplet.glb")
 const BOOK_JSON := "res://assets/menu/menu_book.json"
+## The privacy policy (web/privacy.html, published with Firebase Hosting).
+const PRIVACY_URL := "https://inkbound-94055.web.app/privacy.html"
 const POKE_LINES := [
 	"Hehe! That tickles!", "Boop!", "Draw me a road!", "Again! Again!",
 	"I'm ready!", "Careful, I'm wet ink!", "Let's go!",
@@ -454,6 +456,16 @@ func _build_settings_sheet(root: Control) -> void:
 		delete_button.add_theme_color_override(key, Color("#c0392b"))
 	delete_button.pressed.connect(func() -> void: account_panel.open("delete"))
 	v.add_child(delete_button)
+	var privacy := Button.new()
+	privacy.text = "Privacy policy"
+	privacy.flat = true
+	privacy.focus_mode = Control.FOCUS_NONE
+	privacy.add_theme_font_override("font", UiKit.font(800))
+	privacy.add_theme_font_size_override("font_size", 26)
+	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
+		privacy.add_theme_color_override(key, Color("#3a7bf0"))
+	privacy.pressed.connect(func() -> void: OS.shell_open(PRIVACY_URL))
+	v.add_child(privacy)
 	_refresh_account()
 	tutorial_button = UiKit.secondary_button("SHOW TUTORIAL AGAIN", 32)
 	tutorial_button.custom_minimum_size = Vector2(540, 92)
@@ -525,7 +537,7 @@ func _show_toggle(b: Button) -> void:
 func _on_play() -> void:
 	inky.poke()
 	Save.vibrate(20)
-	Session.open_levels()
+	Session.open_play()
 
 
 func _on_endless() -> void:

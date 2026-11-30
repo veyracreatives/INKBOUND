@@ -7,9 +7,15 @@ extends Node
 ## Short sound effects (assets/sfx/<id>.mp3, made with tools/audio/make_sfx.py) play
 ## over everything through sfx(); they follow the Sound setting (Save.sound). The
 ## drawing scribble is a loop that plays while the finger draws (drawing()).
+## Spoken lines (assets/voice/<id>.mp3, made with tools/audio/make_voice.py) play through
+## voice(): the music dips while someone talks. Glacius (ice_*) gets a cold, deep echo
+## through his own audio bus.
 
 const DIR := "res://assets/music/"
 const SFX_DIR := "res://assets/sfx/"
+const VOICE_DIR := "res://assets/voice/"
+## How much quieter the music gets while someone talks.
+const TALK_DUCK_DB := 8.0
 const SFX_DB := -4.0
 const VOLUME_DB := -5.0
 const SILENT_DB := -40.0
@@ -28,6 +34,12 @@ var _sfx_next := 0
 var _draw: AudioStreamPlayer
 var _draw_on := false
 var _draw_frame := 0
+## Voice channels: 0 = characters, 1 = the announcer.
+var _voices: Array[AudioStreamPlayer] = []
+var _talking := false
+var _paused := false
+## Music speed (the Nightmare boss's rage plays it faster).
+var _tempo := 1.0
 
 
 func _ready() -> void:
@@ -48,6 +60,12 @@ func _ready() -> void:
 		s.volume_db = SFX_DB
 		add_child(s)
 		_sfx.append(s)
+	_make_buses()
+	for i in 2:
+		var v := AudioStreamPlayer.new()
+		v.volume_db = 1.0
+		add_child(v)
+		_voices.append(v)
 
 
 ## Plays a short sound effect once, over the music. pitch varies it a little.
@@ -69,6 +87,7 @@ func sfx(id: String, pitch := 1.0, volume_db := 0.0) -> void:
 func play(id: String, fade: float = 0.9) -> void:
 	if id == _current:
 		return
+	tempo(1.0)
 	_current = id
 	var stream := _stream(id, true)
 	_fade_out(_active, fade)
@@ -79,7 +98,14 @@ func play(id: String, fade: float = 0.9) -> void:
 	p.stream = stream
 	p.volume_db = SILENT_DB
 	p.play()
-	_fade_to(_active, VOLUME_DB, fade)
+	_fade_to(_active, _music_db(), fade)
+
+
+## Plays the music faster or slower (1 = normal).
+func tempo(scale: float) -> void:
+	_tempo = scale
+	for p in _players:
+		p.pitch_scale = scale
 
 
 ## Fades the music out (e.g. on a win or a fall) and plays a short jingle once.
@@ -100,8 +126,98 @@ func stop(fade: float = 0.6) -> void:
 
 ## Quieter while the game is paused.
 func duck(on: bool) -> void:
+	_paused = on
 	if _current != "" and Save.music:
-		_fade_to(_active, VOLUME_DB - 12.0 if on else VOLUME_DB, 0.25)
+		_fade_to(_active, _music_db(), 0.25)
+
+
+func _music_db() -> float:
+	return VOLUME_DB - (12.0 if _paused else 0.0) - (TALK_DUCK_DB if _talking else 0.0)
+
+
+## Says a line out loud (assets/voice/<id>.mp3). A new line on the same channel cuts the
+## old one off. Returns how long it lasts in seconds (0 when there's no such line or the
+## sound is off).
+func voice(id: String) -> float:
+	if not Save.sound:
+		return 0.0
+	var st := _voice_stream(id)
+	if st == null:
+		return 0.0
+	var ch := _channel(id)
+	var p := _voices[ch]
+	p.stream = st
+	p.bus = "VoiceIce" if id.begins_with("ice_") else "Voice"
+	p.play()
+	return st.get_length()
+
+
+## How long a line lasts (0 if it doesn't exist).
+func voice_length(id: String) -> float:
+	var st := _voice_stream(id)
+	return st.get_length() if st != null else 0.0
+
+
+func voice_exists(id: String) -> bool:
+	return _voice_stream(id) != null
+
+
+## Stops a voice channel (-1: all of them).
+func stop_voice(ch := 0) -> void:
+	for i in _voices.size():
+		if ch < 0 or ch == i:
+			_voices[i].stop()
+
+
+## Is someone still talking on this channel?
+func voice_playing(ch := 0) -> bool:
+	return _voices[ch].playing
+
+
+func _channel(id: String) -> int:
+	return 1 if id.begins_with("ann_") else 0
+
+
+func _voice_stream(id: String) -> AudioStream:
+	var key := "voice/" + id
+	if not _streams.has(key):
+		var path := VOICE_DIR + id + ".mp3"
+		_streams[key] = load(path) if ResourceLoader.exists(path) else null
+	return _streams[key]
+
+
+## The voice buses: plain voices (evened out a little) and Glacius (deeper, with an icy
+## echo).
+func _make_buses() -> void:
+	var comp := AudioEffectCompressor.new()
+	comp.threshold = -18.0
+	comp.ratio = 3.0
+	comp.gain = 2.0
+	_bus("Voice", [comp])
+	var deep := AudioEffectPitchShift.new()
+	deep.pitch_scale = 0.88
+	var echo := AudioEffectReverb.new()
+	echo.room_size = 0.6
+	echo.damping = 0.25
+	echo.wet = 0.22
+	echo.dry = 0.95
+	echo.spread = 0.8
+	var comp2 := AudioEffectCompressor.new()
+	comp2.threshold = -18.0
+	comp2.ratio = 3.0
+	comp2.gain = 2.0
+	_bus("VoiceIce", [deep, echo, comp2])
+
+
+func _bus(bus_name: String, effects: Array) -> void:
+	if AudioServer.get_bus_index(bus_name) != -1:
+		return
+	var i := AudioServer.bus_count
+	AudioServer.add_bus(i)
+	AudioServer.set_bus_name(i, bus_name)
+	AudioServer.set_bus_send(i, "Master")
+	for e in effects:
+		AudioServer.add_bus_effect(i, e)
 
 
 ## Called when the music setting changes.
@@ -156,6 +272,12 @@ func _stream(id: String, loop: bool) -> AudioStream:
 
 
 func _process(_delta: float) -> void:
+	# The music dips while a character or the announcer talks.
+	var talking := _voices[0].playing or _voices[1].playing
+	if talking != _talking:
+		_talking = talking
+		if _current != "" and Save.music and not JINGLES.has(_current):
+			_fade_to(_active, _music_db(), 0.3 if talking else 0.8)
 	# Nobody asked for the scribble this frame (left the game mid-draw): fade it out.
 	if _draw.playing and Engine.get_process_frames() - _draw_frame > 2:
 		drawing(false)
@@ -173,6 +295,7 @@ func _process(_delta: float) -> void:
 		var q := _players[_active]
 		q.stream = stream
 		q.volume_db = SILENT_DB
+		q.pitch_scale = _tempo
 		q.play()
 		_fade_to(_active, db, LOOP_FADE * 0.6)
 

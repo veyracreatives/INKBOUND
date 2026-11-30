@@ -15,10 +15,12 @@ func _ready() -> void:
 	add_child(_rect)
 
 
-func go_to(scene_path: String) -> void:
+## Fades out (in the given colour, ink blue by default), switches scene and fades back in.
+func go_to(scene_path: String, color := Color("#2f6fe4")) -> void:
 	if _busy:
 		return
 	_busy = true
+	_rect.color = color
 	_rect.mouse_filter = Control.MOUSE_FILTER_STOP
 	var fade_in := create_tween()
 	fade_in.tween_property(_rect, "modulate:a", 1.0, 0.22)

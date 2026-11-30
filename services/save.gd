@@ -405,6 +405,16 @@ func _merge_goals(g: Variant, take_all: bool) -> void:
 	if int(c.get("mission_day", -1)) > int(goals.get("mission_day", -1)):
 		goals["mission_day"] = c.mission_day
 		goals["missions"] = c.get("missions", [])
+	# Boss duels won (on any device) and the story stay won / seen.
+	var duels: Dictionary = goals.get("duels", {})
+	var cd: Variant = c.get("duels", {})
+	if cd is Dictionary:
+		for k in cd:
+			if cd[k]:
+				duels[k] = true
+	goals["duels"] = duels
+	if c.get("story_seen", false):
+		goals["story_seen"] = true
 	var db: Dictionary = c.get("daily_best", {})
 	var mine: Dictionary = goals.get("daily_best", {})
 	if String(db.get("id", "")) > String(mine.get("id", "")) or (db.get("id", "") == mine.get("id", "")

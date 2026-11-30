@@ -5,6 +5,10 @@ const GAME := "res://scenes/main.tscn"
 const LEVELS := "res://scenes/levels.tscn"
 const HOUSE := "res://scenes/house.tscn"
 const MENU := "res://scenes/menu.tscn"
+const PLAY := "res://scenes/play_select.tscn"
+const BOSS := "res://scenes/boss_select.tscn"
+const DUEL := "res://scenes/duel.tscn"
+const STORY := "res://scenes/story.tscn"
 
 var mode := "endless"
 var level := 1
@@ -18,6 +22,10 @@ var last_result := {}
 var auto_next := false
 ## The daily page has greeted the player this app session.
 var daily_shown := false
+## The boss of the duel being played (Bosses.LIST id).
+var duel_boss := "monk"
+## Its difficulty ("easy", "medium"...; "" for bosses without difficulties).
+var duel_mode := ""
 
 
 func is_level() -> bool:
@@ -48,9 +56,34 @@ func play_level(n: int) -> void:
 
 
 ## World select. Without a world it shows the house of the next level to play.
-func open_levels(w: int = -1) -> void:
+func open_levels(w: int = -1, fade := Color("#2f6fe4")) -> void:
 	world = w if w >= 0 else Levels.world_of(Save.unlocked_level())
-	Transition.go_to(LEVELS)
+	Transition.go_to(LEVELS, fade)
+
+
+## The "pick a book" screen after PLAY: Adventure or Boss Fights.
+func open_play() -> void:
+	Transition.go_to(PLAY)
+
+
+## The Boss Fights book. The first time, the story of Inky and Elder Sumi plays first.
+func open_boss(fade := Color("#2f6fe4")) -> void:
+	if not Save.goals.get("story_seen", false):
+		Transition.go_to(STORY, fade)
+		return
+	Transition.go_to(BOSS, fade)
+
+
+## The Boss Fights story (again).
+func open_story() -> void:
+	Transition.go_to(STORY)
+
+
+## A boss duel (dodge and parry), on a difficulty for bosses that have them.
+func play_duel(id: String, m := "") -> void:
+	duel_boss = id
+	duel_mode = m
+	Transition.go_to(DUEL, Color("#1a0f29"))
 
 
 ## Inside a world's house, where its ten levels are picked.

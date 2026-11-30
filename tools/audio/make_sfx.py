@@ -46,6 +46,14 @@ SOUNDS = {
                     "joyful and rewarding."),
     "achievement": (1.6, "Achievement unlocked sound for a kids game: a bright trumpet flourish with "
                          "glockenspiel sparkle, short and triumphant."),
+    "powerup": (1.0, "Magical power-up collect sound for a cartoon mobile game: a rising sparkly whoosh "
+                     "ending in a bright twinkle, energetic."),
+    "shield_pop": (0.8, "A protective bubble shield popping in a cartoon game: a springy glassy boing and "
+                        "soap bubble pop, satisfying."),
+    "propeller": (2.0, "Little toy propeller cap spinning up and whirring as a cartoon character takes off, "
+                       "cute and buzzy, rising pitch."),
+    "near_miss": (0.6, "Quick cartoon whoosh as something narrowly zips past, airy and exciting, very short."),
+    "milestone": (1.0, "Short cheerful milestone chime for a running game, two bright bell notes going up."),
     "mission": (0.8, "Cheerful checklist complete ding with a small sparkle, short and satisfying."),
 }
 

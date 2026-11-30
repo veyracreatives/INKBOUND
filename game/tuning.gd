@@ -11,8 +11,16 @@ const CAMERA_FOLLOW := 7.0
 # --- Running ---
 const SPEED_START := 210.0
 const SPEED_MAX := 560.0
-## Speed gained per pixel of upward progress.
+## Speed gained per pixel of upward progress (levels).
 const SPEED_GAIN := 0.0075
+## Endless: speed eases up towards a steady cruising speed instead of climbing forever.
+## About 63% of the way there after SPEED_EASE_M meters, nearly flat after ~450 m.
+const ENDLESS_CRUISE := 440.0
+const SPEED_EASE_M := 160.0
+## Propeller cap flight: speed and how far Inky is carried (meters).
+const FLY_SPEED := 820.0
+const FLY_MIN_M := 50.0
+const FLY_MAX_M := 100.0
 const METERS_PER_PX := 1.0 / 40.0
 
 # --- Drawing ---
@@ -44,3 +52,12 @@ const HIT_FORGIVENESS := 0.7
 const DIFFICULTY_ISLANDS := 30.0
 const BLOT_FROM_ISLAND := 3
 const ERASER_FROM_ISLAND := 6
+## Endless extras (island numbers where they start showing up).
+const DRIFT_FROM_ISLAND := 10
+const SPINNER_FROM_ISLAND := 16
+const PLANE_FROM_ISLAND := 22
+const POWER_FROM_ISLAND := 4
+## Chance of a power-up in a gap (at most one every 3 islands).
+const POWER_CHANCE := 0.3
+## A hazard passed this close (px, edge to Inky) counts as a near miss.
+const NEAR_MISS := 26.0

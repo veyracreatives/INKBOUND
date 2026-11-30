@@ -47,6 +47,7 @@ var next_btn: Button
 var complete_xp: XpGain
 var over_xp: XpGain
 var level_burst: LevelUpBurst
+var power_bar: PowerBar
 var level := 0
 var safe_top := 0.0
 var mode := ""
@@ -131,6 +132,12 @@ func show_xp(before: int, after: int, parts: Array) -> void:
 func show_daily_best(best: int, new_best: bool) -> void:
 	over_best.text = "NEW DAILY BEST!" if new_best else "Today's best: %d m" % best
 	over_best.add_theme_color_override("font_color", UiKit.ORANGE if new_best else UiKit.INK_DARK)
+
+
+## Active power-ups (kind -> fraction of time left), shown under the ink bar.
+func set_powers(d: Dictionary) -> void:
+	power_bar.powers = d
+	power_bar.queue_redraw()
 
 
 func hide_xp() -> void:
@@ -257,6 +264,11 @@ func _build_play() -> void:
 	ink_bar.position = Vector2(22, safe_top + 34.0)
 	ink_bar.size = Vector2(220, 52)
 	play_ui.add_child(ink_bar)
+
+	power_bar = PowerBar.new()
+	power_bar.position = Vector2(24, safe_top + 96.0)
+	power_bar.size = Vector2(300, 64)
+	play_ui.add_child(power_bar)
 
 	hearts_ui = HeartsUI.new()
 	hearts_ui.position = Vector2(26, safe_top + 92.0)
@@ -485,3 +497,32 @@ func _place_center(c: Control, anchor_y: float, sz: Vector2) -> void:
 	c.offset_bottom = sz.y * 0.5
 	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	c.grow_vertical = Control.GROW_DIRECTION_BOTH
+
+
+## Round icons for the power-ups in use, each with a ring that runs down.
+class PowerBar:
+	extends Control
+
+	var powers := {}
+	var t := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		t += delta
+		if not powers.is_empty():
+			queue_redraw()
+
+	func _draw() -> void:
+		var x := 30.0
+		for kind in powers:
+			var k: float = powers[kind]
+			var c := Vector2(x, 30)
+			var blink := k < 0.2 and fmod(t, 0.3) < 0.15
+			draw_circle(c, 28.0, Color(0.1, 0.07, 0.2, 0.55))
+			draw_circle(c, 23.0, Color(1, 1, 1, 0.4 if blink else 0.92))
+			PowerUp.draw_icon(self, c, 16.0, kind, t)
+			draw_arc(c, 26.0, -PI * 0.5, -PI * 0.5 + TAU * k, 32, PowerUp.COLORS[kind], 5.0, true)
+			x += 66.0
+

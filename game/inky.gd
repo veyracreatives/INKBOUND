@@ -25,6 +25,9 @@ var inky_id := ""
 var ribbon_id := ""
 var body := BODY
 var body_dark := BODY_DARK
+## Power-ups: wearing the propeller cap (flying) / inside a shield bubble.
+var cap := false
+var shielded := false
 
 
 func _ready() -> void:
@@ -147,7 +150,28 @@ func _draw() -> void:
 	draw_arc(Vector2(0, -8), R + 2.0, deg_to_rad(28), deg_to_rad(152), 20, Color(scarf_dark, alpha), 12.0, true)
 	draw_arc(Vector2(0, -9), R + 2.0, deg_to_rad(30), deg_to_rad(150), 20, Color(scarf, alpha), 8.0, true)
 	_draw_face(alpha)
+	if cap:
+		_draw_cap()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if shielded:
+		var pulse := 0.5 + 0.5 * sin(t * 5.0)
+		draw_circle(Vector2(0, -6), R + 22.0, Color(0.35, 0.72, 1.0, 0.16 + 0.06 * pulse))
+		draw_arc(Vector2(0, -6), R + 22.0, 0.0, TAU, 40, Color(0.55, 0.85, 1.0, 0.85), 3.5, true)
+		draw_arc(Vector2(0, -6), R + 16.0, PI * 1.1, PI * 1.45, 10, Color(1, 1, 1, 0.75), 4.0, true)
+
+
+## The propeller cap: a little striped cap with a spinning propeller on top.
+func _draw_cap() -> void:
+	var top := Vector2(0, -R * 1.5)
+	draw_arc(top + Vector2(0, 10), 19.0, PI, TAU, 16, Color("#2a2350"), 18.0, true)
+	draw_arc(top + Vector2(0, 10), 19.0, PI, TAU, 16, Color("#ff7a3d"), 13.0, true)
+	draw_arc(top + Vector2(0, 10), 19.0, PI * 1.35, PI * 1.65, 6, Color("#ffc93c"), 13.0, true)
+	draw_line(top + Vector2(-23, 11), top + Vector2(23, 11), Color("#2a2350"), 4.0, true)
+	draw_line(top + Vector2(0, -2), top + Vector2(0, -17), Color("#2a2350"), 4.0, true)
+	var w := absf(cos(t * 30.0))
+	draw_line(top + Vector2(-36.0 * w, -18), top + Vector2(36.0 * w, -18), Color("#2a2350"), 7.0, true)
+	draw_line(top + Vector2(-34.0 * w, -18), top + Vector2(34.0 * w, -18), Color("#ffc93c"), 4.0, true)
+	draw_circle(top + Vector2(0, -18), 5.0, Color("#ff7a3d"))
 
 
 func _draw_scarf_tail(alpha: float, phase: float) -> void:

@@ -1,7 +1,8 @@
 class_name WorldGen
 extends RefCounted
 ## Endless procedural world: islands going up the screen, with gaps between them
-## containing ink droplets and (as difficulty rises) blots and erasers.
+## containing ink droplets and (as difficulty rises) blots and erasers. Endless runs add
+## drifting blots, spinners and paper planes further up, plus power-up bubbles.
 
 const PAPERS := [
 	[Color("#fffaf0"), Color("#f0dfbd")],
@@ -29,7 +30,9 @@ var droplets_total := 0
 var islands: Array[Island] = []
 var hazards: Array[Hazard] = []
 var droplets: Array[Droplet] = []
+var powerups: Array[PowerUp] = []
 var next_id := 0
+var _last_power := -10
 var _last_file := ""
 
 
@@ -46,6 +49,8 @@ func reset(seed_value: int) -> void:
 	islands.clear()
 	hazards.clear()
 	droplets.clear()
+	powerups.clear()
+	_last_power = -10
 	next_id = 0
 	_last_file = ""
 	_add_island(null)
@@ -95,6 +100,11 @@ func cull_below(y: float, keep_id: int) -> void:
 		if dp.pos.y - 60.0 < y:
 			kept_d.append(dp)
 	droplets = kept_d
+	var kept_p: Array[PowerUp] = []
+	for pu in powerups:
+		if pu.pos.y - 60.0 < y:
+			kept_p.append(pu)
+	powerups = kept_p
 
 
 func _add_island(prev: Island) -> void:
@@ -322,12 +332,34 @@ func _fill_gap(prev: Island, isl: Island, d: float, cliff: float = 0.0) -> void:
 	if level > 0:
 		blot_ok = level >= 2 and isl.id >= 2 and not boss_level
 		eraser_ok = level >= 4 and isl.id >= 3 and not boss_level
-	if blot_ok and gap_len > 200.0 and rng.randf() < lerpf(0.3, 0.7, d):
+	var endless := level == 0
+	var spinner_ok := endless and isl.id >= Tuning.SPINNER_FROM_ISLAND
+	if spinner_ok and gap_len > 260.0 and rng.randf() < lerpf(0.18, 0.4, d):
+		var sp := Hazard.new()
+		sp.type = Hazard.Type.SPINNER
+		sp.radius = rng.randf_range(22.0, 27.0)
+		sp.arm = rng.randf_range(70.0, 92.0)
+		sp.home = a.lerp(b, rng.randf_range(0.42, 0.58))
+		sp.home.x = clampf(sp.home.x, 60.0 + sp.arm, Tuning.WORLD_WIDTH - 60.0 - sp.arm)
+		sp.pos = sp.home
+		sp.speed = rng.randf_range(1.3, 2.1) * (1.0 if rng.randf() < 0.5 else -1.0)
+		sp.phase = rng.randf() * TAU
+		hazards.append(sp)
+		has_blot = true
+		blot_pos = sp.home
+	elif blot_ok and gap_len > 200.0 and rng.randf() < lerpf(0.3, 0.7, d):
 		var hz := Hazard.new()
 		hz.type = Hazard.Type.BLOT
 		hz.radius = rng.randf_range(28.0, 36.0 + 10.0 * d)
 		hz.pos = a.lerp(b, rng.randf_range(0.42, 0.58)) + perp * rng.randf_range(-18.0, 18.0)
 		hz.pos.x = clampf(hz.pos.x, 80.0, Tuning.WORLD_WIDTH - 80.0)
+		if endless and isl.id >= Tuning.DRIFT_FROM_ISLAND and rng.randf() < lerpf(0.3, 0.6, d):
+			# A drifting blot: swings sideways or up and down.
+			hz.move = Vector2(rng.randf_range(55.0, 85.0), 0.0) if rng.randf() < 0.65 else Vector2(0.0, rng.randf_range(40.0, 60.0))
+			hz.pos.x = clampf(hz.pos.x, 80.0 + hz.move.x, Tuning.WORLD_WIDTH - 80.0 - hz.move.x)
+			hz.home = hz.pos
+			hz.speed = rng.randf_range(1.4, 2.2)
+			hz.phase = rng.randf() * TAU
 		hazards.append(hz)
 		has_blot = true
 		blot_pos = hz.pos
@@ -348,6 +380,29 @@ func _fill_gap(prev: Island, isl: Island, d: float, cliff: float = 0.0) -> void:
 		ez.dir = 1.0 if rng.randf() < 0.5 else -1.0
 		ez.update(0.0)
 		hazards.append(ez)
+	if endless and isl.id >= Tuning.PLANE_FROM_ISLAND and absf(ab.y) > 240.0 and rng.randf() < lerpf(0.15, 0.32, d):
+		var pl := Hazard.new()
+		pl.type = Hazard.Type.PLANE
+		pl.size = Vector2(70, 34)
+		pl.pos = Vector2(-200.0, a.lerp(b, rng.randf_range(0.3, 0.7)).y)
+		pl.dir = 1.0 if rng.randf() < 0.5 else -1.0
+		pl.x_min = -80.0 if pl.dir > 0 else Tuning.WORLD_WIDTH + 80.0
+		pl.x_max = Tuning.WORLD_WIDTH + 80.0 if pl.dir > 0 else -80.0
+		pl.fly_time = rng.randf_range(1.4, 1.9)
+		pl.rest = rng.randf_range(1.8, 3.0)
+		pl.clock = rng.randf() * (pl.fly_time + pl.rest)
+		hazards.append(pl)
+	if endless and isl.id >= Tuning.POWER_FROM_ISLAND and isl.id - _last_power >= 3 and rng.randf() < Tuning.POWER_CHANCE:
+		var pu := PowerUp.new()
+		pu.kind = PowerUp.pick(rng)
+		var side := -1.0 if rng.randf() < 0.5 else 1.0
+		pu.pos = a.lerp(b, rng.randf_range(0.35, 0.65)) + perp * side * rng.randf_range(40.0, 100.0)
+		if has_blot and pu.pos.distance_to(blot_pos) < 120.0:
+			pu.pos += perp * side * 90.0
+		pu.pos.x = clampf(pu.pos.x, 60.0, Tuning.WORLD_WIDTH - 60.0)
+		pu.phase = rng.randf() * TAU
+		powerups.append(pu)
+		_last_power = isl.id
 	var count := 1 + (1 if rng.randf() < 0.55 + 0.3 * d else 0) + (1 if boss_level else 0)
 	droplets_total += count
 	for k in count:

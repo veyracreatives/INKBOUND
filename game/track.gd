@@ -3,7 +3,8 @@ extends RefCounted
 ## The single road Inky follows: printed island roads joined by the player's ink.
 ## Distances are absolute (they survive pruning of old points behind Inky).
 
-enum Kind { ROAD, INK }
+## FLY: the path Inky flies along under a propeller cap (not drawn, can't be cut).
+enum Kind { ROAD, INK, FLY }
 
 var points := PackedVector2Array()
 var dist := PackedFloat32Array()

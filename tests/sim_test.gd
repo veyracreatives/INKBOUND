@@ -45,6 +45,7 @@ func _run_all() -> void:
 		_bot_run(s, false)
 	_test_levels()
 	_test_no_drawing_after_finish()
+	_test_power_ups()
 	if failures.is_empty():
 		print("RESULT: PASS")
 		quit(0)
@@ -121,6 +122,45 @@ func _test_levels() -> void:
 	print("boss level 10: bot won %d/4" % boss_wins)
 	if boss_wins == 0:
 		failures.append("bot should be able to beat the level 10 boss at least once")
+
+
+## Shield blocks one hit; the propeller cap flies Inky up and lands on an island; the
+## endless speed levels off.
+func _test_power_ups() -> void:
+	_start(7)
+	for i in 30:
+		main.tick(DT)
+	main.activate_power("shield", main.inky.position)
+	var ahead: Vector2 = main.track.sample(main.inky_d + 60.0)
+	var hz := Hazard.new()
+	hz.type = Hazard.Type.BLOT
+	hz.radius = 30.0
+	hz.pos = ahead
+	main.gen.hazards.append(hz)
+	for i in 60:
+		main.tick(DT)
+	var survived: bool = main.is_playing()
+	print("shield: survived=%s shield_left=%.1f" % [survived, main.shield_t])
+	if not survived or main.shield_t > 0.0:
+		failures.append("a shield should block one hit and then pop")
+	main.gen.hazards.erase(hz)
+	var y0: float = main.inky.position.y
+	var target0: int = main.target_id
+	main.activate_power("heli", main.inky.position)
+	var t := 0.0
+	while main.flying and t < 10.0:
+		main.tick(DT)
+		t += DT
+	var risen: float = (y0 - main.inky.position.y) * Tuning.METERS_PER_PX
+	print("propeller cap: flew %.0f m in %.1fs, islands %d -> %d, playing=%s" % [risen, t, target0, main.target_id,
+		main.is_playing()])
+	if main.flying or not main.is_playing() or risen < 40.0 or main.target_id <= target0 + 1:
+		failures.append("the propeller cap should carry Inky 50-100 m up onto an island")
+	var cruise: float = main._speed_for(2000.0 / Tuning.METERS_PER_PX)
+	var later: float = main._speed_for(4000.0 / Tuning.METERS_PER_PX)
+	print("endless speed: %.0f at 2 km, %.0f at 4 km" % [cruise, later])
+	if absf(later - cruise) > 2.0 or cruise > Tuning.ENDLESS_CRUISE + 1.0:
+		failures.append("endless speed should level off")
 
 
 ## Once the road reaches a level's finish island, drawing past it must not be possible
@@ -257,17 +297,23 @@ func _plan(use_drops: bool) -> PackedVector2Array:
 	for hz in gen.hazards:
 		if hz.pos.y > a.y or hz.pos.y < b.y:
 			continue
-		if hz.type == Hazard.Type.BLOT:
-			var q := Geometry2D.get_closest_point_to_segment(hz.pos, a, b)
-			if q.distance_to(hz.pos) < hz.radius * 1.35 + 45.0:
+		if hz.type == Hazard.Type.PLANE:
+			continue
+		if hz.type == Hazard.Type.BLOT or hz.type == Hazard.Type.SPINNER:
+			# Drifting blots and spinners: keep clear of everywhere they can reach.
+			var c := hz.home if hz.move != Vector2.ZERO or hz.type == Hazard.Type.SPINNER else hz.pos
+			var rad := hz.danger_radius()
+			var q := Geometry2D.get_closest_point_to_segment(c, a, b)
+			if q.distance_to(c) < rad * 1.35 + 45.0:
 				var fwd := (b - a).normalized()
 				var side := Vector2(-fwd.y, fwd.x)
-				if (hz.pos + side * 80.0).x < 60.0 or (hz.pos + side * 80.0).x > Tuning.WORLD_WIDTH - 60.0 \
-						or absf((hz.pos - side * 80.0).x - 360.0) < absf((hz.pos + side * 80.0).x - 360.0):
+				var flip := (c + side * 80.0).x < 60.0 or (c + side * 80.0).x > Tuning.WORLD_WIDTH - 60.0
+				flip = flip or absf((c - side * 80.0).x - 360.0) < absf((c + side * 80.0).x - 360.0)
+				if flip:
 					side = -side
-				var clear := hz.radius + 62.0
-				way.append(hz.pos - fwd * (hz.radius + 30.0) + side * clear)
-				way.append(hz.pos + fwd * (hz.radius + 30.0) + side * clear)
+				var clear := rad + 62.0
+				way.append(c - fwd * (rad + 30.0) + side * clear)
+				way.append(c + fwd * (rad + 30.0) + side * clear)
 		else:
 			var left := hz.x_min - hz.size.x * 0.5 - 60.0
 			var right := hz.x_max + hz.size.x * 0.5 + 60.0

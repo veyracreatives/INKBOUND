@@ -53,6 +53,18 @@ var finisher_hit := false
 var shake := 0.0
 var won_stars := 0
 
+# Power-ups (endless).
+var shield_t := 0.0
+var magnet_t := 0.0
+var golden_t := 0.0
+var flying := false
+var fly_end_d := 0.0
+var fly_start_d := 0.0
+## Run milestones: next 100 m to celebrate, and the best distance to beat this run.
+var next_milestone := 100
+var best_at_start := 0
+var passed_best := false
+
 var camera: Camera2D
 var world: WorldView
 var boss: Boss
@@ -120,6 +132,13 @@ func _seed() -> int:
 
 func new_run(seed_value: int) -> void:
 	drawn_px = 0.0
+	shield_t = 0.0
+	magnet_t = 0.0
+	golden_t = 0.0
+	flying = false
+	next_milestone = 100
+	best_at_start = Save.best if level == 0 else 0
+	passed_best = false
 	gen.level = level
 	Session.last_result = {}
 	gen.reset(seed_value)
@@ -250,7 +269,9 @@ func _set_state(s: State) -> void:
 func _speed_for(prog: float) -> float:
 	if level > 0:
 		return minf(Tuning.SPEED_MAX, Tuning.SPEED_START + Levels.speed_bonus(level) + prog * Tuning.SPEED_GAIN * 0.5)
-	return minf(Tuning.SPEED_MAX, Tuning.SPEED_START + prog * Tuning.SPEED_GAIN)
+	# Endless: eases towards a steady cruising speed, then just flows.
+	var m := prog * Tuning.METERS_PER_PX
+	return Tuning.SPEED_START + (Tuning.ENDLESS_CRUISE - Tuning.SPEED_START) * (1.0 - exp(-m / Tuning.SPEED_EASE_M))
 
 
 # ---------------------------------------------------------------- frame update
@@ -285,6 +306,7 @@ func tick(delta: float) -> void:
 	background.set_view(camera.position.y, float(score()), 0.0 if state == State.PAUSED else delta)
 	_update_world(0.0 if state == State.PAUSED else delta)
 	hud.update_play(score(), ink / Tuning.INK_MAX, _tip())
+	hud.set_powers(active_powers())
 	if level > 0:
 		hud.update_level(level_progress(), boss.shown_health if gen.boss_level else 0.0)
 
@@ -294,9 +316,14 @@ func sim_step(delta: float) -> void:
 	invuln = maxf(0.0, invuln - delta)
 	inky.flicker = invuln > 0.0
 	ink = minf(Tuning.INK_MAX, ink + Tuning.INK_REGEN * delta)
+	shield_t = maxf(0.0, shield_t - delta)
+	magnet_t = maxf(0.0, magnet_t - delta)
+	golden_t = maxf(0.0, golden_t - delta)
+	if golden_t > 0.0:
+		ink = Tuning.INK_MAX
 	for hz in gen.hazards:
 		hz.update(delta)
-		if hz.type == Hazard.Type.ERASER:
+		if hz.type == Hazard.Type.ERASER or hz.flying():
 			_erase_ink_under(hz)
 	if gen.boss_level:
 		boss.step(delta)
@@ -305,7 +332,9 @@ func sim_step(delta: float) -> void:
 	if drawing:
 		_advance_pen(delta)
 
-	inky_d += speed * delta
+	inky_d += (Tuning.FLY_SPEED if flying else speed) * delta
+	if flying and inky_d >= fly_end_d:
+		_land()
 	var end_d := track.length()
 	if inky_d >= end_d:
 		inky_d = end_d
@@ -327,12 +356,32 @@ func sim_step(delta: float) -> void:
 
 	progress = maxf(progress, start_y - pos.y)
 	speed = _speed_for(progress)
+	_milestones(pos)
 
-	for hz in gen.hazards:
-		if hz.hits_circle(pos, Tuning.INKY_RADIUS * Tuning.HIT_FORGIVENESS):
-			_kill("blot" if hz.type == Hazard.Type.BLOT else "eraser")
-			return
+	if not flying:
+		for hz in gen.hazards:
+			if hz.hits_circle(pos, Tuning.INKY_RADIUS * Tuning.HIT_FORGIVENESS):
+				if invuln > 0.0:
+					continue
+				if shield_t > 0.0:
+					_pop_shield(pos)
+					continue
+				_kill("eraser" if hz.type == Hazard.Type.ERASER else "blot")
+				return
+			if not hz.near_done and hz.type != Hazard.Type.PLANE and hz.gap_to(pos) < Tuning.INKY_RADIUS + Tuning.NEAR_MISS \
+					and hz.gap_to(pos) > Tuning.INKY_RADIUS * Tuning.HIT_FORGIVENESS:
+				hz.near_done = true
+				fx.popup(pos + Vector2(0, -70), "CLOSE ONE!", Color("#ff7a3d"))
+				Music.sfx("near_miss")
+				Save.vibrate(15)
 	_collect(pos)
+	_collect_powerups(pos)
+	if magnet_t > 0.0:
+		for dp in gen.droplets:
+			if dp.pos.distance_to(pos) < 280.0:
+				dp.pos = dp.pos.move_toward(pos, 640.0 * delta)
+	inky.cap = flying
+	inky.shielded = shield_t > 0.0
 
 	var view := get_viewport_rect().size
 	gen.ensure_until(camera.position.y - view.y * 0.5 - 1400.0)
@@ -404,7 +453,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Finger down at world position p. Starts drawing from the road end, or cuts
 ## your own ink ahead of Inky to redraw from there.
 func begin_stroke(p: Vector2) -> void:
-	if state != State.PLAYING or _goal_connected():
+	if state != State.PLAYING or _goal_connected() or flying:
 		return
 	var end_i := track.size() - 1
 	var best_i := -1
@@ -458,7 +507,8 @@ func _advance_pen(delta: float) -> void:
 			var np := end.move_toward(goal, minf(Tuning.POINT_SPACING, ink))
 			var cost := track.add(np, Track.Kind.INK)
 			drawn_px += cost
-			ink = maxf(0.0, ink - cost)
+			if golden_t <= 0.0:
+				ink = maxf(0.0, ink - cost)
 			end = np
 			if _try_connect(np):
 				finger_queue.clear()
@@ -554,6 +604,132 @@ func _collect(pos: Vector2) -> void:
 			Music.sfx("pickup", 0.95 + minf(0.35, drops * 0.02))
 			fx.burst(dp.pos, Color("#49c6ff"), 14, 180.0)
 			fx.popup(dp.pos + Vector2(0, -36), "+ink", Color("#49c6ff"))
+
+
+# ---------------------------------------------------------------- power-ups
+
+func _collect_powerups(pos: Vector2) -> void:
+	for i in range(gen.powerups.size() - 1, -1, -1):
+		var pu := gen.powerups[i]
+		if pu.pos.distance_to(pos) < PowerUp.PICKUP:
+			gen.powerups.remove_at(i)
+			activate_power(pu.kind, pu.pos)
+
+
+## Turns a power-up on (also used by tests).
+func activate_power(kind: String, at: Vector2) -> void:
+	fx.burst(at, PowerUp.COLORS[kind], 22, 260.0)
+	fx.popup(at + Vector2(0, -50), PowerUp.NAMES[kind], PowerUp.COLORS[kind])
+	Music.sfx("powerup")
+	Save.vibrate(30)
+	match kind:
+		"shield":
+			shield_t = PowerUp.DURATION["shield"]
+		"magnet":
+			magnet_t = PowerUp.DURATION["magnet"]
+		"golden":
+			golden_t = PowerUp.DURATION["golden"]
+		"heli":
+			_start_flight()
+
+
+func _pop_shield(pos: Vector2) -> void:
+	shield_t = 0.0
+	invuln = 1.0
+	shake = 0.5
+	fx.burst(pos, Color("#49b6ff"), 26, 300.0)
+	fx.popup(pos + Vector2(0, -60), "BLOCKED!", Color("#49b6ff"))
+	Music.sfx("shield_pop")
+	Save.vibrate(60)
+
+
+## Propeller cap: Inky flies up 50-100 m along a smooth arc and lands on an island road.
+## The road ahead is replaced by the flight path (ink drawn ahead is refunded).
+func _start_flight() -> void:
+	var rise := randf_range(Tuning.FLY_MIN_M, Tuning.FLY_MAX_M) / Tuning.METERS_PER_PX
+	var from := inky.position
+	var goal_y := from.y - rise
+	gen.ensure_until(goal_y - 1600.0)
+	var land: Island = null
+	for isl in gen.islands:
+		if isl.id >= target_id and isl.entry().y <= goal_y:
+			land = isl
+			break
+	if land == null:
+		return
+	_cut_track(track.index_at(inky_d), true)
+	drawing = false
+	finger_queue.clear()
+	fly_start_d = inky_d
+	var to := land.road[0]
+	var mid := from.lerp(to, 0.5) + Vector2(clampf(360.0 - from.lerp(to, 0.5).x, -140.0, 140.0), 0.0)
+	var c1 := from + Vector2(0.0, -260.0)
+	var c2 := to + Vector2(0.0, 260.0)
+	var steps := maxi(12, int(from.distance_to(to) / 18.0))
+	for s in range(1, steps + 1):
+		var k := float(s) / steps
+		var p := from.bezier_interpolate(c1, c2, to, k)
+		p.x = lerpf(p.x, mid.x, sin(k * PI) * 0.35)
+		track.add(p, Track.Kind.FLY)
+	fly_end_d = track.length()
+	for idx in range(1, land.road.size()):
+		track.add(land.road[idx], Track.Kind.ROAD, land.id)
+	for isl in gen.islands:
+		if isl.id >= target_id and isl.id <= land.id:
+			isl.connected = true
+	target_id = land.id + 1
+	flying = true
+	inky.cap = true
+	Music.sfx("propeller")
+
+
+func _land() -> void:
+	flying = false
+	inky.cap = false
+	invuln = maxf(invuln, 0.6)
+	fx.burst(inky.position, Color("#ffc93c"), 24, 240.0)
+	fx.popup(inky.position + Vector2(0, -60), "TOUCHDOWN!", Color("#ffc93c"))
+	Music.sfx("connect", 0.9)
+	shake = 0.4
+	Save.vibrate(40)
+
+
+## Every 100 m, and passing this run's best distance (endless).
+func _milestones(pos: Vector2) -> void:
+	if level > 0:
+		return
+	var m := score()
+	if m >= next_milestone:
+		fx.popup(pos + Vector2(0, -90), "%d m!" % next_milestone, Color.WHITE)
+		Music.sfx("milestone")
+		next_milestone += 100
+	if not passed_best and best_at_start > 20 and m > best_at_start:
+		passed_best = true
+		fx.popup(pos + Vector2(0, -120), "NEW BEST!", Color("#ffc93c"))
+		fx.burst(pos, Color("#ffc93c"), 30, 320.0)
+		Music.sfx("achievement", 1.1, -3.0)
+		Save.vibrate(50)
+
+
+## World y of the best distance line (endless), or INF when there's none.
+func best_line_y() -> float:
+	if level > 0 or best_at_start <= 20:
+		return INF
+	return start_y - best_at_start / Tuning.METERS_PER_PX
+
+
+## Active power-ups for the HUD: kind -> fraction of time left.
+func active_powers() -> Dictionary:
+	var d := {}
+	if shield_t > 0.0:
+		d["shield"] = shield_t / PowerUp.DURATION["shield"]
+	if magnet_t > 0.0:
+		d["magnet"] = magnet_t / PowerUp.DURATION["magnet"]
+	if golden_t > 0.0:
+		d["golden"] = golden_t / PowerUp.DURATION["golden"]
+	if flying:
+		d["heli"] = clampf((fly_end_d - inky_d) / maxf(1.0, fly_end_d - fly_start_d), 0.0, 1.0)
+	return d
 
 
 # ---------------------------------------------------------------- boss API (called by Boss)

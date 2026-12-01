@@ -70,7 +70,7 @@ func _ready() -> void:
 
 ## Plays a short sound effect once, over the music. pitch varies it a little.
 func sfx(id: String, pitch := 1.0, volume_db := 0.0) -> void:
-	if not Save.sound:
+	if not Save.sound or Save.sfx_volume <= 0.0:
 		return
 	var st := _sfx_stream(id, false)
 	if st == null:
@@ -79,7 +79,7 @@ func sfx(id: String, pitch := 1.0, volume_db := 0.0) -> void:
 	_sfx_next = (_sfx_next + 1) % _sfx.size()
 	p.stream = st
 	p.pitch_scale = pitch
-	p.volume_db = SFX_DB + volume_db
+	p.volume_db = SFX_DB + volume_db + _vol_db(Save.sfx_volume)
 	p.play()
 
 
@@ -116,6 +116,7 @@ func jingle(id: String) -> void:
 	var stream := _stream(id, false)
 	if stream != null:
 		_jingle.stream = stream
+		_jingle.volume_db = VOLUME_DB + 1.0 + _vol_db(Save.music_volume)
 		_jingle.play()
 
 
@@ -132,14 +133,25 @@ func duck(on: bool) -> void:
 
 
 func _music_db() -> float:
-	return VOLUME_DB - (12.0 if _paused else 0.0) - (TALK_DUCK_DB if _talking else 0.0)
+	return VOLUME_DB - (12.0 if _paused else 0.0) - (TALK_DUCK_DB if _talking else 0.0) + _vol_db(Save.music_volume)
+
+
+## A volume slider's 0..1 as decibels.
+func _vol_db(v: float) -> float:
+	return linear_to_db(maxf(v, 0.001))
+
+
+## The music slider moved: fade to the new level.
+func volumes_changed() -> void:
+	if _current != "" and Save.music:
+		_fade_to(_active, _music_db(), 0.15)
 
 
 ## Says a line out loud (assets/voice/<id>.mp3). A new line on the same channel cuts the
 ## old one off. Returns how long it lasts in seconds (0 when there's no such line or the
 ## sound is off).
 func voice(id: String) -> float:
-	if not Save.sound:
+	if not Save.sound or Save.voice_volume <= 0.0:
 		return 0.0
 	var st := _voice_stream(id)
 	if st == null:
@@ -147,7 +159,8 @@ func voice(id: String) -> float:
 	var ch := _channel(id)
 	var p := _voices[ch]
 	p.stream = st
-	p.bus = "VoiceIce" if id.begins_with("ice_") else "Voice"
+	p.bus = "VoiceIce" if id.begins_with("ice_") else ("VoiceFire" if id.begins_with("fire_") else "Voice")
+	p.volume_db = 1.0 + _vol_db(Save.voice_volume)
 	p.play()
 	return st.get_length()
 
@@ -207,6 +220,19 @@ func _make_buses() -> void:
 	comp2.ratio = 3.0
 	comp2.gain = 2.0
 	_bus("VoiceIce", [deep, echo, comp2])
+	# Pyra: a warm, theatrical echo with a little magic shimmer.
+	var hall := AudioEffectReverb.new()
+	hall.room_size = 0.5
+	hall.damping = 0.5
+	hall.wet = 0.18
+	hall.dry = 0.95
+	var shimmer := AudioEffectChorus.new()
+	shimmer.wet = 0.18
+	var comp3 := AudioEffectCompressor.new()
+	comp3.threshold = -18.0
+	comp3.ratio = 3.0
+	comp3.gain = 2.0
+	_bus("VoiceFire", [shimmer, hall, comp3])
 
 
 func _bus(bus_name: String, effects: Array) -> void:
@@ -243,7 +269,7 @@ func drawing(on: bool, speed := 1.0) -> void:
 			_draw.stream = st
 			_draw.play()
 	_draw_on = on
-	var target := (-9.0 + clampf(speed, 0.0, 1.0) * 5.0) if on else -60.0
+	var target := (-9.0 + clampf(speed, 0.0, 1.0) * 5.0 + _vol_db(Save.sfx_volume)) if on else -60.0
 	_draw.volume_db = move_toward(_draw.volume_db, target, 2.5 if on else 4.0)
 	_draw.pitch_scale = 0.92 + clampf(speed, 0.0, 1.0) * 0.16
 	if not on and _draw.volume_db <= -59.0 and _draw.playing:

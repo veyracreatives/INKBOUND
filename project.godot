@@ -12,9 +12,13 @@ config/version="0.1.0"
 run/main_scene="res://scenes/menu.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/icon="res://icon.svg"
-boot_splash/bg_color=Color(1, 0.86, 0.77, 1)
-boot_splash/show_image=false
+config/icon="res://assets/icon/icon_512.png"
+boot_splash/bg_color=Color(0.98, 0.93, 0.83, 1)
+boot_splash/show_image=true
+boot_splash/image="res://assets/icon/splash.png"
+boot_splash/fullsize=true
+boot_splash/stretch_mode=1
+boot_splash/use_filter=true
 
 [autoload]
 
@@ -26,6 +30,7 @@ Account="*res://services/account.gd"
 Store="*res://services/store.gd"
 Goals="*res://services/goals.gd"
 Crash="*res://services/crash.gd"
+Ads="*res://services/ads.gd"
 
 [display]
 
@@ -53,4 +58,4 @@ texture={
 
 [editor_plugins]
 
-enabled=PackedStringArray("res://addons/ink_google_sign_in/plugin.cfg", "res://addons/ink_billing/plugin.cfg", "res://addons/ink_crash/plugin.cfg")
+enabled=PackedStringArray("res://addons/ink_google_sign_in/plugin.cfg", "res://addons/ink_billing/plugin.cfg", "res://addons/ink_crash/plugin.cfg", "res://addons/ink_ads/plugin.cfg")

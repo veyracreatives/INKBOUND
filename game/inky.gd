@@ -28,6 +28,10 @@ var body_dark := BODY_DARK
 ## Power-ups: wearing the propeller cap (flying) / inside a shield bubble.
 var cap := false
 var shielded := false
+## Down to the last heart: beaten up - sad face, cracks, a plaster, ink dripping, a limp.
+var battered := false
+## A continue's golden shield (0..1 of its time left; 0 = none).
+var revive_shield := 0.0
 
 
 func _ready() -> void:
@@ -104,6 +108,11 @@ func _draw() -> void:
 			bob = absf(sin(phase)) * 6.0
 			var sq := 0.06 * cos(phase * 2.0)
 			scl = Vector2(1.0 + sq, 1.0 - sq)
+			if battered:
+				# A tired limp: a heavier, lopsided bounce and a droop.
+				bob = absf(sin(phase * 0.8)) * 3.0
+				rot = sin(phase * 0.4) * 0.12
+				scl = Vector2(1.04 + sq * 0.5, 0.94 - sq * 0.5)
 		Mode.IDLE:
 			bob = (sin(t * 3.0) * 0.5 + 0.5) * 4.0
 			var sq2 := 0.03 * sin(t * 3.0)
@@ -149,10 +158,26 @@ func _draw() -> void:
 	# Scarf band.
 	draw_arc(Vector2(0, -8), R + 2.0, deg_to_rad(28), deg_to_rad(152), 20, Color(scarf_dark, alpha), 12.0, true)
 	draw_arc(Vector2(0, -9), R + 2.0, deg_to_rad(30), deg_to_rad(150), 20, Color(scarf, alpha), 8.0, true)
-	_draw_face(alpha)
+	if battered and mode != Mode.FALL and mode != Mode.SPLAT:
+		_draw_battered(alpha)
+	else:
+		_draw_face(alpha)
 	if cap:
 		_draw_cap()
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+	if battered and mode == Mode.RUN:
+		# Ink dripping off him.
+		for i in 3:
+			var dk := fposmod(t * 1.3 + i * 0.33, 1.0)
+			var dp := Vector2(-14.0 + i * 14.0, R * 0.6 + dk * 34.0 - bob)
+			draw_colored_polygon(Shapes.drop(dp, 4.0 * (1.0 - dk * 0.5)), Color(body_dark, alpha * (1.0 - dk)))
+	if revive_shield > 0.0:
+		# A continue's golden shield, with its time running out around it.
+		var pulse2 := 0.5 + 0.5 * sin(t * 7.0)
+		draw_circle(Vector2(0, -6), R + 26.0, Color(1.0, 0.82, 0.3, 0.18 + 0.08 * pulse2))
+		draw_arc(Vector2(0, -6), R + 26.0, 0.0, TAU, 44, Color(1.0, 0.9, 0.5, 0.5), 3.0, true)
+		draw_arc(Vector2(0, -6), R + 26.0, -PI * 0.5, -PI * 0.5 + TAU * revive_shield, 44, Color("#ffc93c"), 6.0, true)
+		draw_arc(Vector2(0, -6), R + 19.0, PI * 1.1, PI * 1.45, 10, Color(1, 1, 1, 0.8), 4.0, true)
 	if shielded:
 		var pulse := 0.5 + 0.5 * sin(t * 5.0)
 		draw_circle(Vector2(0, -6), R + 22.0, Color(0.35, 0.72, 1.0, 0.16 + 0.06 * pulse))
@@ -190,6 +215,37 @@ func _draw_feet(alpha: float, phase: float) -> void:
 	var step := sin(phase) * 3.5 if mode == Mode.RUN else 0.0
 	draw_colored_polygon(Shapes.ellipse(Vector2(-10, R + 2.0 + step), 8.0, 5.5, 12), Color(body_dark, alpha))
 	draw_colored_polygon(Shapes.ellipse(Vector2(10, R + 2.0 - step), 8.0, 5.5, 12), Color(body_dark, alpha))
+
+
+## The beaten-up look: worried brows, tired half-closed eyes, a frown, a crack, a plaster.
+func _draw_battered(alpha: float) -> void:
+	var dark := Color(EYE_DARK, alpha)
+	for sx in [-1.0, 1.0]:
+		var c: Vector2 = Vector2(9.0 * sx, -1.0)
+		draw_colored_polygon(Shapes.ellipse(c, 7.0, 7.5, 16), Color(1, 1, 1, alpha))
+		draw_circle(c + Vector2(0, 2.5) + _look * 1.5, 3.4, dark)
+		# Heavy eyelids.
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-8, -9), c + Vector2(8, -9), c + Vector2(8, -2.5 + sx), c + Vector2(-8, -2.5 - sx)]),
+			Color(body, alpha))
+		draw_line(c + Vector2(-7, -2.5 - sx), c + Vector2(7, -2.5 + sx), dark, 2.5, true)
+		# Worried brows, raised in the middle.
+		draw_line(c + Vector2(-6.0 * sx, -10), c + Vector2(4.0 * sx, -14), dark, 3.0, true)
+	# Frown and a little tear.
+	draw_arc(Vector2(0, 15), 5.5, deg_to_rad(205), deg_to_rad(335), 10, dark, 3.0, true)
+	draw_colored_polygon(Shapes.drop(Vector2(-12, 9 + fposmod(t * 0.8, 1.0) * 6.0), 2.6), Color(0.75, 0.9, 1.0, 0.9 * alpha))
+	# A crack in the ink, and a plaster stuck on top.
+	var crack := PackedVector2Array([Vector2(10, -20), Vector2(14, -14), Vector2(11, -10), Vector2(16, -5)])
+	draw_polyline(crack, Color(body_dark.darkened(0.3), alpha), 2.5, true)
+	for ang in [0.6, -0.6]:
+		var a: float = ang
+		var bx := Vector2(cos(a), sin(a))
+		var by := Vector2(-sin(a), cos(a))
+		var cc := Vector2(-11, -18)
+		var pts := PackedVector2Array([cc - bx * 10 - by * 3.5, cc + bx * 10 - by * 3.5, cc + bx * 10 + by * 3.5, cc - bx * 10 + by * 3.5])
+		draw_colored_polygon(pts, Color("#f3d2a6", alpha))
+		var o := pts.duplicate()
+		o.append(pts[0])
+		draw_polyline(o, Color(0.45, 0.3, 0.2, 0.8 * alpha), 1.5, true)
 
 
 func _draw_face(alpha: float) -> void:

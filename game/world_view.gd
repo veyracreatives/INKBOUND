@@ -28,6 +28,7 @@ var time := 0.0
 ## The drawn road's look (a shop "track" item).
 var track_id := Save.equipped_id("track")
 var _eraser_box := StyleBoxFlat.new()
+var _tile_box := StyleBoxFlat.new()
 var _sleeve_box := StyleBoxFlat.new()
 
 
@@ -65,6 +66,7 @@ func _draw() -> void:
 			_draw_sprite_island(isl, playing and isl.id == target_id)
 		else:
 			_draw_island(isl, playing and isl.id == target_id)
+	_draw_bridges(top, bottom)
 	_draw_best_line(top, bottom)
 	for hz in gen.hazards:
 		if hz.type == Hazard.Type.ERASER and hz.pos.y > top and hz.pos.y < bottom:
@@ -76,6 +78,9 @@ func _draw() -> void:
 	for pu in gen.powerups:
 		if pu.pos.y > top and pu.pos.y < bottom:
 			_draw_powerup(pu)
+	for c in gen.critters:
+		if c.pos.y > top - 80.0 and c.pos.y < bottom + 80.0:
+			_draw_critter(c)
 	var inky_pos: Vector2 = main.inky.position
 	for hz in gen.hazards:
 		if hz.pos.y > top - 200.0 and hz.pos.y < bottom + 200.0:
@@ -86,6 +91,16 @@ func _draw() -> void:
 					_draw_spinner(hz, inky_pos)
 				Hazard.Type.PLANE:
 					_draw_plane(hz, top, bottom)
+				Hazard.Type.GUMDROP:
+					_draw_gumdrop(hz, inky_pos)
+				Hazard.Type.GHOST:
+					_draw_ghost(hz, inky_pos)
+				Hazard.Type.GEAR:
+					_draw_gear(hz, inky_pos)
+				Hazard.Type.BOLT:
+					_draw_bolt(hz)
+				Hazard.Type.PLANET:
+					_draw_planet(hz, inky_pos)
 				_:
 					_draw_eraser(hz, inky_pos)
 	if playing:
@@ -93,7 +108,16 @@ func _draw() -> void:
 
 
 func _draw_sprite_island(isl: Island, is_target: bool) -> void:
+	if isl.dropped:
+		_draw_dropped(isl)
+		return
 	var r := isl.sprite_rect
+	var shake := Vector2.ZERO
+	if isl.crumble and not isl.connected:
+		var left := Tuning.CRUMBLE_TIME - isl.crumble_t
+		if left < 2.0 and isl.crumble_t > 0.0:
+			shake = Vector2(sin(time * 55.0), cos(time * 47.0)) * (2.0 - left) * 3.0
+	r.position += shake
 	if isl.flip:
 		# Mirror in place: a negative-size rect would be drawn shifted by its width.
 		draw_set_transform(Vector2(r.end.x, r.position.y), 0.0, Vector2(-1.0, 1.0))
@@ -101,6 +125,10 @@ func _draw_sprite_island(isl: Island, is_target: bool) -> void:
 		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_texture_rect(isl.texture, r, false)
+	if isl.crumble and not isl.connected:
+		_draw_cracks(isl, shake)
+	if isl.slide_amp > 0.0 and not isl.connected:
+		_draw_slide_arrows(isl)
 	var w := Worlds.info(isl.world)
 	var band: Color = w["band"]
 	var dash: Color = w["road"]
@@ -108,6 +136,8 @@ func _draw_sprite_island(isl: Island, is_target: bool) -> void:
 	for k in range(0, isl.road.size() - 1, 2):
 		draw_line(isl.road[k], isl.road[k + 1], dash, 4.5, true)
 	_draw_pad(isl, is_target, dash)
+	if isl.bonus and not isl.connected:
+		_draw_bonus_flag(Vector2(isl.center.x, isl.top() + 36.0))
 
 
 func _draw_pad(isl: Island, is_target: bool, ring: Color) -> void:
@@ -261,6 +291,19 @@ func _draw_plane(hz: Hazard, top: float, bottom: float) -> void:
 		return
 	var d := hz.dir
 	var c := hz.pos + Vector2(0, sin(time * 9.0) * 4.0)
+	if hz.look == "comet":
+		# A comet: a blazing head and a long glittering tail.
+		for k in 8:
+			var tp := c - Vector2(d * (18.0 + k * 20.0), 0)
+			draw_circle(tp, 22.0 - k * 2.4, Color(0.75, 0.6, 1.0, 0.32 - k * 0.035))
+		for k in 5:
+			var sp := c - Vector2(d * (30.0 + k * 34.0 + fposmod(time * 160.0, 34.0)), sin(time * 20.0 + k * 2.0) * 10.0)
+			draw_circle(sp, 3.0, Color(1, 1, 0.85, 0.8 - k * 0.14))
+		UiKit.draw_glow(self, c, 60.0, Color(0.85, 0.75, 1.0, 0.6))
+		draw_circle(c, 20.0, OUTLINE)
+		draw_circle(c, 17.0, Color("#fff4c2"))
+		draw_circle(c + Vector2(d * 4.0, -4.0), 8.0, Color.WHITE)
+		return
 	var body := PackedVector2Array([c + Vector2(38 * d, 0), c + Vector2(-32 * d, -18), c + Vector2(-22 * d, 0),
 		c + Vector2(-32 * d, 16)])
 	draw_colored_polygon(PackedVector2Array([body[0] + Vector2(6, 10), body[1] + Vector2(6, 10), body[2] + Vector2(6, 10),
@@ -295,7 +338,7 @@ func _draw_best_line(top: float, bottom: float) -> void:
 	while x < Tuning.WORLD_WIDTH:
 		draw_line(Vector2(x, y), Vector2(x + 22.0, y), Color(GOLD, 0.9), 5.0, true)
 		x += 38.0
-	var label := "BEST %d m" % int(main.best_at_start)
+	var label: String = main.best_line_label()
 	var f := UiKit.font(900)
 	var w := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 	var r := Rect2(Vector2(16, y - 44), Vector2(w + 26, 38))
@@ -317,6 +360,327 @@ func _draw_eraser(hz: Hazard, look_at: Vector2) -> void:
 	var sleeve := Rect2(rect.position + Vector2(rect.size.x * 0.66, 0), Vector2(rect.size.x * 0.34, rect.size.y))
 	draw_style_box(_sleeve_box, sleeve)
 	_angry_eyes(rect.position + Vector2(rect.size.x * 0.33, rect.size.y * 0.45), 11.0, 7.5, look_at)
+
+
+## Cracks across a crumbling island (more as it runs out of time) and a countdown ring.
+func _draw_cracks(isl: Island, off: Vector2) -> void:
+	var k := clampf(isl.crumble_t / Tuning.CRUMBLE_TIME, 0.0, 1.0)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = isl.id * 977 + 3
+	var n := 3 + int(k * 6.0)
+	var col := Color("#3a2a20", 0.75)
+	for i in n:
+		var p := isl.center + off + Vector2(rng.randf_range(-0.7, 0.7) * isl.half.x, rng.randf_range(-0.6, 0.6) * isl.half.y)
+		var a := rng.randf() * TAU
+		var pts := PackedVector2Array([p])
+		for s in 4:
+			a += rng.randf_range(-0.9, 0.9)
+			p += Vector2.from_angle(a) * rng.randf_range(14.0, 28.0)
+			pts.append(p)
+		draw_polyline(pts, col, 3.5, true)
+	var e := isl.entry() + off + Vector2(0, 46)
+	draw_circle(e, 22.0, Color(1, 1, 1, 0.85))
+	draw_arc(e, 22.0, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - k), 30, Color("#ff6a3d"), 6.0, true)
+	UiKit.draw_text(self, str(ceili(Tuning.CRUMBLE_TIME - isl.crumble_t)), e.x, e.y + 9.0, 24, OUTLINE)
+
+
+## Little arrows either side of a sliding island.
+func _draw_slide_arrows(isl: Island) -> void:
+	var y := isl.center.y
+	var a := 0.55 + 0.35 * sin(time * 4.0)
+	for sx in [-1.0, 1.0]:
+		var x: float = isl.center.x + sx * (isl.half.x + 22.0)
+		var tip := Vector2(x + sx * 16.0, y)
+		draw_colored_polygon(PackedVector2Array([tip, Vector2(x, y - 14.0), Vector2(x, y + 14.0)]), Color(GOLD, a))
+
+
+## A fork lane not taken: the island sinks and fades away.
+func _draw_dropped(isl: Island) -> void:
+	var k := isl.drop_t
+	if k > 1.1:
+		return
+	var off := Vector2(0.0, k * k * 520.0)
+	var a := clampf(1.0 - k, 0.0, 1.0)
+	var r := isl.sprite_rect
+	if isl.flip:
+		draw_set_transform(Vector2(r.end.x, r.position.y) + off, 0.0, Vector2(-1.0, 1.0))
+		draw_texture_rect(isl.texture, Rect2(Vector2.ZERO, r.size), false, Color(1, 1, 1, a))
+		draw_set_transform(Vector2.ZERO)
+	else:
+		draw_texture_rect(isl.texture, Rect2(r.position + off, r.size), false, Color(1, 1, 1, a))
+
+
+## A lost critter waving for help, or (once rescued) hopping off happily.
+func _draw_critter(c) -> void:
+	var p: Vector2 = c.pos
+	if c.found:
+		var k := (time - float(c.found_at)) / 0.9
+		if k > 1.0:
+			return
+		p += Vector2(0, -sin(k * PI) * 90.0 - k * 60.0)
+		Stickers.draw(self, p, 0.8 * (1.0 - k * 0.5), c.id, time)
+		return
+	draw_circle(p + Vector2(0, 30), 26.0, Color(SHADOW, 0.25))
+	UiKit.draw_glow(self, p, 90.0, Color(1, 0.85, 0.95, 0.45 + 0.2 * sin(time * 4.0)))
+	Stickers.draw(self, p, 1.05, c.id, time + float(c.phase))
+	# A little "help!" bubble.
+	var b := p + Vector2(42, -62)
+	draw_circle(b, 17.0, Color.WHITE)
+	draw_arc(b, 17.0, 0.0, TAU, 20, OUTLINE, 2.5, true)
+	UiKit.draw_text(self, "!", b.x, b.y + 8.0, 24, Color("#ff5a8a"))
+
+
+## A gold pennant with a star over the bonus lane of a fork.
+func _draw_bonus_flag(at: Vector2) -> void:
+	var wave := sin(time * 5.0) * 4.0
+	draw_line(at, at + Vector2(0, -70), OUTLINE, 5.0, true)
+	var flag := PackedVector2Array([at + Vector2(2, -70), at + Vector2(66, -58 + wave), at + Vector2(2, -42)])
+	draw_colored_polygon(flag, GOLD)
+	var o := flag.duplicate()
+	o.append(flag[0])
+	draw_polyline(o, OUTLINE, 3.0, true)
+	UiKit.draw_text(self, "★", at.x + 24.0, at.y - 47.0 + wave * 0.5, 22, OUTLINE)
+	UiKit.draw_text(self, "BONUS", at.x, at.y + 22.0, 22, GOLD, 6)
+
+
+## Piano-tile bridges: rows of three glassy tiles. The next row's lit tile pulses, the one
+## after shows faintly, later rows are hidden; tapped tiles stay lit, wrong taps crack.
+func _draw_bridges(top: float, bottom: float) -> void:
+	var cols: Array = main.TILE_COLORS
+	var gen: WorldGen = main.gen
+	for br in gen.bridges:
+		var nxt := int(br.next)
+		var done: bool = br.done
+		for i in br.rows.size():
+			var row: Dictionary = br.rows[i]
+			var y: float = row.pos.y
+			if y < top - 80.0 or y > bottom + 80.0:
+				continue
+			for ln in 3:
+				var c := Vector2(WorldGen.TILE_X[ln], y)
+				var lit: bool = ln == int(row.lane)
+				var col: Color = cols[i % cols.size()]
+				var size := Vector2(128, 62)
+				var fill := Color(1, 1, 1, 0.22)
+				var edge := Color(1, 1, 1, 0.55)
+				var glow := 0.0
+				if lit and row.hit:
+					fill = col
+					edge = col.darkened(0.45)
+					size *= 0.94
+					glow = 0.4
+				elif lit and not done and i == nxt:
+					var pulse := 0.5 + 0.5 * sin(time * 9.0)
+					fill = col.lerp(Color.WHITE, 0.15 * pulse)
+					edge = Color.WHITE
+					glow = 0.55 + 0.35 * pulse
+					size *= 1.0 + 0.05 * pulse
+				elif lit and not done and i == nxt + 1:
+					fill = Color(col, 0.55)
+					edge = Color(col.lightened(0.4), 0.8)
+				elif int(row.crack) == ln:
+					var ck: float = row.crack_t
+					fill = Color(1.0, 0.3, 0.35, 0.8 * (1.0 - ck / 0.7))
+					edge = Color(0.4, 0.05, 0.1, 1.0 - ck / 0.7)
+					c += Vector2(sin(time * 60.0) * 5.0, ck * ck * 120.0)
+				elif done:
+					fill = Color(1, 1, 1, 0.1)
+					edge = Color(1, 1, 1, 0.25)
+				var rect := Rect2(c - size * 0.5, size)
+				if glow > 0.0:
+					UiKit.draw_glow(self, c, size.x * 0.9, Color(col, glow))
+				var sh := rect
+				sh.position += Vector2(6, 10)
+				draw_rect(sh, Color(SHADOW, SHADOW.a * fill.a * 2.0))
+				_tile_box.bg_color = fill
+				_tile_box.set_corner_radius_all(14)
+				_tile_box.set_border_width_all(4)
+				_tile_box.border_color = edge
+				draw_style_box(_tile_box, rect)
+				# A piano-key shine along the top.
+				draw_rect(Rect2(rect.position + Vector2(10, 7), Vector2(rect.size.x - 20, 8)), Color(1, 1, 1, 0.35 * fill.a))
+				if int(row.crack) == ln:
+					draw_line(c + Vector2(-30, -20), c + Vector2(4, 4), edge, 3.0)
+					draw_line(c + Vector2(4, 4), c + Vector2(26, -16), edge, 3.0)
+					draw_line(c + Vector2(4, 4), c + Vector2(-6, 26), edge, 3.0)
+				if lit and not done and i == nxt:
+					UiKit.draw_text(self, "TAP", c.x, c.y + 10.0, 26, Color.WHITE, 6)
+
+
+## Gumdrop: a sugar-coated jelly sweet that swells and shrinks, with an angry face.
+func _draw_gumdrop(hz: Hazard, look_at: Vector2) -> void:
+	var r := hz.gum_radius()
+	var c := hz.pos
+	var hues := [Color("#ff5fa8"), Color("#ffb03a"), Color("#7ad94f"), Color("#5fb8ff"), Color("#b07cff")]
+	var col: Color = hues[int(absf(hz.home.x * 0.37 + hz.home.y * 0.11)) % hues.size()]
+	var big := clampf((r / hz.radius - 0.72) / 0.46, 0.0, 1.0)
+	draw_arc(c, hz.radius * 1.25, 0.0, TAU, 40, Color(DANGER, 0.12 + 0.25 * big), 3.0, true)
+	draw_set_transform(c + Vector2(6, r * 0.9), 0.0, Vector2(1.0, 0.3))
+	draw_circle(Vector2.ZERO, r, SHADOW)
+	draw_set_transform(Vector2.ZERO)
+	# A dome with a flat bottom.
+	var pts := PackedVector2Array()
+	for k in 25:
+		var a := PI + PI * k / 24.0
+		pts.append(c + Vector2(cos(a) * r, sin(a) * r * 1.05 + r * 0.35))
+	pts.append(c + Vector2(r, r * 0.55))
+	pts.append(c + Vector2(-r, r * 0.55))
+	draw_colored_polygon(pts, OUTLINE)
+	var inner := PackedVector2Array()
+	for q in pts:
+		inner.append(c + (q - c) * 0.88 + Vector2(0, r * 0.02))
+	draw_colored_polygon(inner, col)
+	draw_circle(c + Vector2(-r * 0.35, -r * 0.35), r * 0.2, Color(1, 1, 1, 0.55))
+	# Sugar crystals.
+	for k in 7:
+		var sp := c + Vector2(cos(k * 2.3) * r * 0.55, -r * 0.3 + sin(k * 1.7) * r * 0.4)
+		draw_rect(Rect2(sp, Vector2(3.5, 3.5)), Color(1, 1, 1, 0.8))
+	_angry_eyes(c + Vector2(0, r * 0.05), r * 0.28, r * 0.18, look_at)
+
+
+## Ghost: a sheet with a wavy hem that fades in and out. A faint dotted ring while gone.
+func _draw_ghost(hz: Hazard, look_at: Vector2) -> void:
+	var a := hz.ghost_alpha()
+	var c := hz.pos + Vector2(0, sin(time * 3.0 + hz.phase) * 5.0)
+	var r := hz.radius
+	if a < 0.05:
+		for k in 16:
+			var ang := TAU * k / 16.0 + time * 0.5
+			draw_circle(c + Vector2(cos(ang), sin(ang)) * r, 2.5, Color(0.85, 0.9, 1.0, 0.35))
+		return
+	var flicker := a if a > 0.95 else a * (0.75 + 0.25 * sin(time * 40.0))
+	UiKit.draw_glow(self, c, r * 2.4, Color(0.7, 1.0, 0.95, 0.35 * flicker))
+	var body := PackedVector2Array()
+	for k in 17:
+		var ang2 := PI + PI * k / 16.0
+		body.append(c + Vector2(cos(ang2), sin(ang2)) * r)
+	for k in 9:
+		var x := r - 2.0 * r * k / 8.0
+		body.append(c + Vector2(x, r * 1.05 + (8.0 if k % 2 == 0 else -2.0) + sin(time * 6.0 + k) * 3.0))
+	var o := body.duplicate()
+	o.append(body[0])
+	draw_colored_polygon(body, Color(0.97, 0.98, 1.0, 0.92 * flicker))
+	draw_polyline(o, Color(OUTLINE, flicker), 3.0, true)
+	var look := (look_at - c).normalized() * r * 0.08
+	for sx in [-1.0, 1.0]:
+		draw_set_transform(c + Vector2(sx * r * 0.32, -r * 0.15) + look, 0.0, Vector2(1.0, 1.5))
+		draw_circle(Vector2.ZERO, r * 0.13, Color(0.1, 0.08, 0.2, flicker))
+		draw_set_transform(Vector2.ZERO)
+	draw_arc(c + Vector2(0, r * 0.32), r * 0.16, 0.0, TAU, 14, Color(0.1, 0.08, 0.2, flicker), 3.0, true)
+	if a < 1.0:
+		var fading := hz.clock < Hazard.GHOST_SOLID + Hazard.GHOST_FADE
+		UiKit.draw_text(self, "boo" if fading else "...", c.x, c.y - r - 14.0, 22, Color(1, 1, 1, 0.8 * a))
+
+
+## Gear: a brass cog spinning on a bolt; its teeth chew up ink.
+func _draw_gear(hz: Hazard, look_at: Vector2) -> void:
+	var c := hz.pos
+	var r := hz.radius
+	var teeth := maxi(8, int(r / 5.5))
+	var pts := PackedVector2Array()
+	for k in teeth * 4:
+		var ang := hz.phase + TAU * k / (teeth * 4.0)
+		var outer := (k % 4) < 2
+		pts.append(c + Vector2.from_angle(ang) * (r if outer else r * 0.8))
+	var sh := PackedVector2Array()
+	for q in pts:
+		sh.append(q + Vector2(6, 9))
+	draw_colored_polygon(sh, SHADOW)
+	draw_colored_polygon(pts, OUTLINE)
+	var inner := PackedVector2Array()
+	for q in pts:
+		inner.append(c + (q - c) * 0.9)
+	draw_colored_polygon(inner, Color("#d9a441"))
+	draw_circle(c, r * 0.6, Color("#b8822e"))
+	for k in 5:
+		var hp := c + Vector2.from_angle(hz.phase + TAU * k / 5.0) * r * 0.42
+		draw_circle(hp, r * 0.11, Color("#7a5420"))
+	draw_circle(c, r * 0.22, OUTLINE)
+	draw_circle(c, r * 0.15, Color("#efe0b8"))
+	draw_arc(c, r * 0.68, -2.4, -1.2, 10, Color(1, 1, 1, 0.35), 4.0, true)
+	_angry_eyes(c + Vector2(0, -r * 0.02), r * 0.3, r * 0.14, look_at)
+
+
+## Bolt: a storm cloud. It crackles (a dashed column and sparks), then lightning strikes.
+func _draw_bolt(hz: Hazard) -> void:
+	var c := hz.pos
+	var charge := hz.bolt_charge()
+	var striking := hz.bolt_striking()
+	var dark := 0.3 if charge < 0.0 and not striking else 0.55
+	if charge >= 0.0:
+		var blink := 0.5 + 0.5 * sin(time * (14.0 + 20.0 * charge))
+		var y := c.y + 26.0
+		while y < c.y + hz.reach:
+			draw_line(Vector2(c.x, y), Vector2(c.x, minf(y + 16.0, c.y + hz.reach)), Color(1.0, 0.92, 0.4, 0.3 + 0.5 * charge * blink), 4.0)
+			y += 28.0
+		draw_rect(Rect2(c.x - 26.0, c.y + 20.0, 52.0, hz.reach - 20.0), Color(1.0, 0.95, 0.5, 0.08 + 0.12 * charge))
+		for k in 4:
+			var sp := c + Vector2(sin(time * 30.0 + k * 1.7) * 34.0, 26.0 + absf(cos(time * 23.0 + k)) * 10.0)
+			draw_line(sp, sp + Vector2(sin(time * 50.0 + k) * 8.0, 9.0), Color(1, 1, 0.6, charge), 2.5, true)
+	if striking:
+		var k2 := (hz.clock - Hazard.BOLT_REST - Hazard.BOLT_CHARGE) / Hazard.BOLT_STRIKE
+		var a := 1.0 - k2 * 0.6
+		UiKit.draw_glow(self, c + Vector2(0, hz.reach * 0.5), hz.reach * 0.6, Color(1.0, 0.95, 0.5, 0.5 * a))
+		var zig := PackedVector2Array([c + Vector2(0, 20)])
+		var steps := 9
+		for i in range(1, steps + 1):
+			var yy := c.y + 20.0 + (hz.reach - 20.0) * i / steps
+			var jag := 0.0 if i == steps else (18.0 if i % 2 == 0 else -18.0) * (0.6 + 0.4 * sin(time * 60.0 + i))
+			zig.append(Vector2(c.x + jag, yy))
+		draw_polyline(zig, Color(1.0, 0.85, 0.2, a), 16.0, true)
+		draw_polyline(zig, Color(1, 1, 0.92, a), 7.0, true)
+		draw_circle(Vector2(c.x, c.y + hz.reach), 26.0 * a, Color(1, 1, 0.8, 0.6 * a))
+	# The cloud.
+	var cc := Color(0.42, 0.45, 0.62).lerp(Color(0.25, 0.26, 0.4), dark)
+	for pass_i in 3:
+		for k in 5:
+			var off := Vector2(-40.0 + k * 20.0, (-8.0 if k % 2 == 1 else 4.0))
+			var rr := 28.0 - absf(k - 2) * 3.0
+			match pass_i:
+				0:
+					draw_circle(c + off + Vector2(4, 8), rr - 2.0, SHADOW)
+				1:
+					draw_circle(c + off, rr, OUTLINE)
+				2:
+					draw_circle(c + off, rr - 3.0, cc)
+	for sx in [-1.0, 1.0]:
+		var e := c + Vector2(sx * 12.0, 0.0)
+		draw_line(e + Vector2(-7 * sx, -7), e + Vector2(6 * sx, -3), OUTLINE, 3.0, true)
+		draw_circle(e + Vector2(0, 3), 4.0, Color(1, 1, 0.7) if charge >= 0.0 or striking else Color.WHITE)
+
+
+## Planet: a little ringed world with moons orbiting it (dotted orbits show their paths).
+func _draw_planet(hz: Hazard, look_at: Vector2) -> void:
+	var c := hz.pos
+	var r := hz.radius
+	for m in hz.moons:
+		var arm: float = m.arm
+		var n := int(arm / 7.0)
+		for k in n:
+			draw_circle(c + Vector2.from_angle(TAU * k / n) * arm, 2.0, Color(0.85, 0.8, 1.0, 0.35))
+	UiKit.draw_glow(self, c, r * 2.6, Color(0.7, 0.5, 1.0, 0.35))
+	# Ring behind, the planet, ring in front.
+	draw_set_transform(c, -0.35, Vector2(1.0, 0.32))
+	draw_arc(Vector2.ZERO, r * 1.7, PI, TAU, 24, OUTLINE, 9.0, true)
+	draw_arc(Vector2.ZERO, r * 1.7, PI, TAU, 24, Color("#ffd86b"), 5.0, true)
+	draw_set_transform(Vector2.ZERO)
+	draw_circle(c, r + 3.0, OUTLINE)
+	draw_circle(c, r, Color("#8a5cf0"))
+	draw_arc(c, r * 0.7, 0.3, 1.4, 10, Color("#b48cff"), r * 0.25, true)
+	draw_circle(c + Vector2(-r * 0.35, -r * 0.35), r * 0.22, Color(1, 1, 1, 0.4))
+	_angry_eyes(c + Vector2(0, r * 0.05), r * 0.3, r * 0.17, look_at)
+	draw_set_transform(c, -0.35, Vector2(1.0, 0.32))
+	draw_arc(Vector2.ZERO, r * 1.7, 0.0, PI, 24, OUTLINE, 9.0, true)
+	draw_arc(Vector2.ZERO, r * 1.7, 0.0, PI, 24, Color("#ffd86b"), 5.0, true)
+	draw_set_transform(Vector2.ZERO)
+	var mp := hz.moon_points()
+	for i in mp.size():
+		var mr: float = hz.moons[i].r
+		var p: Vector2 = mp[i]
+		draw_circle(p, mr + 3.0, OUTLINE)
+		draw_circle(p, mr, Color("#e6e2f2"))
+		draw_circle(p + Vector2(mr * 0.3, -mr * 0.2), mr * 0.28, Color("#b9b2cf"))
+		draw_circle(p + Vector2(-mr * 0.35, mr * 0.3), mr * 0.18, Color("#b9b2cf"))
 
 
 func _angry_eyes(c: Vector2, spread: float, r: float, look_at: Vector2) -> void:

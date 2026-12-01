@@ -93,6 +93,42 @@ SOUNDS = {
     "absolute_zero": (4.0, "A colossal freezing spell charging up: deep rising drone, ice crackling and spreading everywhere, "
                            "wind building to a peak, ending in a huge frozen impact boom, epic, cinematic."),
     "heart_pickup": (0.8, "A warm magical healing chime with a soft heartbeat thump and sparkles, cute, short."),
+    # Pyra, the Ember Witch
+    "fireball": (0.8, "A magic fireball whooshing through the air with a crackling roar, cartoon, short."),
+    "fire_slash": (0.7, "A crescent of flame slicing through the air, a sharp fiery whoosh, cartoon, short."),
+    "fire_impact": (1.0, "A fireball exploding on stone, a fiery burst with crackling embers, cartoon, not too loud."),
+    "meteor_fall": (1.3, "Flaming meteors falling from the sky, a rising roaring whistle, cartoon, no impact."),
+    "fire_pillar": (1.2, "Pillars of fire bursting up out of the ground with a deep whoomph and roaring flames, cartoon."),
+    "bat_swarm": (1.0, "A few little fire bats flapping and squeaking as they fly past, cartoon, short."),
+    "potion_smash": (0.9, "A glass potion bottle smashing and bursting into bubbling flames, cartoon, short."),
+    "sword_ignite": (1.4, "A magic sword igniting in flames: a whoosh of fire roaring up along a blade and a ringing "
+                          "metal shing, epic, cartoon."),
+    "witch_dash": (0.8, "A witch rushing forward in a burst of fire, a fast fiery whoosh, cartoon, short."),
+    "inferno": (2.5, "A huge fire erupting all around: a deep roaring blast of flames, crackling and rumbling, "
+                     "dramatic, cartoon, not scary."),
+    # Pyra on Nightmare
+    "clock_tick": (0.6, "One loud heavy tick of a giant magical clock, a deep wooden clack with a metallic ring, short."),
+    "midnight_bell": (2.5, "A huge clock tower bell tolling once at midnight, deep and ominous, with a fiery whoosh after it."),
+    "flame_wall": (1.6, "A wall of roaring fire rushing forward across the ground, a building whoosh and crackle, cartoon."),
+    "dragon_roar": (2.5, "A mighty dragon roar, deep and powerful with a fiery rumble, epic but family-friendly, not gory."),
+    "dragon_breath": (1.6, "A dragon breathing a long stream of fire, a roaring blast of flames, cartoon, epic."),
+    "dragon_wings": (1.2, "Huge leathery dragon wings flapping powerfully twice, deep whooshes, cartoon."),
+    "dragon_hurt": (1.0, "A dragon yelping in surprise and pain, a short snarl, cartoon, not scary."),
+    # Boss unlocks and the flame pet
+    "chain_rattle": (1.2, "Heavy iron chains rattling and straining, metallic clinks, short."),
+    "chain_break": (1.8, "Heavy iron chains snapping and bursting apart with a big metallic crack and links clattering "
+                         "away, then a magical whoosh, epic, satisfying."),
+    "unlock_fanfare": (2.5, "A heroic new-challenge-unlocked fanfare for a cartoon game: bold brass and timpani with a "
+                            "sparkly shimmer, short and exciting."),
+    "pet_growl": (1.2, "A small fiery creature growling and crackling like a living campfire, cheeky and menacing, "
+                       "cartoon, not scary."),
+    "pet_hiss": (0.8, "A little flame spirit hissing and sputtering in pain, cartoon, short."),
+    # The later worlds' hazards
+    "thunder_crack": (1.6, "A sharp cartoon lightning strike: an electric zap and a big thunder crack with a short rumble, "
+                           "punchy, not too long."),
+    "tile_note": (0.8, "A single bright, clean piano note (middle C, C4), soft attack and a short ringing tail, "
+                       "no other sounds, isolated."),
+    "ghost_boo": (1.0, "A cute cartoon ghost going 'wooOOoo', airy and spooky but friendly, short."),
     # The story book
     "page_turn": (0.9, "A single thick storybook page being turned, a crisp papery flip and soft whoosh, close up."),
     "rain": (6.0, "Steady gentle rain falling on paper and puddles at night, soft and melancholy, with distant "

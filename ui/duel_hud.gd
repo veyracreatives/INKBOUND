@@ -79,6 +79,27 @@ func show_result(won: bool, first: bool) -> void:
 	v.add_child(_label("Perfect parries: %d   •   Best combo: %d" % [int(st.perfect), duel.best_combo], 24, UiKit.MUTED))
 	if won and first:
 		v.add_child(_label("+%d ink" % int(duel.boss.get("reward", 0)), 40, Color("#1a64b8")))
+	if won and duel.earned_brush != "":
+		# The Nightmare prize: a new blade, shown glinting, already in Inky's hand.
+		var prize := Control.new()
+		prize.custom_minimum_size = Vector2(520, 150)
+		var bid: String = duel.earned_brush
+		prize.draw.connect(func() -> void:
+			var tt := Time.get_ticks_msec() / 1000.0
+			UiKit.draw_glow(prize, Vector2(110, 80), 90.0, Color(Shop.brush_glow(bid), 0.5))
+			Shop.draw_brush(prize, Vector2(70, 124), -0.9, 1.6, bid, tt, true)
+			var f := UiKit.font(900)
+			prize.draw_string(f, Vector2(190, 66), "NEW BLADE!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#b0304a"))
+			prize.draw_string(f, Vector2(190, 108), String(Shop.item(bid).name), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, UiKit.INK_DARK)
+			prize.draw_string(UiKit.font(800), Vector2(190, 138), "Equipped! (Shop > BLADE)", HORIZONTAL_ALIGNMENT_LEFT,
+				330, 20, UiKit.MUTED))
+		prize.set_process(true)
+		var tick := Timer.new()
+		tick.wait_time = 0.05
+		tick.autostart = true
+		tick.timeout.connect(prize.queue_redraw)
+		prize.add_child(tick)
+		v.add_child(prize)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 16)
@@ -94,6 +115,16 @@ func show_result(won: bool, first: bool) -> void:
 	card.pivot_offset = card.size * 0.5
 	card.scale = Vector2(0.8, 0.8)
 	card.create_tween().tween_property(card, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## Out of hearts: "Not done yet?" - watch a short ad to revive, or give up.
+func offer_revive(left: int, total: int) -> void:
+	var p := ContinuePanel.new()
+	p.title = "NOT DONE YET?"
+	p.subtitle = "Watch a short ad to jump back into the fight with full hearts."
+	p.left_text = "1 revive this fight" if total == 1 else "%d of %d revives left" % [left, total]
+	p.chosen.connect(func(watch: bool) -> void: duel.revive_choice(watch))
+	add_child(p)
 
 
 ## The pause menu: resume, start the fight over, or leave it.
@@ -169,7 +200,8 @@ func _process(delta: float) -> void:
 	var top := UiKit.safe_top(get_viewport())
 	back_btn.position = Vector2(size.x - 104.0, top + 18.0)
 	back_btn.size = back_btn.custom_minimum_size
-	back_btn.visible = duel.state != duel.State.INTRO and duel.state != duel.State.FINALE and not duel.paused
+	back_btn.visible = duel.state != duel.State.INTRO and duel.state != duel.State.FINALE and duel.state != duel.State.REVIVE \
+		and not duel.paused
 	queue_redraw()
 
 
@@ -202,7 +234,7 @@ func _draw() -> void:
 	draw_string(f, Vector2(nx + 2, pl.position.y + 80), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, sub_col.darkened(0.15))
 	if duel.phase == 2:
 		var sw := f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		var ptxt := "•  RAGE" if duel.rage else "•  Phase 2"
+		var ptxt := "•  RAGE" if duel.rage else ("•  Inferno" if duel.is_fire() else "•  Phase 2")
 		var pcol := Color("#d8323f").lerp(Color("#ff8a3d"), 0.5 + 0.5 * sin(t * 8.0)) if duel.rage else Color("#2f8fe0")
 		draw_string(f, Vector2(nx + sw + 14, pl.position.y + 80), ptxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, pcol)
 		if duel.stun_t > 0.0:
@@ -490,9 +522,14 @@ func _draw_banner() -> void:
 	draw_rect(Rect2(Vector2(-size.x, 62), Vector2(size.x * 2.0, 8)), col)
 	var f := UiKit.font(900)
 	var text: String = _banner.text
-	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 92).x
-	draw_string_outline(f, Vector2(-tw * 0.5, 32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 92, 20, UiKit.INK_DARK)
-	draw_string(f, Vector2(-tw * 0.5, 32), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 92, col)
+	var fs := 92
+	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	if tw > size.x - 60.0:
+		# Long words shrink to fit the screen.
+		fs = int(fs * (size.x - 60.0) / tw)
+		tw = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string_outline(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 20, UiKit.INK_DARK)
+	draw_string(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
@@ -519,13 +556,22 @@ func _draw_frost_edges() -> void:
 ## blue for Glacius.
 func _draw_seal(c: Vector2, r: float) -> void:
 	var ice: bool = duel.is_ice()
-	var col := Color("#1f3f8f") if ice else Color("#b8322f")
+	var fire: bool = duel.is_fire()
+	var col := Color("#1f3f8f") if ice else (Color("#4a1230") if fire else Color("#b8322f"))
 	draw_circle(c + Vector2(2, 3), r + 3.0, Color(0, 0, 0, 0.25))
 	draw_circle(c, r + 3.0, UiKit.INK_DARK)
 	draw_circle(c, r, col)
 	draw_arc(c, r - 6.0, 0.0, TAU, 40, Color(1, 1, 1, 0.35), 2.0, true)
 	var ink := Color("#f6ead0")
-	if ice:
+	if fire:
+		# A flame.
+		var fp := c + Vector2(0, r * 0.45)
+		var outer := PackedVector2Array([fp + Vector2(-r * 0.42, 0), fp + Vector2(-r * 0.3, -r * 0.55), fp + Vector2(-r * 0.05, -r * 0.7),
+			fp + Vector2(0, -r * 1.05), fp + Vector2(r * 0.22, -r * 0.62), fp + Vector2(r * 0.42, 0), fp + Vector2(0, r * 0.2)])
+		draw_colored_polygon(outer, Color("#ff7a1a"))
+		var inner := PackedVector2Array([fp + Vector2(-r * 0.2, 0), fp + Vector2(0, -r * 0.55), fp + Vector2(r * 0.2, 0), fp + Vector2(0, r * 0.1)])
+		draw_colored_polygon(inner, Color("#ffe07a"))
+	elif ice:
 		for i in 6:
 			var d := Vector2.from_angle(i * TAU / 6.0 - PI / 2.0)
 			draw_line(c, c + d * r * 0.72, Color("#bfefff"), 4.0, true)

@@ -30,6 +30,7 @@ func _make(id := "monk", m := "") -> Node:
 
 func _run() -> void:
 	await process_frame
+	root.get_node("Ads").instant = true
 	var d := _make()
 	var t := 0.0
 	var lessons_seen := {}
@@ -145,6 +146,82 @@ func _run() -> void:
 		dz.queue_free()
 		await process_frame
 
+	# Pyra, the Ember Witch: the bot beats Easy and Medium, she goes INFERNO, uses every fire
+	# attack, and her sword dash can be parried perfectly (knocking her back).
+	for m in ["easy", "medium"]:
+		var fk := {}
+		var knocked := 0
+		for run in 3:
+			var df := _make("fire", m)
+			var tf := 0.0
+			while tf < 400.0 and df.state != df.State.WON and df.state != df.State.LOST:
+				_bot(df)
+				df.tick(DT)
+				tf += DT
+				for s2 in df.shots:
+					fk[String(s2.kind)] = true
+				if not df.windup.is_empty():
+					fk[String(df.windup.kind)] = true
+				if not df.dash.is_empty():
+					fk["dash"] = true
+					if df.dash.get("knocked", false):
+						fk["knocked"] = true
+			knocked += int(df.stats.sword)
+			print("fire %s #%d: %s after %.0fs, phase %d, hearts %d/%d, perfect %d, hits %d, dash knock-backs %d" % [
+				m, run + 1, "won" if df.state == df.State.WON else "lost", tf, df.phase, df.hearts, df.max_hearts,
+				int(df.stats.perfect), int(df.stats.hits), int(df.stats.sword)])
+			if df.state != df.State.WON:
+				failures.append("the bot should beat Pyra on %s" % m)
+			if df.phase != 2:
+				failures.append("Pyra should go INFERNO on %s" % m)
+			df.queue_free()
+			await process_frame
+		print("  attacks seen: ", ",".join(fk.keys()))
+		for k in ["fireball", "slash", "bat", "potion", "meteor", "pillar", "dash"]:
+			if not fk.has(k):
+				failures.append("Pyra (%s) never used %s" % [m, k])
+		if m == "medium" and not fk.has("firestorm"):
+			failures.append("Pyra (medium) never used her firestorm")
+		if knocked < 1:
+			failures.append("a perfect parry should knock Pyra's sword dash back (%s)" % m)
+
+	# Pyra on Nightmare: 5 lanes, the Clockwork Slash and Flame Walls, and in rage Ignis the
+	# dragon joins her. The bot should still win - but not quickly.
+	var pk := {}
+	var dp2 := _make("fire", "nightmare")
+	var tp := 0.0
+	var dragon_seen := false
+	var midnight := 0
+	var dragon_hits := 0
+	while tp < 1500.0 and dp2.state != dp2.State.WON and dp2.state != dp2.State.LOST:
+		_bot(dp2)
+		dp2.tick(DT)
+		tp += DT
+		for s3 in dp2.shots:
+			pk[String(s3.kind)] = true
+			if s3.get("sword", false) and s3.get("fire", false) and float(s3.t) < DT * 1.5:
+				midnight += 1
+		if not dp2.windup.is_empty():
+			pk[String(dp2.windup.kind)] = true
+		dragon_seen = dragon_seen or not dp2.dragon.is_empty()
+		if not dp2.dragon.is_empty() and float(dp2.dragon.get("flinch", 0.0)) > 2.98:
+			dragon_hits += 1
+	print("fire nightmare: %s after %.0fs, lanes %d, hearts %d/%d, dragon %s (flinched %d), midnights %d, perfect %d, hits %d" % [
+		"won" if dp2.state == dp2.State.WON else "lost", tp, dp2.lanes, dp2.hearts, dp2.max_hearts, "yes" if dragon_seen else "no",
+		dragon_hits, midnight, int(dp2.stats.perfect), int(dp2.stats.hits)])
+	print("  attacks seen: ", ",".join(pk.keys()))
+	if dp2.state != dp2.State.WON:
+		failures.append("the bot should be able to beat Pyra on Nightmare")
+	if tp < 200.0:
+		failures.append("Pyra's Nightmare should be a long fight (the bot won in %.0fs)" % tp)
+	if not dragon_seen:
+		failures.append("Pyra should summon her dragon in rage on Nightmare")
+	for k in ["clock", "wall", "breath", "dragonball", "sword"]:
+		if not pk.has(k):
+			failures.append("Pyra (nightmare) never used %s" % k)
+	dp2.queue_free()
+	await process_frame
+
 	# Nightmare: 5 lanes, a long fight, the sword (parried perfectly it flies back), RAGE at
 	# half health and Absolute Zero at 15%. The bot should still win - but not quickly.
 	var nk := {}
@@ -184,7 +261,8 @@ func _run() -> void:
 		failures.append("the bot should be able to beat Glacius on Nightmare")
 	if tn < 240.0:
 		failures.append("Nightmare should be a long fight (the bot won in %.0fs)" % tn)
-	if rage_at < 0.0 or not ult_seen or not stunned:
+	# (If Absolute Zero takes the last heart, the revive is used and there's no stun.)
+	if rage_at < 0.0 or not ult_seen or (not stunned and dn.revives_used == 0):
 		failures.append("Nightmare should go into RAGE and use Absolute Zero (and be stunned after)")
 	if int(sn.sword) < 1 or gusts < 1:
 		failures.append("the sword should be knocked back and rage gusts should blow")
@@ -232,6 +310,18 @@ func _run() -> void:
 	while ts < 60.0 and ds.state == ds.State.PLAY:
 		ds.tick(DT)
 		ts += DT
+	# Out of hearts: a revive is offered (one on medium). Watch it: full hearts, back in the
+	# fight. Out again: no second revive - it's lost.
+	var offered: bool = ds.state == ds.State.REVIVE
+	ds.revive_choice(true)
+	var back: bool = ds.state == ds.State.PLAY and ds.hearts == ds.max_hearts
+	while ts < 120.0 and ds.state == ds.State.PLAY:
+		ds.tick(DT)
+		ts += DT
+	print("revive: offered %s, back with full hearts %s, then %s" % ["yes" if offered else "no", "yes" if back else "no",
+		"lost" if ds.state == ds.State.LOST else String(ds.State.keys()[ds.state])])
+	if not offered or not back:
+		failures.append("running out of hearts should offer a revive that brings Inky back")
 	print("ice medium, standing still: %s after %.0fs" % ["lost" if ds.state == ds.State.LOST else "alive", ts])
 	if ds.state != ds.State.LOST:
 		failures.append("standing still should lose against Glacius")
@@ -280,12 +370,32 @@ static func _bot(d: Node) -> void:
 	if d.state == d.State.TALK:
 		d.continue_talk()
 		return
+	if d.state == d.State.REVIVE:
+		d.revive_choice(true)
+		return
 	if d.state != d.State.PLAY or d.frozen > 0.0:
 		return
 	# Absolute Zero: get to the warm lane.
 	if d.ult_t >= 0.0:
 		if d.lane != d.safe_lane:
 			d.dodge(signi(d.safe_lane - d.lane))
+		return
+	# The Clockwork Slash: get out of the lane its hand lands on next.
+	for c in d.shots:
+		if c.get("clock", false) and c.state == "tick" and float(c.next) < 0.42 and d.lane in d.clock_next(c):
+			var nxt: Array = d.clock_next(c)
+			var best := -1
+			for ln in d.lanes:
+				if not (ln in nxt) and (best < 0 or absi(ln - d.lane) < absi(best - d.lane)):
+					best = ln
+			if best >= 0:
+				d.dodge(signi(best - d.lane))
+			return
+	# Pyra's dash: parry the swing as the ring closes.
+	if not d.dash.is_empty() and d.dash.phase == "lock" and not d.dash.resolved and d.lane == int(d.dash.lane):
+		var dl: float = float(d.boss.get("dash_lock", 0.55)) - float(d.dash.t)
+		if dl <= 0.06 and dl >= -0.02:
+			d.parry()
 		return
 	# The sword: parry it right as it reaches Inky.
 	for sw in d.shots:

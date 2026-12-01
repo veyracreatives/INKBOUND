@@ -22,19 +22,23 @@ func _process(_delta: float) -> bool:
 			root.add_child(screen)
 		60:
 			_shot("b1_books")
-			screen.open_book("adventure")
-		95:
-			_shot("b2_chosen")
-		130:
-			_shot("b3_opening")
-		170:
-			_shot("b4_diving")
-			# Stop before the scene changes; show the boss page instead.
+			screen.open_book("boss")
+		100:
+			_shot("b2_gliding")
+		128:
+			_shot("b3_cover")
+		150:
+			_shot("b4_pages")
+		200:
+			_shot("b5_glow")
+		255:
+			_shot("b6_diving")
+			# Stop before the scene changes.
 			screen.queue_free()
 			var boss := (load("res://scenes/boss_select.tscn") as PackedScene).instantiate()
 			root.add_child(boss)
-		230:
-			_shot("b5_boss_page")
+		290:
+			_shot("b7_boss_page")
 			return true
 	return false
 

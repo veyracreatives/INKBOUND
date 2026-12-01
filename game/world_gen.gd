@@ -31,9 +31,24 @@ var islands: Array[Island] = []
 var hazards: Array[Hazard] = []
 var droplets: Array[Droplet] = []
 var powerups: Array[PowerUp] = []
+var critters: Array = []
 var next_id := 0
 var _last_power := -10
 var _last_file := ""
+## Endless tile bridges: {"to": island id, "rows": [{"pos", "lane", "hit", "crack", "crack_t"}],
+## "next": the next row to tap, "done"}.
+var bridges: Array = []
+## Hazards/drops/power-ups of each fork lane ("fork:lane"), removed when that lane isn't taken.
+var fork_items := {}
+var _fork_seq := 0
+var _last_feature := 0
+## The run's twist (daily runs and challenges), see Goals.TWISTS: "" none.
+var twist := ""
+## How the gap being filled should be: "" normal, "calm" (no hazards), "bonus" (extra ink).
+var _gap_mode := ""
+const LANE_X := [185.0, 535.0]
+const TILE_X := [210.0, 360.0, 510.0]
+const MIX := ["candy", "haunted", "clock", "storm", "galaxy"]
 
 
 func reset(seed_value: int) -> void:
@@ -50,9 +65,15 @@ func reset(seed_value: int) -> void:
 	hazards.clear()
 	droplets.clear()
 	powerups.clear()
+	critters.clear()
 	_last_power = -10
 	next_id = 0
 	_last_file = ""
+	bridges.clear()
+	fork_items.clear()
+	_fork_seq = 0
+	_last_feature = 0
+	_gap_mode = ""
 	_add_island(null)
 
 
@@ -63,7 +84,8 @@ func meters_at(y: float) -> float:
 func difficulty(island_id: int) -> float:
 	if level > 0:
 		return clampf(Levels.difficulty(level) + island_id * 0.015, 0.0, 1.0)
-	return clampf((island_id - 2) / Tuning.DIFFICULTY_ISLANDS, 0.0, 1.0)
+	return minf(pow(clampf((island_id - 2) / Tuning.ENDLESS_DIFFICULTY_ISLANDS, 0.0, 1.0), Tuning.ENDLESS_DIFFICULTY_CURVE),
+		Tuning.ENDLESS_DIFFICULTY_MAX)
 
 
 func last() -> Island:
@@ -71,10 +93,50 @@ func last() -> Island:
 
 
 func get_island(island_id: int) -> Island:
+	var any: Island = null
 	for isl in islands:
 		if isl.id == island_id:
-			return isl
-	return null
+			if not isl.dropped:
+				return isl
+			any = isl
+	return any
+
+
+## The islands you can draw to next (two at a fork, else one).
+func candidates(island_id: int) -> Array[Island]:
+	var out: Array[Island] = []
+	for isl in islands:
+		if isl.id == island_id and not isl.dropped:
+			out.append(isl)
+	return out
+
+
+## A fork lane was taken: the other lane's islands drop away, with their hazards and drops.
+func choose(isl: Island) -> void:
+	if isl == null or isl.fork < 0:
+		return
+	for other in islands:
+		if other.fork == isl.fork and other.lane != isl.lane and not other.dropped:
+			other.dropped = true
+			other.drop_t = 0.0
+	var key := "%d:%d" % [isl.fork, 1 - isl.lane]
+	var items: Dictionary = fork_items.get(key, {})
+	for h in items.get("h", []):
+		hazards.erase(h)
+	for dp in items.get("d", []):
+		droplets.erase(dp)
+	for pu in items.get("p", []):
+		powerups.erase(pu)
+	fork_items.erase(key)
+	fork_items.erase("%d:%d" % [isl.fork, isl.lane])
+
+
+## The tile bridge leading to this island (if it has one and it isn't crossed yet).
+func bridge_to(island_id: int) -> Dictionary:
+	for br in bridges:
+		if int(br.to) == island_id and not br.done:
+			return br
+	return {}
 
 
 ## Generates islands until the world reaches up to y_top.
@@ -105,20 +167,175 @@ func cull_below(y: float, keep_id: int) -> void:
 		if pu.pos.y - 60.0 < y:
 			kept_p.append(pu)
 	powerups = kept_p
+	var kept_c: Array = []
+	for c in critters:
+		if c.pos.y - 80.0 < y:
+			kept_c.append(c)
+	critters = kept_c
 
 
 func _add_island(prev: Island) -> void:
-	if IslandArt.available():
-		_add_sprite_island(prev)
-	else:
+	if not IslandArt.available():
 		_add_drawn_island(prev)
+		return
+	if prev != null and level == 0 and next_id - _last_feature >= Tuning.FEATURE_SPACING:
+		var r := rng.randf()
+		if next_id >= Tuning.FORK_FROM_ISLAND and r < _fork_chance():
+			_add_fork(prev)
+			_last_feature = next_id
+			return
+		if next_id >= Tuning.BRIDGE_FROM_ISLAND and r > 1.0 - Tuning.BRIDGE_CHANCE * (2.5 if twist == "bridges" else 1.0):
+			# The island before a bridge must stay put (the tiles start from it).
+			prev.crumble = false
+			_add_bridge(prev)
+			_last_feature = next_id
+			return
+		if next_id >= Tuning.STONES_FROM_ISLAND and r >= _fork_chance() and r < _fork_chance() + Tuning.STONES_CHANCE:
+			_add_stones(prev)
+			_last_feature = next_id
+			return
+	var isl := _add_sprite_island(prev)
+	if level == 0 and isl.id >= Tuning.SPECIAL_FROM_ISLAND and isl.id - _last_feature >= 2:
+		var r2 := rng.randf()
+		var k := 2.2 if twist == "wobbly" else 1.0
+		if r2 < Tuning.CRUMBLE_CHANCE * k:
+			isl.crumble = true
+		elif r2 < (Tuning.CRUMBLE_CHANCE + Tuning.SLIDE_CHANCE) * k:
+			_make_slide(isl)
+
+
+func _fork_chance() -> float:
+	return Tuning.FORK_CHANCE * (2.0 if twist == "forks" else 1.0)
+
+
+## Stepping stones: three or four tiny islands close together, zig-zagging up.
+func _add_stones(prev: Island) -> void:
+	var p := prev
+	var n := rng.randi_range(3, 4)
+	var side := -1.0 if prev.exit().x > Tuning.WORLD_WIDTH * 0.5 else 1.0
+	for i in n:
+		var x := clampf(p.exit().x + side * rng.randf_range(110.0, 170.0), 140.0, Tuning.WORLD_WIDTH - 140.0)
+		side = -side
+		_gap_mode = "calm"
+		p = _add_sprite_island(p, {"x": x, "scale": 0.45, "gap": rng.randf_range(70.0, 105.0)})
+		p.stone = true
+	_gap_mode = ""
+
+
+## Sets an island sliding side to side, as far as the screen allows.
+func _make_slide(isl: Island) -> void:
+	var lo := INF
+	var hi := -INF
+	for v in isl.polygon:
+		lo = minf(lo, v.x)
+		hi = maxf(hi, v.x)
+	var room := minf(lo - 12.0, Tuning.WORLD_WIDTH - 12.0 - hi)
+	var amp := minf(rng.randf_range(70.0, 120.0), room)
+	if amp < 45.0:
+		return
+	isl.slide_amp = amp
+	isl.slide_speed = rng.randf_range(1.1, 1.7)
+	isl.slide_t = rng.randf() * TAU
+	isl.slide_off = sin(isl.slide_t) * amp
+	isl.shift(Vector2(isl.slide_off, 0.0))
+	for dp in droplets:
+		if isl.contains(dp.pos):
+			isl.riders.append(dp)
+	for c in critters:
+		if isl.contains(c.pos):
+			isl.riders.append(c)
+
+
+## Moves sliding islands (until they're reached).
+func update(delta: float) -> void:
+	for isl in islands:
+		if isl.slide_amp <= 0.0 or isl.connected or isl.dropped:
+			continue
+		isl.slide_t += delta * isl.slide_speed
+		var off := sin(isl.slide_t) * isl.slide_amp
+		isl.shift(Vector2(off - isl.slide_off, 0.0))
+		isl.slide_off = off
+
+
+## A fork: the road splits into two lanes (one or two islands each) that merge into one
+## island again. One lane is calm; the other ("bonus") has extra ink and a power-up, and
+## its usual hazards.
+func _add_fork(prev: Island) -> void:
+	_fork_seq += 1
+	var fid := _fork_seq
+	var length := 1 if rng.randf() < 0.6 else 2
+	var bonus_lane := rng.randi() % 2
+	var base := next_id
+	var ends: Array[Island] = []
+	for ln in 2:
+		var p := prev
+		var h0 := hazards.size()
+		var d0 := droplets.size()
+		var p0 := powerups.size()
+		for s in length:
+			next_id = base + s
+			_gap_mode = "bonus" if ln == bonus_lane else "calm"
+			p = _add_sprite_island(p, {"x": LANE_X[ln], "scale": 0.7, "lane": ln, "fork": fid, "bonus": ln == bonus_lane})
+		_gap_mode = ""
+		ends.append(p)
+		fork_items["%d:%d" % [fid, ln]] = {"h": hazards.slice(h0), "d": droplets.slice(d0), "p": powerups.slice(p0)}
+	next_id = base + length
+	# The lanes merge: an island in the middle, above both lanes' ends.
+	var hi: Island = ends[0] if ends[0].exit().y < ends[1].exit().y else ends[1]
+	var lo: Island = ends[1] if hi == ends[0] else ends[0]
+	var h1 := hazards.size()
+	var d1 := droplets.size()
+	var p1 := powerups.size()
+	var merge := _add_sprite_island(hi, {"x": Tuning.WORLD_WIDTH * 0.5})
+	var hi_items: Dictionary = fork_items["%d:%d" % [fid, hi.lane]]
+	hi_items.h.append_array(hazards.slice(h1))
+	hi_items.d.append_array(droplets.slice(d1))
+	hi_items.p.append_array(powerups.slice(p1))
+	var h2 := hazards.size()
+	var d2 := droplets.size()
+	var p2 := powerups.size()
+	_gap_mode = "calm" if not lo.bonus else ""
+	_fill_gap(lo, merge, difficulty(merge.id), merge.cliff)
+	_gap_mode = ""
+	var lo_items: Dictionary = fork_items["%d:%d" % [fid, lo.lane]]
+	lo_items.h.append_array(hazards.slice(h2))
+	lo_items.d.append_array(droplets.slice(d2))
+	lo_items.p.append_array(powerups.slice(p2))
+
+
+## A piano-tile bridge: rows of three tiles across a long gap. One tile in each row lights
+## up; tap it to hop Inky onto it. Miss a row and he falls.
+func _add_bridge(prev: Island) -> void:
+	var rows := rng.randi_range(5, 8)
+	var gap := rows * Tuning.BRIDGE_ROW + 90.0
+	var a := prev.exit()
+	var isl := _add_sprite_island(prev, {"x": Tuning.WORLD_WIDTH * 0.5, "gap": gap, "no_gap": true})
+	var br := {"to": isl.id, "rows": [], "next": 0, "done": false}
+	var last := -1
+	var run := 0
+	for i in rows:
+		var ln := rng.randi() % 3
+		if ln == last:
+			run += 1
+			if run >= 2:
+				ln = (ln + 1 + rng.randi() % 2) % 3
+				run = 0
+		else:
+			run = 0
+		last = ln
+		var pos := Vector2(TILE_X[ln], a.y - 100.0 - i * Tuning.BRIDGE_ROW)
+		br.rows.append({"pos": pos, "lane": ln, "hit": false, "crack": -1, "crack_t": 0.0})
+	bridges.append(br)
 
 
 ## Island built from a Blender-rendered sprite of the current world.
-func _add_sprite_island(prev: Island) -> void:
+func _add_sprite_island(prev: Island, opt := {}) -> Island:
 	var isl := Island.new()
 	isl.id = next_id
 	next_id += 1
+	isl.fork = int(opt.get("fork", -1))
+	isl.lane = int(opt.get("lane", -1))
+	isl.bonus = bool(opt.get("bonus", false))
 	var d := difficulty(isl.id)
 	var a := Vector2(Tuning.WORLD_WIDTH * 0.5, START_Y)
 	var desired_x := a.x
@@ -127,6 +344,10 @@ func _add_sprite_island(prev: Island) -> void:
 		a = prev.exit()
 		gap = lerpf(110.0, 235.0, d) + rng.randf_range(-20.0, 40.0)
 		desired_x = clampf(a.x + rng.randf_range(-1.0, 1.0) * lerpf(110.0, 250.0, d), 120.0, Tuning.WORLD_WIDTH - 120.0)
+		if opt.has("gap"):
+			gap = float(opt.gap)
+		if opt.has("x"):
+			desired_x = float(opt.x)
 	var world_now := plan.at(meters_at(a.y - gap - 200.0))
 	isl.world = world_now.x
 	var wid := Worlds.id(isl.world)
@@ -144,6 +365,8 @@ func _add_sprite_island(prev: Island) -> void:
 	var sc := 1.0 if prev == null else rng.randf_range(lerpf(0.98, 0.86, d), lerpf(1.08, 0.96, d))
 	if isl.arena:
 		sc = 0.8
+	if opt.has("scale"):
+		sc = float(opt.scale) * rng.randf_range(0.96, 1.03)
 	isl.flip = prev != null and (rng.randf() < 0.5 or debug_force_flip)
 	var size := Vector2(float(art["size"][0]), float(art["size"][1])) * sc
 	var local := PackedVector2Array()
@@ -160,7 +383,7 @@ func _add_sprite_island(prev: Island) -> void:
 	var wl := hi.x - lo.x
 	var cxl := (lo.x + hi.x) * 0.5
 	# Horizontal placement: road strip near the desired entry, island kept on screen.
-	var ox := desired_x - cxl + rng.randf_range(-0.12, 0.12) * wl
+	var ox := desired_x - cxl + (0.0 if opt.has("x") else rng.randf_range(-0.12, 0.12) * wl)
 	ox = clampf(ox, 10.0 - lo.x, Tuning.WORLD_WIDTH - 10.0 - hi.x)
 	var corridor := wl * (0.15 if prev == null else 0.2)
 	var entry_lx := clampf(desired_x - ox, cxl - corridor, cxl + corridor)
@@ -182,8 +405,9 @@ func _add_sprite_island(prev: Island) -> void:
 	isl.half = (hi - lo) * 0.5
 	isl.center = (lo + hi) * 0.5 + origin
 	isl.road = _road(entry, exit, entry.y - exit.y, cxl + ox, wl * 0.95)
+	isl.cliff = cliff
 	islands.append(isl)
-	if prev != null:
+	if prev != null and not opt.get("no_gap", false):
 		_fill_gap(prev, isl, d, cliff)
 		if rng.randf() < 0.6 and isl.road.size() > 6:
 			var dp := Droplet.new()
@@ -191,6 +415,25 @@ func _add_sprite_island(prev: Island) -> void:
 			dp.phase = rng.randf() * TAU
 			droplets.append(dp)
 			droplets_total += 1
+		if not isl.arena and not opt.has("fork") and not opt.has("scale") and isl.road.size() > 8 \
+				and rng.randf() < Tuning.CRITTER_CHANCE * (3.0 if twist == "critters" else 1.0):
+			_add_critter(isl)
+	return isl
+
+
+## A lost critter (for the sticker book) beside the island's road.
+func _add_critter(isl: Island) -> void:
+	var k := rng.randi_range(3, isl.road.size() - 4)
+	var along := (isl.road[k + 1] - isl.road[k - 1]).normalized()
+	var side := along.orthogonal() * (1.0 if rng.randf() < 0.5 else -1.0)
+	var pos := isl.road[k] + side * 52.0
+	if not isl.contains(pos):
+		pos = isl.road[k] - side * 52.0
+	var c := Stickers.Critter.new()
+	c.pos = pos
+	c.phase = rng.randf() * TAU
+	c.id = Stickers.pick(isl.world, rng)
+	critters.append(c)
 
 
 ## Top and bottom (y) of a polygon along a vertical line at x.
@@ -317,6 +560,106 @@ func _decorate(isl: Island) -> void:
 		})
 
 
+## Drops in a line along the way from a to b (side shifts them off the line).
+func _drop_trail(a: Vector2, b: Vector2, perp: Vector2, n: int, side: float) -> void:
+	for k in n:
+		var dp := Droplet.new()
+		dp.pos = a.lerp(b, lerpf(0.22, 0.78, (k + 0.5) / n)) + perp * side
+		dp.pos.x = clampf(dp.pos.x, 50.0, Tuning.WORLD_WIDTH - 50.0)
+		dp.phase = rng.randf() * TAU
+		droplets.append(dp)
+		droplets_total += 1
+
+
+## Which worlds bring their own hazard.
+const WORLD_HAZARD := {"candy": Hazard.Type.GUMDROP, "haunted": Hazard.Type.GHOST, "clock": Hazard.Type.GEAR,
+	"storm": Hazard.Type.BOLT, "galaxy": Hazard.Type.PLANET}
+
+
+## The world's own hazard(s) for a gap from a to b (gears sometimes come in meshing pairs).
+func _world_hazards(wid: String, a: Vector2, b: Vector2, perp: Vector2, d: float, gap_len: float) -> Array[Hazard]:
+	var out: Array[Hazard] = []
+	var hz := Hazard.new()
+	hz.type = WORLD_HAZARD[wid]
+	var mid := a.lerp(b, rng.randf_range(0.42, 0.58)) + perp * rng.randf_range(-20.0, 20.0)
+	hz.pos = mid
+	match wid:
+		"candy":
+			hz.radius = rng.randf_range(34.0, 40.0 + 8.0 * d)
+			hz.speed = rng.randf_range(1.6, 2.4)
+			hz.phase = rng.randf() * TAU
+			if d > 0.35 and rng.randf() < 0.4:
+				hz.move = Vector2(rng.randf_range(45.0, 75.0), 0.0)
+		"haunted":
+			hz.radius = rng.randf_range(32.0, 38.0)
+			hz.move = Vector2(rng.randf_range(50.0, 90.0), rng.randf_range(30.0, 50.0))
+			hz.speed = rng.randf_range(0.8, 1.2)
+			hz.phase = rng.randf() * TAU
+			hz.clock = rng.randf() * (Hazard.GHOST_SOLID + Hazard.GHOST_FADE * 2.0 + Hazard.GHOST_GONE)
+		"clock":
+			hz.radius = rng.randf_range(46.0, 56.0 + 6.0 * d)
+			hz.speed = rng.randf_range(0.9, 1.6) * (1.0 if rng.randf() < 0.5 else -1.0)
+			hz.phase = rng.randf() * TAU
+		"storm":
+			# The column stays inside the gap's height, so it never reaches the islands' roads.
+			var dy := absf(b.y - a.y)
+			if dy < 280.0:
+				return out
+			hz.reach = clampf(dy * 0.55, 160.0, 300.0)
+			hz.pos = mid - Vector2(0, hz.reach * 0.5)
+			hz.clock = rng.randf() * (Hazard.BOLT_REST + Hazard.BOLT_CHARGE + Hazard.BOLT_STRIKE)
+			hz.radius = 40.0
+		"galaxy":
+			hz.radius = rng.randf_range(24.0, 30.0)
+			var spin := 1.0 if rng.randf() < 0.5 else -1.0
+			hz.moons.append({"arm": rng.randf_range(74.0, 86.0), "r": rng.randf_range(14.0, 17.0),
+				"speed": spin * rng.randf_range(1.3, 1.9), "phase": rng.randf() * TAU})
+			if d > 0.3 and rng.randf() < 0.6:
+				hz.moons.append({"arm": rng.randf_range(108.0, 120.0), "r": rng.randf_range(12.0, 15.0),
+					"speed": -spin * rng.randf_range(0.9, 1.3), "phase": rng.randf() * TAU})
+	# Shrink it to fit the gap, leaving room to draw in and out past it. Too small a gap: none.
+	var room := gap_len * 0.5 - 80.0
+	match wid:
+		"candy":
+			hz.move.x = minf(hz.move.x, maxf(0.0, room - hz.radius * 1.18))
+			hz.radius = minf(hz.radius, room / 1.18)
+			if hz.radius < 26.0:
+				return out
+		"haunted":
+			var m := clampf(room - hz.radius, 0.0, hz.move.length())
+			hz.move = hz.move.normalized() * m if hz.move.length() > 0.0 else Vector2.ZERO
+			if room < hz.radius + 10.0:
+				return out
+		"clock":
+			hz.radius = minf(hz.radius, room)
+			if hz.radius < 34.0:
+				return out
+		"galaxy":
+			if hz.moons.size() > 1 and float(hz.moons[1].arm) + float(hz.moons[1].r) > room:
+				hz.moons.remove_at(1)
+			var m0: Dictionary = hz.moons[0]
+			m0.arm = minf(float(m0.arm), room - float(m0.r))
+			if float(m0.arm) < hz.radius + float(m0.r) + 22.0:
+				return out
+	var reach := hz.danger_radius() if hz.type != Hazard.Type.BOLT else 40.0
+	var lo := 70.0 + minf(reach, 150.0) * 0.5
+	hz.pos.x = clampf(hz.pos.x, lo, Tuning.WORLD_WIDTH - lo)
+	hz.home = hz.pos
+	out.append(hz)
+	if wid == "clock" and gap_len > 420.0 and rng.randf() < 0.3 + 0.35 * d:
+		# A second gear meshing with the first, turning the other way.
+		var g2 := Hazard.new()
+		g2.type = Hazard.Type.GEAR
+		g2.radius = rng.randf_range(34.0, 44.0)
+		g2.speed = -hz.speed * hz.radius / g2.radius
+		g2.phase = rng.randf() * TAU
+		var side := 1.0 if hz.pos.x < Tuning.WORLD_WIDTH * 0.5 else -1.0
+		g2.pos = hz.pos + Vector2(side * (hz.radius + g2.radius) * 0.92, rng.randf_range(-18.0, 18.0))
+		g2.home = g2.pos
+		out.append(g2)
+	return out
+
+
 ## Places drops and hazards in the open air between two islands
 ## (below the next island's hanging cliff, if it has one).
 func _fill_gap(prev: Island, isl: Island, d: float, cliff: float = 0.0) -> void:
@@ -333,8 +676,47 @@ func _fill_gap(prev: Island, isl: Island, d: float, cliff: float = 0.0) -> void:
 		blot_ok = level >= 2 and isl.id >= 2 and not boss_level
 		eraser_ok = level >= 4 and isl.id >= 3 and not boss_level
 	var endless := level == 0
+	if _gap_mode == "calm":
+		# The calm lane of a fork: a couple of drops on the way, nothing in the way.
+		_drop_trail(a, b, perp, 2, 0.0)
+		return
 	var spinner_ok := endless and isl.id >= Tuning.SPINNER_FROM_ISLAND
-	if spinner_ok and gap_len > 260.0 and rng.randf() < lerpf(0.18, 0.4, d):
+	# The later worlds' own hazards (gumdrops, ghosts, gears, lightning, planets) come first.
+	var wid := Worlds.id(isl.world)
+	var world_hz := false
+	var mix_from := 3 if twist == "mix" else Tuning.MIX_HAZARDS_FROM_ISLAND
+	if endless and not WORLD_HAZARD.has(wid) and isl.id >= mix_from and rng.randf() < (0.6 if twist == "mix" else 0.3):
+		# Endless mixes the later worlds' hazards into the early worlds for variety.
+		wid = MIX[rng.randi() % MIX.size()]
+	if WORLD_HAZARD.has(wid) and not boss_level and gap_len > 200.0:
+		var chance := lerpf(0.35, 0.6, d) if isl.id >= Tuning.BLOT_FROM_ISLAND else 0.0
+		if level > 0:
+			# Gentle on the world's first level, then more and more of them.
+			var k := (level - 1) % Levels.BOSS_EVERY
+			chance = lerpf(0.5, 0.9, k / 8.0) if isl.id >= 1 else 0.0
+		if rng.randf() < chance:
+			for hz in _world_hazards(wid, a, b, perp, d, gap_len):
+				hazards.append(hz)
+				blot_pos = hz.center()
+			has_blot = true
+			world_hz = true
+	if wid == "galaxy" and absf(ab.y) > 240.0 and not boss_level and rng.randf() < lerpf(0.2, 0.4, d):
+		# Comets streak across now and then and cut the ink (they never hurt Inky).
+		var cm := Hazard.new()
+		cm.type = Hazard.Type.PLANE
+		cm.look = "comet"
+		cm.size = Vector2(80, 36)
+		cm.pos = Vector2(-200.0, a.lerp(b, rng.randf_range(0.25, 0.75)).y)
+		cm.dir = 1.0 if rng.randf() < 0.5 else -1.0
+		cm.x_min = -80.0 if cm.dir > 0 else Tuning.WORLD_WIDTH + 80.0
+		cm.x_max = Tuning.WORLD_WIDTH + 80.0 if cm.dir > 0 else -80.0
+		cm.fly_time = rng.randf_range(1.0, 1.4)
+		cm.rest = rng.randf_range(2.6, 3.6)
+		cm.clock = rng.randf() * (cm.fly_time + cm.rest)
+		hazards.append(cm)
+	if world_hz:
+		pass
+	elif spinner_ok and gap_len > 260.0 and rng.randf() < lerpf(0.18, 0.4, d):
 		var sp := Hazard.new()
 		sp.type = Hazard.Type.SPINNER
 		sp.radius = rng.randf_range(22.0, 27.0)
@@ -363,7 +745,7 @@ func _fill_gap(prev: Island, isl: Island, d: float, cliff: float = 0.0) -> void:
 		hazards.append(hz)
 		has_blot = true
 		blot_pos = hz.pos
-	if eraser_ok and absf(ab.y) > 230.0 and rng.randf() < lerpf(0.2, 0.55, d):
+	if eraser_ok and not world_hz and absf(ab.y) > 230.0 and rng.randf() < lerpf(0.2, 0.55, d):
 		var ez := Hazard.new()
 		ez.type = Hazard.Type.ERASER
 		var t := 0.5
@@ -392,7 +774,13 @@ func _fill_gap(prev: Island, isl: Island, d: float, cliff: float = 0.0) -> void:
 		pl.rest = rng.randf_range(1.8, 3.0)
 		pl.clock = rng.randf() * (pl.fly_time + pl.rest)
 		hazards.append(pl)
-	if endless and isl.id >= Tuning.POWER_FROM_ISLAND and isl.id - _last_power >= 3 and rng.randf() < Tuning.POWER_CHANCE:
+	if _gap_mode == "bonus":
+		# The bonus lane: a trail of ink right along the way, and a power-up off to one side.
+		_drop_trail(a, b, perp, 5, 0.0)
+		if endless and isl.id >= Tuning.POWER_FROM_ISLAND:
+			_last_power = isl.id - 3
+	var power_chance := 0.7 if _gap_mode == "bonus" else Tuning.POWER_CHANCE
+	if endless and isl.id >= Tuning.POWER_FROM_ISLAND and isl.id - _last_power >= 3 and rng.randf() < power_chance:
 		var pu := PowerUp.new()
 		pu.kind = PowerUp.pick(rng)
 		var side := -1.0 if rng.randf() < 0.5 else 1.0

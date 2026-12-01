@@ -860,8 +860,210 @@ def house_ember(root, rng):
         part("Spike", bm_cone(0.2, 0.0, 0.9, 6), "#3e3040", root, (p[0], p[1], 0), smooth=False)
 
 
+def house_candy(root, rng):
+    """A gingerbread cottage with frosting snow, gumdrops and a candy-cane chimney."""
+    island(root, 3.3, 2.3, rng, "#ffd1ea", "#ff8fc4", "#fff4fb", "#f7d6ea", "#8a5a3e", top_lines=("Y", 0.4, "#ffe3f2"))
+    h = empty("Gingerbread", root, (0, 0.35, 0))
+    part("Walls", bm_box(2.6, 2.0, 1.6, 0.12), "#c98a4a", h, (0, 0, 0), lines=("Z", 0.4, "#b07438"))
+    roof_pts = [(-1.65, 0.0), (1.65, 0.0), (0.0, 1.35)]
+    part("Roof", bm_prism(roof_pts, 2.3), "#ff8fc4", h, (0, 0, 1.6), smooth=False, lines=("X", 0.3, "#ff6fae"))
+    # Dripping frosting along the eaves.
+    for i in range(13):
+        x = -1.6 + i * 0.27
+        part("Icing", bm_sphere(0.13, 1, 1, 1.3), "#fff6ee", h, (x, -1.18, 1.6 - 0.08 * (i % 2)))
+    for i in range(7):
+        t = i / 6.0
+        for sx in (-1, 1):
+            part("Gumdrop", bm_sphere(0.13, 1, 1, 1.1), ["#ff5a6a", "#ffd23f", "#5fd0ff", "#7ad94f"][i % 4], h,
+                 (sx * 1.6 * (1 - t), -1.05, 1.62 + 1.35 * t))
+    # Candy-cane chimney.
+    ch = empty("Cane", h, (0.9, 0.3, 2.2))
+    for i in range(7):
+        part("CaneStripe", bm_cone(0.2, 0.2, 0.18, 14), "#ff4a5a" if i % 2 == 0 else "#ffffff", ch, (0, 0, i * 0.18),
+             outline=0.02 if i == 0 else 0.0)
+    puffs(ch, (0, 0, 1.4), "#ffd1ea", n=3)
+    # Door, windows, a lollipop by the door.
+    arch_door(h, (0.0, -1.02, 0.02), 0.7, 1.1, "#ff6fae", frame="#fff6ee", knob="#ffd23f")
+    glow_window(h, (-0.85, -1.0, 0.75), 0.45, 0.45, frame="#fff6ee", round_win=True)
+    glow_window(h, (0.85, -1.0, 0.75), 0.45, 0.45, frame="#fff6ee", round_win=True)
+    for p, col in [((-2.3, -0.9), "#ff5fa8"), ((2.4, -0.6), "#5fd0ff")]:
+        lp = empty("Lollipop", root, (p[0], p[1], 0))
+        part("Stick", bm_cone(0.05, 0.05, 1.3, 8), "#fff6ee", lp, (0, 0, 0))
+        disc = empty("Swirl", lp, (0, 0, 1.55), (math.pi / 2, 0, 0))
+        for i, r in enumerate([0.5, 0.38, 0.26, 0.14]):
+            part("Ring", bm_cone(r, r, 0.1, 24), [col, "#ffffff", col, "#ffffff"][i], disc, (0, 0, -0.05 - i * 0.006),
+                 outline=0.015 if i == 0 else 0.0)
+    for p in [(-1.6, -1.6), (1.5, -1.7), (-2.4, 0.8), (2.5, 1.0)]:
+        cup = empty("Cupcake", root, (p[0], p[1], 0))
+        part("Wrapper", bm_cone(0.22, 0.28, 0.28, 16), rng.choice(["#5fd0ff", "#ffd23f", "#b07cff"]), cup, (0, 0, 0), smooth=False)
+        part("Frosting", bm_sphere(0.3, 1, 1, 0.75), "#fff6ee", cup, (0, 0, 0.33))
+        part("Cherry", bm_sphere(0.08), "#ff3a4a", cup, (0, 0, 0.62))
+    fx(h, "sparkle", (0, -1.2, 3.1), "#ffffff")
+
+
+def house_haunted(root, rng):
+    """A crooked haunted manor with a tower, glowing windows, a graveyard and a big moon."""
+    island(root, 3.4, 2.5, rng, "#56705e", "#9a86d0", "#d9d2c0", "#b8ae98", "#3b3448", glow_rim=0.25)
+    h = empty("Manor", root, (0, 0.4, 0))
+    part("Hall", bm_box(2.6, 2.0, 1.7, 0.06), "#6a5a7a", h, (0, 0, 0), rot=(0, 0.04, 0), lines=("Z", 0.3, "#5a4a6a"))
+    part("Roof", bm_prism([(-1.55, 0.0), (1.55, 0.0), (0.1, 1.2)], 2.2), "#3a3048", h, (0, 0, 1.7), rot=(0, -0.05, 0),
+         smooth=False, lines=("X", 0.25, "#2a2236"))
+    tw = empty("Tower", h, (-1.2, 0.2, 0))
+    part("TowerBody", bm_cone(0.55, 0.5, 2.8, 12), "#5e4e70", tw, (0, 0, 0), lines=("Z", 0.3, "#4e3e60"))
+    part("TowerRoof", bm_cone(0.75, 0.0, 1.3, 12), "#3a3048", tw, (0, 0, 2.8), rot=(0.08, -0.1, 0), smooth=False)
+    glow_window(tw, (0, -0.52, 2.0), 0.3, 0.42, frame="#3a3048", light="#9fffe0")
+    arch_door(h, (0.35, -1.02, 0.02), 0.72, 1.15, "#3a2a40", frame="#9a96a8", knob="#9fffe0", studs=True)
+    glow_window(h, (-0.45, -1.0, 1.1), 0.36, 0.5, frame="#3a3048", light="#9fffe0")
+    glow_window(h, (1.05, -1.0, 1.1), 0.36, 0.5, frame="#3a3048", light="#ffe14d")
+    glow_window(h, (0.3, -0.9, 2.2), 0.4, 0.4, frame="#3a3048", light="#ffe14d", round_win=True)
+    part("Chimney", bm_box(0.4, 0.4, 1.0, 0.03), "#4a3e58", h, (1.0, 0.4, 2.0), rot=(0, 0.12, 0))
+    puffs(h, (1.05, 0.4, 3.15), "#b8c8d0", n=3)
+    # Graveyard, pumpkins, dead tree, fence.
+    for p in [(-2.3, -1.0), (-1.7, -1.6), (2.1, -1.5), (2.6, -0.6)]:
+        g = empty("Tomb", root, (p[0], p[1], 0), (0, rng.uniform(-0.15, 0.15), rng.uniform(-0.3, 0.3)))
+        part("Stone", bm_box(0.4, 0.12, 0.45, 0.03), "#9a96a8", g, (0, 0, 0))
+        part("StoneTop", bm_cone(0.2, 0.2, 0.12, 16), "#9a96a8", g, (0, 0.06, 0.45), rot=(math.pi / 2, 0, 0))
+    for p in [(1.4, -1.8), (-0.8, -1.8), (2.5, 0.6)]:
+        pk = empty("Pumpkin", root, (p[0], p[1], 0))
+        part("PumpkinBody", bm_sphere(0.28, 1.2, 1.2, 0.85), "#ff8a2a", pk, (0, 0, 0.22))
+        part("PumpkinStem", bm_cone(0.04, 0.03, 0.14, 6), "#4a7a2a", pk, (0, 0, 0.45))
+        for sx in (-1, 1):
+            part("Fire", bm_sphere(0.055), "#ffe14d", pk, (sx * 0.1, -0.3, 0.27), glow=1.2, outline=0.0)
+    t = empty("DeadTree", root, (2.5, 1.2, 0))
+    part("Trunk", bm_cone(0.22, 0.08, 1.8, 8), "#3a2e40", t, (0, 0, 0), smooth=False)
+    for i in range(5):
+        a = i * 1.3
+        part("Branch", bm_cone(0.07, 0.0, 0.8, 5), "#3a2e40", t, (0, 0, 0.8 + i * 0.2), rot=(math.cos(a), math.sin(a), 0), smooth=False)
+    for x in (-2.9, -2.6, -2.3, -2.0):
+        part("Picket", bm_cone(0.05, 0.0, 0.55, 4), "#4a3a58", root, (x, 0.6, 0.0), smooth=False)
+    part("Moon", bm_sphere(0.5), "#fff6c0", root, (-2.6, 1.6, 3.3), glow=0.8)
+    for p in [(-0.5, -1.4, 0.9), (1.8, -1.0, 1.4)]:
+        fx(root, "sparkle", p, "#9fffe0")
+
+
+def house_clock(root, rng):
+    """A brass clock tower with a big working clock face, gears and steam pipes."""
+    island(root, 3.3, 2.4, rng, "#e8c98f", "#b8862e", "#fff1d6", "#e9d2a8", "#6b5038", top_lines=("X", 0.45, "#dcbb80"))
+    h = empty("ClockTower", root, (0, 0.4, 0))
+    part("Base", bm_box(2.6, 2.0, 1.3, 0.08), "#c98a5a", h, (0, 0, 0), lines=("Z", 0.32, "#b07848"))
+    part("Tower", bm_box(1.5, 1.5, 2.2, 0.06), "#d99a6a", h, (0, 0.1, 1.3), lines=("Z", 0.35, "#c08458"))
+    part("Roof", bm_cone(1.25, 0.0, 1.2, 4), "#4f7a8a", h, (0, 0.1, 3.5), rot=(0, 0, math.pi / 4), smooth=False)
+    part("Spire", bm_cone(0.06, 0.0, 0.6, 8), "#e8b84a", h, (0, 0.1, 4.65))
+    face = empty("Face", h, (0, -0.68, 2.55), (math.pi / 2, 0, 0))
+    part("Dial", bm_cone(0.62, 0.62, 0.08, 32), "#fff6e0", face, (0, 0, 0))
+    part("DialRim", bm_torus(0.64, 0.07, 2 * math.pi, 32, 8), "#e8b84a", face, (0, 0, -0.02), rot=(math.pi / 2, 0, 0))
+    for i in range(12):
+        a = i * math.pi / 6
+        part("Tick", bm_box(0.04, 0.03, 0.1), "#3a2e2a", h, (math.cos(a) * 0.5, -0.74, 2.55 + math.sin(a) * 0.5),
+             rot=(0, -a + math.pi / 2, 0), outline=0.0)
+    part("HourHand", bm_box(0.06, 0.03, 0.32), "#2a2230", h, (0.0, -0.76, 2.55), rot=(0, 0.6, 0), outline=0.0)
+    part("MinHand", bm_box(0.04, 0.03, 0.46), "#2a2230", h, (0.0, -0.77, 2.55), rot=(0, -1.9, 0), outline=0.0)
+    part("Pin", bm_sphere(0.06), "#e8b84a", h, (0, -0.79, 2.55), outline=0.0)
+    arch_door(h, (0.0, -1.02, 0.02), 0.72, 1.05, "#6b4a2e", frame="#e8b84a", knob="#e8b84a", studs=True)
+    glow_window(h, (-0.9, -1.0, 0.7), 0.4, 0.5, frame="#6b4a2e")
+    glow_window(h, (0.9, -1.0, 0.7), 0.4, 0.5, frame="#6b4a2e")
+    # Big gears on the side wall.
+    for p, r, col in [((1.35, -0.3, 1.0), 0.55, "#d9a441"), ((1.35, 0.45, 1.55), 0.38, "#c0c4cc")]:
+        g = empty("Gear", h, p, (0, math.pi / 2, 0))
+        part("GearDisc", bm_cone(r, r, 0.1, 24), col, g, (0, 0, 0))
+        for i in range(10):
+            a = i * math.pi / 5
+            part("Tooth", bm_box(0.12, 0.12, 0.1), col, g, (math.cos(a) * r, math.sin(a) * r, 0), rot=(0, 0, a))
+        part("GearHub", bm_cone(r * 0.3, r * 0.3, 0.16, 12), "#5a4a3a", g, (0, 0, 0))
+    for p in [(-2.2, -0.8), (2.4, -1.2), (-1.4, -1.7)]:
+        pp = empty("Pipe", root, (p[0], p[1], 0))
+        part("PipeBody", bm_cone(0.14, 0.14, 0.9, 12), "#b8862e", pp, (0, 0, 0))
+        part("PipeCap", bm_cone(0.19, 0.19, 0.1, 12), "#8a6a2e", pp, (0, 0, 0.9))
+        fx(pp, "smoke", (0, 0, 1.1), "#ffffff")
+    for p in [(-2.5, 0.9), (2.6, 0.9)]:
+        part("Crate", bm_box(0.5, 0.5, 0.45, 0.03), "#a8703f", root, (p[0], p[1], 0), rot=(0, 0, rng.uniform(0, 1)),
+             lines=("X", 0.16, "#8a5a30"))
+    lantern(root, (1.3, -1.8, 0.02), metal="#6b4a2e")
+
+
+def house_storm(root, rng):
+    """A lighthouse on a stormy rock, its lamp blazing, a lightning rod and a raincloud above."""
+    island(root, 3.3, 2.5, rng, "#7faa98", "#5a6f9a", "#e6ecf5", "#c3cde0", "#4a5068")
+    h = empty("Lighthouse", root, (0, 0.4, 0))
+    part("Cottage", bm_box(2.2, 1.7, 1.2, 0.08), "#e6ecf5", h, (-0.7, 0.1, 0), lines=("Z", 0.3, "#c9d2e2"))
+    part("CottageRoof", bm_prism([(-1.25, 0.0), (1.25, 0.0), (0.0, 0.8)], 1.9), "#c94a3a", h, (-0.7, 0.1, 1.2), smooth=False,
+         lines=("X", 0.25, "#a83a2e"))
+    lh = empty("Tower", h, (1.0, 0.2, 0))
+    for i in range(5):
+        r0 = 0.75 - i * 0.07
+        part("Band", bm_cone(r0, r0 - 0.07, 0.6, 20), "#ffffff" if i % 2 == 0 else "#c94a3a", lh, (0, 0, i * 0.6),
+             outline=0.03 if i == 0 else 0.02)
+    part("Gallery", bm_cone(0.6, 0.6, 0.1, 20), "#3a3f58", lh, (0, 0, 3.0))
+    part("Lamp", bm_cone(0.36, 0.36, 0.55, 16), "#ffe14d", lh, (0, 0, 3.1), glow=1.3)
+    part("Cap", bm_cone(0.5, 0.0, 0.5, 16), "#3a3f58", lh, (0, 0, 3.65))
+    part("Rod", bm_cone(0.03, 0.0, 0.8, 6), "#9aa0b8", lh, (0, 0, 4.1))
+    fx(lh, "sparkle", (0, -0.4, 3.35), "#fff6a0")
+    arch_door(h, (-0.7, -0.77, 0.02), 0.62, 0.95, "#3f6db3", frame="#e6ecf5")
+    glow_window(h, (-1.45, -0.77, 0.6), 0.35, 0.4, frame="#3f6db3")
+    glow_window(lh, (0, -0.72, 1.6), 0.25, 0.35, frame="#3a3f58", round_win=True)
+    # A grumpy raincloud hanging over the island.
+    cl = empty("Cloud", root, (-1.6, 1.0, 4.0))
+    for i, (x, z, r) in enumerate([(-0.5, 0, 0.45), (0.0, 0.2, 0.6), (0.55, 0.0, 0.45), (0.25, -0.15, 0.4), (-0.25, -0.15, 0.4)]):
+        part("Puff", bm_sphere(r), "#7a84a8", cl, (x, 0, z))
+    bolt = empty("Bolt", cl, (0.1, -0.1, -0.5))
+    part("BoltA", bm_box(0.08, 0.05, 0.5), "#ffe14d", bolt, (0, 0, -0.45), rot=(0, 0.4, 0), glow=1.2, outline=0.01)
+    part("BoltB", bm_box(0.08, 0.05, 0.5), "#ffe14d", bolt, (0.15, 0, -0.85), rot=(0, -0.4, 0), glow=1.2, outline=0.01)
+    for p in [(-2.4, -1.1), (2.3, -1.4), (2.6, 0.9)]:
+        part("Rock", bm_rock(0.35, rng), "#6a7088", root, (p[0], p[1], 0.05), smooth=False)
+    for p in [(-1.2, -1.8), (1.3, -1.9)]:
+        part("Puddle", bm_cone(0.4, 0.4, 0.02, 18), "#9fc8ff", root, (p[0], p[1], 0.0), glow=0.2, outline=0.012, scale=(1.4, 1, 1))
+    for p in [(-2.6, 0.5), (0.0, 1.6)]:
+        t = empty("WindTree", root, (p[0], p[1], 0))
+        part("Trunk", bm_cone(0.1, 0.06, 0.7, 8), "#5a4438", t, (0, 0, 0), rot=(0, 0.3, 0))
+        part("Leaves", bm_sphere(0.45, 1.5, 1, 0.8), "#3f8a6a", t, (0.3, 0, 0.75))
+
+
+def house_galaxy(root, rng):
+    """A domed observatory with a big telescope, a rocket on its pad and floating planets."""
+    island(root, 3.4, 2.4, rng, "#4a3a8a", "#b07cff", "#6a5aa8", "#4f4285", "#2a2050", glow_rim=0.4,
+           top_lines=("Y", 0.45, "#5a4a9a"))
+    h = empty("Observatory", root, (0, 0.4, 0))
+    part("Walls", bm_cone(1.3, 1.3, 1.4, 28), "#e6e2f2", h, (0, 0, 0), lines=("Z", 0.35, "#cfc9e2"))
+    part("Dome", bm_sphere(1.35, 1, 1, 0.9, 28, 14), "#b9b2cf", h, (0, 0, 1.4), lines=("X", 0.3, "#9a92b8"))
+    part("Slit", bm_box(0.4, 1.5, 1.3), "#2a2050", h, (0, -0.3, 1.6), rot=(0.5, 0, 0), outline=0.0)
+    scope = empty("Telescope", h, (0, -0.4, 2.3), (0.9, 0, 0))
+    part("Tube", bm_cone(0.22, 0.3, 1.6, 16), "#ffd86b", scope, (0, 0, 0))
+    part("TubeRing", bm_cone(0.33, 0.33, 0.12, 16), "#e0a83a", scope, (0, 0, 1.5))
+    part("Lens", bm_cone(0.27, 0.27, 0.03, 16), "#7fe0ff", scope, (0, 0, 1.62), glow=1.0, outline=0.0)
+    arch_door(h, (0.0, -1.28, 0.02), 0.68, 1.05, "#5a3aa8", frame="#ffd86b", knob="#7fe0ff")
+    glow_window(h, (-0.85, -0.95, 0.75), 0.36, 0.36, frame="#5a3aa8", light="#7fe0ff", round_win=True)
+    glow_window(h, (0.85, -0.95, 0.75), 0.36, 0.36, frame="#5a3aa8", light="#7fe0ff", round_win=True)
+    # Rocket on its launch pad.
+    rk = empty("Rocket", root, (2.3, -0.3, 0))
+    part("Pad", bm_cone(0.6, 0.6, 0.1, 16), "#6a5aa8", rk, (0, 0, 0))
+    part("Body", bm_cone(0.32, 0.32, 1.3, 16), "#f2f2fa", rk, (0, 0, 0.35))
+    part("Nose", bm_cone(0.32, 0.0, 0.6, 16), "#ff5a6a", rk, (0, 0, 1.65))
+    part("Porthole", bm_sphere(0.13), "#7fe0ff", rk, (0, -0.3, 1.2), glow=0.5)
+    for i in range(3):
+        a = i * 2.094 + 0.5
+        part("Fin", bm_box(0.08, 0.36, 0.5, 0.02), "#ff5a6a", rk, (math.cos(a) * 0.35, math.sin(a) * 0.35, 0.2), rot=(0, 0, a + math.pi / 2))
+    fx(rk, "sparkle", (0, -0.2, 2.4), "#fff6c0")
+    # Floating planets and craters.
+    for p, r, col in [((-2.4, 0.9, 2.6), 0.45, "#ffb03a"), ((-1.6, 1.4, 3.6), 0.28, "#5fd0ff"), ((1.7, 1.3, 3.2), 0.32, "#ff7ab8")]:
+        pl = empty("Planet", root, p)
+        part("Globe", bm_sphere(r), col, pl, (0, 0, 0), glow=0.25)
+        part("Ring", bm_torus(r * 1.6, 0.04, 2 * math.pi, 28, 6), "#ffd86b", pl, (0, 0, 0), rot=(0.4, 0.2, 0), glow=0.3)
+    for p in [(-2.2, -1.2), (-1.0, -1.8), (1.2, -1.9)]:
+        part("Crater", bm_cone(0.35, 0.28, 0.06, 18), "#6a5aa8", root, (p[0], p[1], 0.0))
+        part("CraterHole", bm_cone(0.25, 0.25, 0.01, 18), "#2a2050", root, (p[0], p[1], 0.06), outline=0.0)
+    for p in [(-2.6, -0.3), (2.6, 1.0)]:
+        c = empty("StarCrystal", root, (p[0], p[1], 0))
+        for i in range(3):
+            part("Crystal", bm_cone(0.12, 0.0, rng.uniform(0.5, 0.8), 6), rng.choice(["#7fe0ff", "#ff8fe0", "#c9a8ff"]), c,
+                 (rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0), rot=(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0),
+                 glow=0.7, smooth=False)
+    for p in [(-0.4, -1.4, 3.8), (1.0, -0.6, 4.4), (-2.0, -0.4, 3.0)]:
+        fx(root, "sparkle", p, "#fff6c0")
+
+
 HOUSES = {"meadow": house_meadow, "desert": house_desert, "frost": house_frost,
-          "lagoon": house_lagoon, "ember": house_ember}
+          "lagoon": house_lagoon, "ember": house_ember, "candy": house_candy, "haunted": house_haunted,
+          "clock": house_clock, "storm": house_storm, "galaxy": house_galaxy}
 
 
 # ------------------------------------------------------------------ cut-away interiors
@@ -882,6 +1084,21 @@ INSIDE = {
     "ember": {"wall": "#5a4a5e", "wall2": "#4b3d50", "wood": "#3e3040", "floor": "#4b3a4c", "stone": "#7b6676",
               "door": "#b8462e", "roof": "#3a3040", "roof2": "#ff8a3d", "lamp": "#ffa84a", "ground": "#5f4c63",
               "boss": "#8a1f2c"},
+    "candy": {"wall": "#ffe3f2", "wall2": "#ffd1ea", "wood": "#c98a4a", "floor": "#e0a86a", "stone": "#fff6ee",
+              "door": "#ff6fae", "roof": "#ff8fc4", "roof2": "#fff6ee", "lamp": "#ffe08a", "ground": "#ffd1ea",
+              "boss": "#d9468a"},
+    "haunted": {"wall": "#5e5070", "wall2": "#4e4260", "wood": "#3a2e40", "floor": "#4a3e50", "stone": "#9a96a8",
+                "door": "#5a3a6a", "roof": "#3a3048", "roof2": "#9a86d0", "lamp": "#9fffe0", "ground": "#56705e",
+                "boss": "#2a1a3a"},
+    "clock": {"wall": "#f2dcb0", "wall2": "#e6c890", "wood": "#8a5a30", "floor": "#b07848", "stone": "#e8b84a",
+              "door": "#6b4a2e", "roof": "#4f7a8a", "roof2": "#e8b84a", "lamp": "#ffd36b", "ground": "#e8c98f",
+              "boss": "#8a5a2a"},
+    "storm": {"wall": "#dfe6f2", "wall2": "#c9d2e4", "wood": "#5a5f78", "floor": "#7a809a", "stone": "#e6ecf5",
+              "door": "#3f6db3", "roof": "#c94a3a", "roof2": "#e6ecf5", "lamp": "#ffe14d", "ground": "#7faa98",
+              "boss": "#34408a"},
+    "galaxy": {"wall": "#3e3270", "wall2": "#352a62", "wood": "#6a5aa8", "floor": "#4a3e86", "stone": "#ffd86b",
+               "door": "#5a3aa8", "roof": "#2a2050", "roof2": "#b07cff", "lamp": "#7fe0ff", "ground": "#4a3a8a",
+               "boss": "#1a1040"},
 }
 
 FLOOR_H = 2.0
@@ -955,7 +1172,7 @@ def world_props(name, parent, f, rng, pal):
     z = f * FLOOR_H
     gaps = (-1.05, 1.05)
     for gi, gx in enumerate(gaps):
-        k = (f + gi + "mdfle".index(name[0])) % 4
+        k = (f + gi + list(INSIDE).index(name)) % 4
         base = (gx, 0.45, z)
         if name == "meadow":
             if k % 2 == 0:
@@ -998,6 +1215,63 @@ def world_props(name, parent, f, rng, pal):
                 part("Conch", bm_cone(0.14, 0.0, 0.32, 10), "#ffc2d6", parent, (base[0], base[1], z + 0.02),
                      rot=(0, 1.2, 0), outline=0.012)
                 part("Starfish", bm_sphere(0.1, 1, 1, 0.3), "#ff8a5a", parent, (base[0] + 0.2, base[1] - 0.1, z + 0.02))
+        elif name == "candy":
+            if k % 2 == 0:
+                j = empty("GumballJar", parent, base)
+                part("JarBase", bm_cone(0.12, 0.1, 0.08, 12), "#ff4a5a", j, (0, 0, 0))
+                part("JarGlass", bm_sphere(0.17), "#e6faff", j, (0, 0, 0.24), glow=0.1)
+                for i in range(6):
+                    part("Gumball", bm_sphere(0.045), ["#ff5fa8", "#ffd23f", "#5fd0ff", "#7ad94f"][i % 4], j,
+                         (math.cos(i) * 0.08, -0.05, 0.18 + (i % 3) * 0.06), outline=0.0)
+            else:
+                c = empty("Cupcake", parent, base)
+                part("Wrapper", bm_cone(0.1, 0.13, 0.13, 12), "#5fd0ff", c, (0, 0, 0), smooth=False)
+                part("Frosting", bm_sphere(0.14, 1, 1, 0.7), "#ffd1ea", c, (0, 0, 0.15))
+                part("Cherry", bm_sphere(0.04), "#ff3a4a", c, (0, 0, 0.28), outline=0.008)
+        elif name == "haunted":
+            if k % 2 == 0:
+                b = empty("CrystalBall", parent, base)
+                part("BallStand", bm_cone(0.12, 0.08, 0.1, 10), "#3a2e40", b, (0, 0, 0))
+                part("Ball", bm_sphere(0.15), "#9fffe0", b, (0, 0, 0.24), glow=0.8)
+            else:
+                c = empty("Candles", parent, base)
+                for i, hh in enumerate([0.3, 0.2, 0.25]):
+                    part("Candle", bm_cone(0.04, 0.04, hh, 8), "#f2ead8", c, (-0.1 + i * 0.1, 0, 0), outline=0.008)
+                    part("Flame", bm_sphere(0.03, 1, 1, 1.6), "#9fffe0", c, (-0.1 + i * 0.1, 0, hh + 0.04), glow=1.2, outline=0.0)
+        elif name == "clock":
+            if k % 2 == 0:
+                g = empty("Hourglass", parent, base)
+                part("HgTop", bm_cone(0.12, 0.0, 0.18, 10), "#ffe8b0", g, (0, 0, 0.18), rot=(math.pi, 0, 0), glow=0.1)
+                part("HgBot", bm_cone(0.12, 0.0, 0.18, 10), "#ffe8b0", g, (0, 0, 0.18), glow=0.1)
+                part("HgCapB", bm_cone(0.14, 0.14, 0.03, 10), "#8a5a30", g, (0, 0, 0))
+                part("HgCapT", bm_cone(0.14, 0.14, 0.03, 10), "#8a5a30", g, (0, 0, 0.36))
+            else:
+                g = empty("DeskGear", parent, base, (math.pi / 2, 0, 0))
+                part("Cog", bm_cone(0.16, 0.16, 0.05, 16), "#d9a441", g, (0, 0.16, 0))
+                part("CogHub", bm_cone(0.05, 0.05, 0.07, 8), "#5a4a3a", g, (0, 0.16, 0))
+        elif name == "storm":
+            if k % 2 == 0:
+                u = empty("Umbrella", parent, base)
+                part("UPole", bm_cone(0.015, 0.015, 0.45, 6), "#3a3f58", u, (0, 0, 0))
+                part("UCanopy", bm_cone(0.22, 0.0, 0.12, 8), "#ffd23f", u, (0, 0, 0.42), smooth=False)
+            else:
+                lt = empty("StormLamp", parent, base)
+                part("LampBase", bm_cone(0.09, 0.09, 0.05, 10), "#3a3f58", lt, (0, 0, 0))
+                part("LampGlass", bm_cone(0.08, 0.08, 0.18, 10), "#ffe14d", lt, (0, 0, 0.05), glow=1.0)
+                part("LampTop", bm_cone(0.1, 0.0, 0.08, 10), "#3a3f58", lt, (0, 0, 0.23))
+        elif name == "galaxy":
+            if k % 2 == 0:
+                g = empty("StarGlobe", parent, base)
+                part("GStand", bm_cone(0.1, 0.06, 0.1, 10), "#ffd86b", g, (0, 0, 0))
+                part("GBall", bm_sphere(0.14), "#5fd0ff", g, (0, 0, 0.24), glow=0.3)
+                part("GRing", bm_torus(0.21, 0.02, 2 * math.pi, 20, 6), "#ffd86b", g, (0, 0, 0.24), rot=(0.4, 0, 0))
+            else:
+                t = empty("MiniScope", parent, base)
+                for i in range(3):
+                    a = i * 2.094
+                    part("Leg", bm_cone(0.012, 0.012, 0.3, 6), "#9a90c8", t, (math.cos(a) * 0.06, math.sin(a) * 0.06, 0),
+                         rot=(math.sin(a) * 0.3, -math.cos(a) * 0.3, 0))
+                part("Scope", bm_cone(0.04, 0.055, 0.3, 10), "#ffd86b", t, (0, 0, 0.3), rot=(0.9, 0, 0))
         else:
             if k % 2 == 0:
                 c = empty("Crystal", parent, base)
@@ -1014,7 +1288,7 @@ def world_props(name, parent, f, rng, pal):
 def build_inside(name, rng):
     pal = INSIDE[name]
     root = empty("Inside", None)
-    wall_lines = ("Z", 0.4, pal["wall2"]) if name != "ember" else ("Z", 0.33, "#3e3244")
+    wall_lines = ("Z", 0.4, pal["wall2"]) if name not in ("ember", "haunted", "galaxy") else ("Z", 0.33, _darker(pal["wall"], 0.8))
     # Ground the house stands on.
     part("Ground", bm_box(HALF_W * 2 + 2.2, 3.2, 0.5, 0.15, 3), pal["ground"], root, (0, 0, -0.5), smooth=False,
          outline=0.03)
@@ -1098,6 +1372,41 @@ def build_inside(name, rng):
         flag = empty("Flag", root, (0.0, 0.0, ATTIC_Z + rise + 0.2))
         part("FlagPole", bm_cone(0.03, 0.03, 0.9, 8), "#b8854b", flag, (0, 0, 0))
         part("FlagCloth", bm_box(0.5, 0.03, 0.3), "#ff8fb1", flag, (0.27, 0, 0.58))
+    elif name == "candy":
+        for i in range(9):
+            t = (i + 0.5) / 9.0
+            for sx in (-1, 1):
+                part("Gumdrop", bm_sphere(0.14, 1, 1, 1.1), ["#ff5a6a", "#ffd23f", "#5fd0ff", "#7ad94f"][i % 4], root,
+                     (sx * span * (1 - t), -1.3, ATTIC_Z + rise * t + 0.25))
+        ch = empty("Cane", root, (2.0, 0.6, ATTIC_Z + 1.5))
+        for i in range(8):
+            part("CaneStripe", bm_cone(0.22, 0.22, 0.2, 14), "#ff4a5a" if i % 2 == 0 else "#ffffff", ch, (0, 0, i * 0.2),
+                 outline=0.02 if i == 0 else 0.0)
+    elif name == "haunted":
+        part("Chimney", bm_box(0.5, 0.5, 1.6, 0.04), "#4a3e58", root, (-2.0, 0.6, ATTIC_Z + 1.5), rot=(0, 0.12, 0))
+        puffs(root, (-1.9, 0.6, ATTIC_Z + 3.3), "#9fffe0", n=3)
+        for i in range(6):
+            t = rng.uniform(0.1, 0.9)
+            sx = rng.choice([-1, 1])
+            part("RoofSpike", bm_cone(0.06, 0.0, 0.3, 4), "#2a2236", root, (sx * span * (1 - t), -1.3, ATTIC_Z + rise * t + 0.3),
+                 smooth=False)
+    elif name == "clock":
+        face = empty("RoofClock", root, (0, -1.25, ATTIC_Z + 2.1), (math.pi / 2, 0, 0))
+        part("RoofDial", bm_cone(0.55, 0.55, 0.06, 28), "#fff6e0", face, (0, 0, 0))
+        part("RoofDialRim", bm_torus(0.56, 0.06, 2 * math.pi, 28, 6), "#e8b84a", face, (0, 0, -0.01), rot=(math.pi / 2, 0, 0))
+        part("RoofHand", bm_box(0.05, 0.03, 0.4), "#2a2230", root, (0, -1.33, ATTIC_Z + 2.1), rot=(0, 0.9, 0), outline=0.0)
+        part("Chimney", bm_cone(0.2, 0.2, 1.4, 12), "#b8862e", root, (2.0, 0.6, ATTIC_Z + 1.6))
+        puffs(root, (2.0, 0.6, ATTIC_Z + 3.2), "#ffffff", n=3)
+    elif name == "storm":
+        part("Rod", bm_cone(0.05, 0.0, 1.4, 6), "#9aa0b8", root, (0, 0, ATTIC_Z + rise + 0.4))
+        part("RodBall", bm_sphere(0.14), "#ffe14d", root, (0, 0, ATTIC_Z + rise + 1.0), glow=1.2)
+        part("Chimney", bm_box(0.45, 0.45, 1.3, 0.04), "#7a809a", root, (-2.0, 0.6, ATTIC_Z + 1.5))
+    elif name == "galaxy":
+        part("Dish", bm_sphere(0.5, 1, 1, 0.35), "#e6e2f2", root, (1.9, 0.4, ATTIC_Z + 2.0), rot=(0.7, 0, 0.3))
+        part("DishPole", bm_cone(0.05, 0.05, 0.8, 8), "#9a90c8", root, (1.9, 0.6, ATTIC_Z + 1.3))
+        for i in range(5):
+            part("Twinkle", bm_sphere(0.08), "#fff6c0", root, (rng.uniform(-2.5, 2.5), -1.3, ATTIC_Z + rng.uniform(0.3, 2.5)),
+                 glow=1.2, outline=0.0)
     else:
         part("Chimney", bm_box(0.55, 0.55, 1.5, 0.05), "#4b4250", root, (-2.0, 0.6, ATTIC_Z + 1.5), lines=("Z", 0.25, "#3a3346"))
         part("Fire", bm_cone(0.22, 0.05, 0.4, 10), "#ffb03a", root, (-2.0, 0.6, ATTIC_Z + 3.0), glow=1.0, outline=0.0)
@@ -1115,7 +1424,8 @@ def build_inside(name, rng):
     # Plants outside at the bottom corners.
     for sx in (-1, 1):
         for k in range(3):
-            col = {"frost": "#ffffff", "ember": "#3e3040", "desert": "#4fb36b"}.get(name, "#58b84a")
+            col = {"frost": "#ffffff", "ember": "#3e3040", "desert": "#4fb36b", "candy": "#ff8fc4", "haunted": "#3a4a40",
+                   "clock": "#8a9a5a", "storm": "#3f8a6a", "galaxy": "#6a5aa8"}.get(name, "#58b84a")
             part("Bush", bm_sphere(rng.uniform(0.28, 0.38), 1, 1, 0.85), col, root,
                  (sx * (HALF_W + 0.55 + k * 0.28), -1.0 + k * 0.4, 0.05 + 0.08 * k))
         flower_patch(root, (sx * (HALF_W + 0.7), -1.3, 0.0), rng,

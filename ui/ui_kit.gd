@@ -42,6 +42,15 @@ static func secondary_button(text: String, font_size: int = 44) -> Button:
 
 
 ## Switches a button between the orange "on" look and the cream "off" look.
+## Lets touches on cards, pictures and labels inside a scroll list reach the list, so a
+## swipe anywhere scrolls it (buttons and text boxes still take their own taps).
+static func pass_touches(node: Node) -> void:
+	for c in node.get_children():
+		if c is Control and not (c is BaseButton or c is LineEdit or c is ScrollContainer or c is Range):
+			(c as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		pass_touches(c)
+
+
 static func restyle(b: Button, primary: bool) -> void:
 	var bg := ORANGE if primary else CREAM
 	var down := ORANGE_DARK if primary else CREAM_DARK

@@ -1,0 +1,15 @@
+// Builds the InkAds Godot Android plugin (an .aar) into addons/ink_ads/bin.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'InkAds'

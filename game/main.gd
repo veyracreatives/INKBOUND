@@ -5,9 +5,13 @@ extends Node2D
 ## Two modes: endless (Session.mode == "endless") and levels with a finish line,
 ## where every 10th level is a boss fight.
 
-enum State { TITLE, PLAYING, PAUSED, DYING, OVER, FINISHER, WON }
+enum State { TITLE, PLAYING, PAUSED, DYING, OFFER, OVER, FINISHER, WON }
 
 const DEATH_SCREEN_DELAY := 0.9
+## Endless: continues per run (each one is a rewarded ad the player chooses to watch), and
+## the golden shield after one - nothing can hurt Inky while it lasts.
+const MAX_CONTINUES := 3
+const CONTINUE_SHIELD := 6.0
 const BOSS_HEARTS := 3
 const FINISHER_JUMP := 0.75
 const FINISHER_TOTAL := 2.8
@@ -15,6 +19,9 @@ const FINISHER_TOTAL := 2.8
 var state := State.TITLE
 ## Tests turn this off so they don't write the player's save file.
 var persist := true
+## Admin mode (see Admin): can't die, endless ink, and nothing is saved or ranked.
+var admin := false
+var admin_note_t := 0.0
 ## Level being played (0 = endless).
 var level := 0
 
@@ -22,7 +29,7 @@ var gen := WorldGen.new()
 var track := Track.new()
 var inky_d := 0.0
 var speed := Tuning.SPEED_START
-var ink := Tuning.INK_MAX
+var ink := Tuning.ENDLESS_INK_MAX
 var target_id := 1
 var drawing := false
 ## Finger samples waiting to be turned into ink, in the order the finger moved.
@@ -36,6 +43,10 @@ var drops := 0
 var drawn_px := 0.0
 ## Today's daily run (same world for everyone).
 var daily := false
+## A friend's challenge being played ({} if not), this run's seed and twist (Goals.TWISTS).
+var challenge := {}
+var run_seed := 0
+var twist := 0
 var run_time := 0.0
 var death_reason := ""
 var death_timer := 0.0
@@ -46,6 +57,12 @@ var last_dir := Vector2.UP
 var hearts := 0
 var invuln := 0.0
 var boss_connected := false
+## Endless mini-boss: fighting one now, and the distance the next one comes at.
+var mb_active := false
+var mb_next_m := 0
+var rivals_beaten := 0
+var mb_every := 1000
+var critters_found := 0
 var boss_damaged_upto := 0
 var finisher_t := 0.0
 var finisher_from := Vector2.ZERO
@@ -55,6 +72,9 @@ var won_stars := 0
 
 # Power-ups (endless).
 var shield_t := 0.0
+## Continues used this run, and the golden shield's time left after one.
+var continues_used := 0
+var revive_t := 0.0
 var magnet_t := 0.0
 var golden_t := 0.0
 var flying := false
@@ -114,7 +134,13 @@ func _ready() -> void:
 	hud.restart_pressed.connect(restart)
 	hud.menu_pressed.connect(go_to_menu)
 	hud.next_pressed.connect(next_level)
+	admin = Admin.on()
+	if admin:
+		persist = false
 	daily = Session.is_daily() and level == 0
+	challenge = Session.challenge if Session.is_challenge() and level == 0 else {}
+	twist = Goals.daily_twist() if daily else int(challenge.get("twist", 0))
+	hud.challenge_pressed.connect(_share_challenge)
 	new_run(_seed())
 	_set_state(State.TITLE)
 	start_playing()
@@ -127,19 +153,28 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- run control
 
 func _seed() -> int:
+	if not challenge.is_empty():
+		return int(challenge.seed)
 	return Goals.daily_seed() if daily else randi()
 
 
 func new_run(seed_value: int) -> void:
 	drawn_px = 0.0
 	shield_t = 0.0
+	continues_used = 0
+	revive_t = 0.0
 	magnet_t = 0.0
 	golden_t = 0.0
 	flying = false
 	next_milestone = 100
 	best_at_start = Save.best if level == 0 else 0
+	if not challenge.is_empty():
+		best_at_start = int(challenge.meters)
 	passed_best = false
 	gen.level = level
+	run_seed = seed_value
+	gen.twist = String(Goals.TWISTS[twist].id) if level == 0 else ""
+	mb_every = 500 if gen.twist == "rivals" else Tuning.MINIBOSS_EVERY_M
 	Session.last_result = {}
 	gen.reset(seed_value)
 	gen.ensure_until(-2400.0)
@@ -151,7 +186,7 @@ func new_run(seed_value: int) -> void:
 	target_id = 1
 	inky_d = 0.0
 	speed = _speed_for(0.0)
-	ink = Tuning.INK_MAX
+	ink = ink_max()
 	drawing = false
 	start_y = track.sample(0.0).y
 	progress = 0.0
@@ -172,6 +207,10 @@ func new_run(seed_value: int) -> void:
 	invuln = 0.0
 	boss_connected = false
 	boss_damaged_upto = 0
+	mb_active = false
+	mb_next_m = mb_every
+	rivals_beaten = 0
+	critters_found = 0
 	shake = 0.0
 	boss.visible = gen.boss_level
 	if gen.boss_level:
@@ -261,9 +300,14 @@ func _set_state(s: State) -> void:
 	state = s
 	var names := {
 		State.TITLE: "title", State.PLAYING: "playing", State.PAUSED: "paused",
-		State.DYING: "dying", State.OVER: "over", State.FINISHER: "finisher", State.WON: "won",
+		State.DYING: "dying", State.OFFER: "dying", State.OVER: "over", State.FINISHER: "finisher", State.WON: "won",
 	}
 	hud.set_mode(names[s], Save.best)
+
+
+## The ink tank: bigger in endless runs (they're long).
+func ink_max() -> float:
+	return Tuning.ENDLESS_INK_MAX if level == 0 else Tuning.INK_MAX
 
 
 func _speed_for(prog: float) -> float:
@@ -286,10 +330,15 @@ func tick(delta: float) -> void:
 		State.DYING:
 			death_timer += delta
 			inky.advance(delta)
-			if gen.boss_level:
+			if gen.boss_level or mb_active:
 				boss.step(delta)
 			if death_timer >= DEATH_SCREEN_DELAY:
-				_finish_run()
+				if _can_continue():
+					_offer_continue()
+				else:
+					_finish_run()
+		State.OFFER:
+			inky.advance(delta)
 		State.FINISHER:
 			_finisher_step(delta)
 		State.WON:
@@ -305,7 +354,7 @@ func tick(delta: float) -> void:
 	world.queue_redraw()
 	background.set_view(camera.position.y, float(score()), 0.0 if state == State.PAUSED else delta)
 	_update_world(0.0 if state == State.PAUSED else delta)
-	hud.update_play(score(), ink / Tuning.INK_MAX, _tip())
+	hud.update_play(score(), ink / ink_max(), _tip())
 	hud.set_powers(active_powers())
 	if level > 0:
 		hud.update_level(level_progress(), boss.shown_health if gen.boss_level else 0.0)
@@ -315,20 +364,30 @@ func sim_step(delta: float) -> void:
 	run_time += delta
 	invuln = maxf(0.0, invuln - delta)
 	inky.flicker = invuln > 0.0
-	ink = minf(Tuning.INK_MAX, ink + Tuning.INK_REGEN * delta)
+	ink = minf(ink_max(), ink + (Tuning.ENDLESS_INK_REGEN if level == 0 else Tuning.INK_REGEN) * delta)
 	shield_t = maxf(0.0, shield_t - delta)
+	if revive_t > 0.0:
+		revive_t = maxf(0.0, revive_t - delta)
+		if revive_t <= 0.0:
+			fx.popup(inky.position + Vector2(0, -70), "SHIELD GONE!", Color("#ffc93c"))
+			invuln = maxf(invuln, 0.8)
 	magnet_t = maxf(0.0, magnet_t - delta)
 	golden_t = maxf(0.0, golden_t - delta)
-	if golden_t > 0.0:
-		ink = Tuning.INK_MAX
+	admin_note_t = maxf(0.0, admin_note_t - delta)
+	if golden_t > 0.0 or admin:
+		ink = ink_max()
 	for hz in gen.hazards:
 		hz.update(delta)
-		if hz.type == Hazard.Type.ERASER or hz.flying():
+		if hz.cuts_ink():
 			_erase_ink_under(hz)
+		_hazard_sound(hz)
 	if gen.boss_level:
 		boss.step(delta)
 		if state != State.PLAYING:
 			return
+	_update_miniboss(delta)
+	if state != State.PLAYING:
+		return
 	if drawing:
 		_advance_pen(delta)
 
@@ -343,6 +402,11 @@ func sim_step(delta: float) -> void:
 			_start_finisher()
 		elif _reached_goal():
 			_win()
+		elif revive_t > 0.0 and not flying:
+			# Still shielded after a continue: fly on over the gap instead of falling.
+			_start_flight()
+			if not flying:
+				_kill("fell")
 		else:
 			_kill("fell")
 		return
@@ -350,23 +414,37 @@ func sim_step(delta: float) -> void:
 	var ahead := track.sample(inky_d + 14.0) - pos
 	if ahead.length() > 0.01:
 		last_dir = ahead.normalized()
-	inky.position = pos
+	inky.position = pos - Vector2(0.0, _bridge_hop(pos) * 30.0)
 	inky.dir = last_dir
 	inky.advance(delta)
 
 	progress = maxf(progress, start_y - pos.y)
 	speed = _speed_for(progress)
+	if not current_bridge().is_empty() or (not flying and track.kinds[track.index_at(inky_d)] == Track.Kind.FLY):
+		# Tile bridges go a little slower, so there's a beat to tap to.
+		speed *= 0.8
+	for br in gen.bridges:
+		for row in br.rows:
+			if int(row.crack) >= 0:
+				row.crack_t = float(row.crack_t) + delta
+				if float(row.crack_t) > 0.7:
+					row.crack = -1
+	gen.update(delta)
+	for isl in gen.islands:
+		if isl.dropped:
+			isl.drop_t += delta
+	_update_crumble(delta)
 	_milestones(pos)
 
 	if not flying:
 		for hz in gen.hazards:
 			if hz.hits_circle(pos, Tuning.INKY_RADIUS * Tuning.HIT_FORGIVENESS):
-				if invuln > 0.0:
+				if invuln > 0.0 or revive_t > 0.0:
 					continue
 				if shield_t > 0.0:
 					_pop_shield(pos)
 					continue
-				_kill("eraser" if hz.type == Hazard.Type.ERASER else "blot")
+				_kill("eraser" if hz.type == Hazard.Type.ERASER or hz.type == Hazard.Type.GEAR else "blot")
 				return
 			if not hz.near_done and hz.type != Hazard.Type.PLANE and hz.gap_to(pos) < Tuning.INKY_RADIUS + Tuning.NEAR_MISS \
 					and hz.gap_to(pos) > Tuning.INKY_RADIUS * Tuning.HIT_FORGIVENESS:
@@ -376,12 +454,15 @@ func sim_step(delta: float) -> void:
 				Save.vibrate(15)
 	_collect(pos)
 	_collect_powerups(pos)
+	_rescue_critters(pos)
 	if magnet_t > 0.0:
 		for dp in gen.droplets:
 			if dp.pos.distance_to(pos) < 280.0:
 				dp.pos = dp.pos.move_toward(pos, 640.0 * delta)
 	inky.cap = flying
 	inky.shielded = shield_t > 0.0
+	inky.revive_shield = revive_t / CONTINUE_SHIELD
+	inky.battered = gen.boss_level and hearts == 1
 
 	var view := get_viewport_rect().size
 	gen.ensure_until(camera.position.y - view.y * 0.5 - 1400.0)
@@ -420,9 +501,27 @@ func _tip() -> String:
 		return "It's dizzy! Draw a road to the boss!"
 	if gen.boss_level and boss.phase == Boss.Phase.INTRO:
 		return "Dodge the red circles!"
+	if level == 0 and run_time < 3.0 and twist > 0:
+		return "%s: %s" % [String(Goals.TWISTS[twist].name), String(Goals.TWISTS[twist].text)]
+	if level == 0 and run_time < 3.0 and not challenge.is_empty():
+		return "Friend's challenge: beat %d m!" % int(challenge.meters)
+	if level == 0:
+		var br := current_bridge()
+		if not br.is_empty() and int(br.next) < 2:
+			return "Tap the glowing tile in each row!"
+		if gen.candidates(target_id).size() > 1 and not drawing and Save.runs < 30:
+			return "Pick a path!  ★ = more ink, more danger"
+		var nxt := gen.get_island(target_id)
+		if nxt != null and nxt.crumble and not nxt.connected and Save.runs < 40:
+			return "Hurry! That island is crumbling!"
+	# The first levels of a world with its own hazard explain it.
+	if level > 0 and not gen.boss_level and (level - 1) % Levels.BOSS_EVERY < 2 and target_id <= 2:
+		var w := Worlds.info(Levels.world_of(level))
+		if w.has("hint"):
+			return String(w.hint)
 	if Save.show_tutorial() and target_id <= 2 and not drawing:
 		return "Draw a road to the next island!"
-	if Save.runs < 8 and ink < Tuning.INK_MAX * 0.2:
+	if Save.runs < 8 and ink < ink_max() * 0.2:
 		return "Low ink! Run through ink drops."
 	return ""
 
@@ -453,6 +552,10 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Finger down at world position p. Starts drawing from the road end, or cuts
 ## your own ink ahead of Inky to redraw from there.
 func begin_stroke(p: Vector2) -> void:
+	var br := current_bridge()
+	if not br.is_empty():
+		_tap_bridge(br, p)
+		return
 	if state != State.PLAYING or _goal_connected() or flying:
 		return
 	var end_i := track.size() - 1
@@ -534,14 +637,20 @@ func _try_connect(p: Vector2) -> bool:
 			fx.popup(hp + Vector2(0, -120), "GET IT!", Color("#ffc93c"))
 			Save.vibrate(30)
 			return true
-	var isl := gen.get_island(target_id)
+	var isl: Island = null
+	var k := -1
+	for cand in gen.candidates(target_id):
+		k = cand.nearest_road_index(p, Tuning.CONNECT_RADIUS)
+		if k < 0 and cand.contains(p):
+			k = cand.nearest_road_index(p, 100000.0)
+		if k >= 0:
+			isl = cand
+			break
 	if isl == null:
 		return false
-	var k := isl.nearest_road_index(p, Tuning.CONNECT_RADIUS)
-	if k < 0 and isl.contains(p):
-		k = isl.nearest_road_index(p, 100000.0)
-	if k < 0:
-		return false
+	if isl.fork >= 0 and gen.candidates(target_id).size() > 1:
+		gen.choose(isl)
+		fx.popup(isl.center + Vector2(0, -isl.half.y - 30.0), "BONUS PATH!" if isl.bonus else "SAFE PATH", Color("#ffc93c"))
 	k = mini(k, isl.road.size() - 4)
 	var join := isl.road[k]
 	var steps := int(p.distance_to(join) / Tuning.POINT_SPACING)
@@ -558,6 +667,12 @@ func _try_connect(p: Vector2) -> bool:
 	fx.popup(join + Vector2(0, -30), "FINISH!" if finish else "Nice!", Color("#ffc93c"))
 	inky.cheer()
 	Save.vibrate(25)
+	if mb_active and boss.is_active():
+		boss.damage(1.0 / float(Tuning.MINIBOSS_ISLANDS))
+		Music.sfx("boss_hit", randf_range(0.95, 1.08))
+		fx.burst(boss.hit_point(), boss.body_color(), 16, 240.0)
+		if boss.is_vulnerable():
+			_defeat_miniboss()
 	if gen.boss_level and isl.id < gen.goal_id and isl.id > boss_damaged_upto:
 		boss_damaged_upto = isl.id
 		boss.damage(1.0 / float(gen.goal_id - 1))
@@ -569,12 +684,195 @@ func _try_connect(p: Vector2) -> bool:
 func _cut_track(keep_i: int, refund: bool) -> void:
 	var res := track.truncate(keep_i)
 	if refund:
-		ink = minf(Tuning.INK_MAX, ink + float(res["ink"]))
+		ink = minf(ink_max(), ink + float(res["ink"]))
 	target_id = track.last_road_owner() + 1
 	boss_connected = false
 	for isl in gen.islands:
 		if isl.id >= target_id:
 			isl.connected = false
+
+
+# ---------------------------------------------------------------- friend challenges
+
+## Shares this run as a challenge: Android's share sheet, or the clipboard elsewhere.
+func _share_challenge() -> void:
+	var code := Challenge.encode(run_seed, score(), twist)
+	var text := Challenge.message(score(), code)
+	if Engine.has_singleton("InkAds") and Engine.get_singleton("InkAds").has_method("share"):
+		Engine.get_singleton("InkAds").share(text)
+		hud.challenge_note("Code: " + code)
+	else:
+		DisplayServer.clipboard_set(text)
+		hud.challenge_note("Copied! Code: " + code)
+
+
+## The label on the dashed distance line: your best, or the friend's distance to beat.
+func best_line_label() -> String:
+	return ("TO BEAT %d m" if not challenge.is_empty() else "BEST %d m") % best_at_start
+
+
+# ---------------------------------------------------------------- endless mini-bosses
+
+## Every MINIBOSS_EVERY_M meters in endless, the current world's boss swoops in.
+func _update_miniboss(delta: float) -> void:
+	if level != 0:
+		return
+	if mb_active:
+		boss.step(delta)
+		if boss.phase == Boss.Phase.GONE:
+			mb_active = false
+			boss.visible = false
+			var isl := gen.get_island(target_id)
+			if isl != null:
+				Music.play(Worlds.id(isl.world), 1.6)
+		return
+	if score() < mb_next_m or flying or not current_bridge().is_empty():
+		return
+	mb_next_m += mb_every
+	var isl := gen.get_island(target_id)
+	var w := isl.world if isl != null else 0
+	mb_active = true
+	boss.visible = true
+	boss.setup(Levels.BOSSES[w % Levels.BOSSES.size()], self, 0)
+	boss.say("This road is MINE!")
+	hud.show_world_banner(boss.boss_name(), "RIVAL! Reach %d islands" % Tuning.MINIBOSS_ISLANDS)
+	Music.play("boss", 1.0)
+	Save.vibrate(40)
+
+
+func _defeat_miniboss() -> void:
+	boss.die()
+	rivals_beaten += 1
+	drops += Tuning.MINIBOSS_REWARD
+	ink = ink_max()
+	var p := boss.hit_point()
+	fx.burst(p, boss.body_color(), 40, 420.0, 12.0)
+	fx.burst(p, Color("#ffc93c"), 24, 300.0)
+	fx.popup(p + Vector2(0, 110), "RIVAL BEATEN!  +%d" % Tuning.MINIBOSS_REWARD, Color("#ffc93c"))
+	Music.sfx("unlock_fanfare", 1.0, -3.0)
+	shake = maxf(shake, 0.6)
+	Save.vibrate(80)
+
+
+# ---------------------------------------------------------------- island types
+
+## The next island, if it crumbles, counts down while it waits; when it falls, the one
+## after it becomes the next island (a longer draw, but no dead end).
+func _update_crumble(delta: float) -> void:
+	for isl in gen.candidates(target_id):
+		if not isl.crumble or isl.connected:
+			continue
+		isl.crumble_t += delta
+		if isl.crumble_t < Tuning.CRUMBLE_TIME:
+			continue
+		isl.dropped = true
+		isl.drop_t = 0.0
+		fx.burst(isl.center, Color("#b89a72"), 26, 300.0, 10.0)
+		fx.popup(isl.center + Vector2(0, -60), "CRUMBLED!", Color("#ff8a3d"))
+		Music.sfx("ink_empty", 0.6)
+		shake = maxf(shake, 0.4)
+		if gen.candidates(target_id).is_empty():
+			target_id += 1
+		break
+
+
+# ---------------------------------------------------------------- tile bridges
+
+## Notes of a rising scale for each tile tapped on a bridge.
+const TILE_NOTES := [1.0, 1.125, 1.25, 1.5, 1.667, 2.0, 2.25, 2.5]
+const TILE_COLORS := [Color("#ff5a6a"), Color("#ffa53d"), Color("#ffd23f"), Color("#4dd96b"), Color("#4da6ff"),
+	Color("#9b5cff"), Color("#ff6fd0")]
+
+
+## The tile bridge Inky must cross next (endless only), or {}.
+func current_bridge() -> Dictionary:
+	if level != 0 or state != State.PLAYING or flying:
+		return {}
+	return gen.bridge_to(target_id)
+
+
+## A tap on a bridge: the lit tile of the next row hops Inky onto it; a wrong one cracks.
+func _tap_bridge(br: Dictionary, p: Vector2) -> void:
+	var i := int(br.next)
+	if i >= br.rows.size():
+		return
+	var ln := 0
+	for k in WorldGen.TILE_X.size():
+		if absf(p.x - WorldGen.TILE_X[k]) < absf(p.x - WorldGen.TILE_X[ln]):
+			ln = k
+	var row: Dictionary = br.rows[i]
+	if ln != int(row.lane):
+		row.crack = ln
+		row.crack_t = 0.0
+		Music.sfx("ink_empty", 0.8, -4.0)
+		Save.buzz("parry")
+		fx.popup(Vector2(WorldGen.TILE_X[ln], row.pos.y - 50.0), "WRONG TILE!", Color("#ff5a6a"))
+		return
+	_hop_to(row.pos)
+	row.hit = true
+	br.next = i + 1
+	Music.sfx("tile_note", TILE_NOTES[i % TILE_NOTES.size()], -3.0)
+	fx.burst(row.pos, TILE_COLORS[i % TILE_COLORS.size()], 14, 200.0)
+	Save.buzz("tap")
+	if int(br.next) >= br.rows.size():
+		_finish_bridge(br)
+
+
+## Inky's path hops on to `to` (not ink: it costs nothing and can't be cut).
+func _hop_to(to: Vector2) -> void:
+	var from := track.end_point()
+	var steps := maxi(3, int(from.distance_to(to) / 24.0))
+	for s in range(1, steps + 1):
+		track.add(from.lerp(to, float(s) / steps), Track.Kind.FLY)
+
+
+## Every row tapped: one last hop onto the island, which counts as connecting to it.
+func _finish_bridge(br: Dictionary) -> void:
+	br.done = true
+	var isl := gen.get_island(int(br.to))
+	if isl == null:
+		return
+	_hop_to(isl.road[0])
+	for idx in range(1, isl.road.size()):
+		track.add(isl.road[idx], Track.Kind.ROAD, isl.id)
+	isl.connected = true
+	target_id = isl.id + 1
+	# Crossing pays one ink drop per row.
+	drops += br.rows.size()
+	ink = minf(ink_max(), ink + br.rows.size() * 60.0)
+	fx.popup(isl.entry() + Vector2(0, -40), "BRIDGE CROSSED!  +%d" % br.rows.size(), Color("#ffc93c"))
+	fx.burst(isl.entry(), Color("#ffc93c"), 24, 260.0)
+	Music.sfx("connect", 1.2)
+	inky.cheer()
+
+
+## 0..1: how high Inky is mid-hop between tiles (0 on a tile or off the bridge).
+func _bridge_hop(pos: Vector2) -> float:
+	if flying or track.size() < 2 or track.kinds[track.index_at(inky_d)] != Track.Kind.FLY:
+		return 0.0
+	var near := INF
+	for br in gen.bridges:
+		for row in br.rows:
+			if row.hit:
+				near = minf(near, absf(pos.y - float(row.pos.y)))
+	if near == INF:
+		return 0.0
+	return sin(clampf(near / (Tuning.BRIDGE_ROW * 0.5), 0.0, 1.0) * PI * 0.5)
+
+
+## Lightning cracks (and shakes the screen a little) and ghosts moan as they turn solid,
+## when they're on screen.
+func _hazard_sound(hz: Hazard) -> void:
+	if hz.type != Hazard.Type.BOLT and hz.type != Hazard.Type.GHOST:
+		return
+	var on := hz.bolt_striking() if hz.type == Hazard.Type.BOLT else hz.ghost_solid()
+	if on and not hz.cue and absf(hz.center().y - camera.position.y) < 760.0:
+		if hz.type == Hazard.Type.BOLT:
+			Music.sfx("thunder_crack", randf_range(0.9, 1.1), -4.0)
+			shake = maxf(shake, 0.35)
+		else:
+			Music.sfx("ghost_boo", randf_range(0.9, 1.15), -8.0)
+	hz.cue = on
 
 
 func _erase_ink_under(hz: Hazard) -> void:
@@ -599,7 +897,7 @@ func _collect(pos: Vector2) -> void:
 		var dp := gen.droplets[i]
 		if dp.pos.distance_to(pos) < Tuning.DROPLET_PICKUP:
 			gen.droplets.remove_at(i)
-			ink = minf(Tuning.INK_MAX, ink + Tuning.DROPLET_INK)
+			ink = minf(ink_max(), ink + Tuning.DROPLET_INK)
 			drops += 1
 			Music.sfx("pickup", 0.95 + minf(0.35, drops * 0.02))
 			fx.burst(dp.pos, Color("#49c6ff"), 14, 180.0)
@@ -607,6 +905,35 @@ func _collect(pos: Vector2) -> void:
 
 
 # ---------------------------------------------------------------- power-ups
+
+## Inky rescues a lost critter by walking past it: it becomes a sticker.
+func _rescue_critters(pos: Vector2) -> void:
+	for c in gen.critters:
+		if c.found or c.pos.distance_to(pos) > Tuning.CRITTER_PICKUP:
+			continue
+		c.found = true
+		c.found_at = world.time
+		var name := String(Stickers.info(c.id).get("name", "Friend"))
+		critters_found += 1
+		if not persist:
+			continue
+		match Stickers.add(c.id):
+			"page":
+				var w := int(Stickers.info(c.id).world)
+				var reward := Shop.item(Stickers.REWARDS[w])
+				fx.popup(c.pos + Vector2(0, -70), "PAGE COMPLETE!", Color("#ffc93c"))
+				fx.popup(c.pos + Vector2(0, -120), "%s unlocked!" % String(reward.get("name", "")), Color("#ffc93c"))
+				Music.sfx("unlock_fanfare", 1.0, -2.0)
+			"new":
+				fx.popup(c.pos + Vector2(0, -70), "NEW STICKER: %s!" % name, Color("#ff6fae"))
+				Music.sfx("mission")
+			_:
+				drops += Stickers.DUPLICATE_DROPS
+				fx.popup(c.pos + Vector2(0, -70), "%s says hi!  +%d" % [name, Stickers.DUPLICATE_DROPS], Color("#ffc93c"))
+				Music.sfx("connect", 1.25)
+		fx.burst(c.pos, Color("#ff8fc4"), 18, 220.0)
+		Save.vibrate(30)
+
 
 func _collect_powerups(pos: Vector2) -> void:
 	for i in range(gen.powerups.size() - 1, -1, -1):
@@ -652,7 +979,7 @@ func _start_flight() -> void:
 	gen.ensure_until(goal_y - 1600.0)
 	var land: Island = null
 	for isl in gen.islands:
-		if isl.id >= target_id and isl.entry().y <= goal_y:
+		if isl.id >= target_id and isl.entry().y <= goal_y and not isl.dropped:
 			land = isl
 			break
 	if land == null:
@@ -674,9 +1001,13 @@ func _start_flight() -> void:
 	fly_end_d = track.length()
 	for idx in range(1, land.road.size()):
 		track.add(land.road[idx], Track.Kind.ROAD, land.id)
+	gen.choose(land)
 	for isl in gen.islands:
-		if isl.id >= target_id and isl.id <= land.id:
+		if isl.id >= target_id and isl.id <= land.id and not isl.dropped:
 			isl.connected = true
+	for br in gen.bridges:
+		if int(br.to) <= land.id:
+			br.done = true
 	target_id = land.id + 1
 	flying = true
 	inky.cap = true
@@ -705,7 +1036,7 @@ func _milestones(pos: Vector2) -> void:
 		next_milestone += 100
 	if not passed_best and best_at_start > 20 and m > best_at_start:
 		passed_best = true
-		fx.popup(pos + Vector2(0, -120), "NEW BEST!", Color("#ffc93c"))
+		fx.popup(pos + Vector2(0, -120), "CHALLENGE BEATEN!" if not challenge.is_empty() else "NEW BEST!", Color("#ffc93c"))
 		fx.burst(pos, Color("#ffc93c"), 30, 320.0)
 		Music.sfx("achievement", 1.1, -3.0)
 		Save.vibrate(50)
@@ -744,6 +1075,8 @@ func _on_ground(p: Vector2) -> bool:
 ## Where a thrown shot should land: on the road ahead or in the gap still to be
 ## drawn, never on solid ground (Inky can't dodge there) and never too close to react.
 func boss_pick_target(i: int) -> Vector2:
+	if not current_bridge().is_empty():
+		return Vector2.INF
 	var cands: Array[Vector2] = []
 	# Shots on your road land well before Inky gets there (warning + ~1.6 s),
 	# so there is always time to redraw around the hole.
@@ -806,6 +1139,15 @@ func boss_anchor() -> Vector2:
 
 func _boss_hit() -> void:
 	if invuln > 0.0 or state != State.PLAYING:
+		return
+	if level == 0:
+		# Endless has no hearts: a shield saves you, otherwise it's the end of the run.
+		if revive_t > 0.0 or flying:
+			return
+		if shield_t > 0.0:
+			_pop_shield(inky.position)
+			return
+		_kill("boss")
 		return
 	hearts -= 1
 	invuln = 1.6
@@ -941,6 +1283,9 @@ func _show_banner() -> void:
 func _kill(reason: String) -> void:
 	if state != State.PLAYING:
 		return
+	if admin:
+		_admin_save(reason)
+		return
 	death_reason = reason
 	death_timer = 0.0
 	drawing = false
@@ -952,6 +1297,80 @@ func _kill(reason: String) -> void:
 	else:
 		fx.burst(inky.position, Color("#2f6fe4"), 26, 280.0)
 	Save.vibrate(70)
+
+
+## Admin mode: whatever would have ended the run, Inky shrugs it off. Off the end of the
+## road he's carried on to the next island.
+func _admin_save(reason: String) -> void:
+	invuln = maxf(invuln, 1.2)
+	if reason == "fell":
+		_start_flight()
+		if not flying:
+			# No island far enough ahead to fly to: hop straight to the next one.
+			var isl := gen.get_island(target_id)
+			if isl != null:
+				_cut_track(track.index_at(inky_d), true)
+				_hop_to(isl.road[0])
+				for idx in range(1, isl.road.size()):
+					track.add(isl.road[idx], Track.Kind.ROAD, isl.id)
+				isl.connected = true
+				target_id = isl.id + 1
+	if admin_note_t <= 0.0:
+		admin_note_t = 1.5
+		fx.popup(inky.position + Vector2(0, -90), "ADMIN SAVE!", Color("#b07cff"))
+
+
+## Endless runs can be continued (a rewarded ad), up to MAX_CONTINUES times.
+func _can_continue() -> bool:
+	return level == 0 and continues_used < MAX_CONTINUES and state == State.DYING
+
+
+func _offer_continue() -> void:
+	_set_state(State.OFFER)
+	var p := ContinuePanel.new()
+	p.title = "KEEP RUNNING?"
+	p.subtitle = "Watch a short ad and Inky flies back in with a golden shield."
+	p.left_text = "%d of %d continues left this run" % [MAX_CONTINUES - continues_used, MAX_CONTINUES]
+	p.chosen.connect(_on_continue_choice)
+	hud.add_child(p)
+
+
+func _on_continue_choice(watch: bool) -> void:
+	if state != State.OFFER:
+		return
+	if not watch:
+		_finish_run()
+		return
+	Ads.show_rewarded("endless_continue", func(rewarded: bool) -> void:
+		if state != State.OFFER:
+			return
+		if rewarded:
+			continue_run()
+		else:
+			_finish_run())
+
+
+## Back in the run after an ad: the danger around Inky is swept away, he flies on to the
+## next island, and a golden shield keeps him safe for a few seconds.
+func continue_run() -> void:
+	continues_used += 1
+	var at := inky.position
+	inky.reset(at)
+	inky.run()
+	_set_state(State.PLAYING)
+	ink = ink_max()
+	revive_t = CONTINUE_SHIELD
+	for i in range(gen.hazards.size() - 1, -1, -1):
+		var hz: Hazard = gen.hazards[i]
+		if hz.pos.y > at.y - 1600.0 and hz.pos.y < at.y + 300.0:
+			fx.burst(hz.pos, Color("#ffc93c"), 14, 260.0)
+			gen.hazards.remove_at(i)
+	fx.burst(at, Color("#ffc93c"), 30, 320.0)
+	fx.popup(at + Vector2(0, -80), "BACK IN THE RUN!", Color("#ffc93c"))
+	Music.sfx("powerup")
+	Save.vibrate(60)
+	shake = 0.4
+	_start_flight()
 
 
 func _finish_run() -> void:
@@ -979,6 +1398,8 @@ func _finish_run() -> void:
 			"meters": meters, "daily": daily})
 		if daily:
 			hud.show_daily_best(Goals.daily_best(), meters > daily_before)
+		if not challenge.is_empty():
+			hud.show_challenge_result(meters, int(challenge.meters))
 		hud.show_xp(xp_before, Profile.xp(), xp_parts)
 	else:
 		hud.hide_xp()

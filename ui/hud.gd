@@ -10,6 +10,7 @@ signal resume_pressed
 signal restart_pressed
 signal menu_pressed
 signal next_pressed
+signal challenge_pressed
 
 var root: Control
 var play_ui: Control
@@ -37,6 +38,8 @@ var boss_label: Label
 var boss_bar: MeterBar
 var hearts_ui: HeartsUI
 var over_menu_btn: Button
+var challenge_btn: Button
+var challenge_label: Label
 var complete_ui: Control
 var complete_card: PanelContainer
 var complete_title: Label
@@ -113,7 +116,7 @@ func show_level_complete(lvl: int, stars: int, drops: int, total: int, boss: boo
 	complete_title.text = "BOSS DEFEATED!" if boss else "LEVEL COMPLETE!"
 	complete_sub.text = "LEVEL %d  -  %s" % [lvl, Levels.world_title(lvl)]
 	if boss:
-		complete_detail.text = "Hearts left: %d   -   New world unlocked!" % stars if lvl < Levels.COUNT else "You beat the Eraser King!"
+		complete_detail.text = "Hearts left: %d   -   New world unlocked!" % stars if lvl < Levels.COUNT else "You beat %s!" % String(Levels.boss(lvl).name).capitalize()
 	else:
 		complete_detail.text = "Ink drops: %d / %d" % [drops, total] + _vip_extra(drops)
 	next_btn.visible = has_next
@@ -212,6 +215,8 @@ func show_game_over(meters: int, best: int, drops: int, new_best: bool, line: St
 		over_best.text = "Best: %d m" % best
 		over_best.add_theme_color_override("font_color", UiKit.INK_DARK)
 	over_drops.text = "Ink drops collected: %d" % drops + _vip_extra(drops)
+	challenge_label.text = ""
+	challenge_btn.visible = meters >= 20
 	over_card.pivot_offset = over_card.size * 0.5
 	over_card.scale = Vector2(0.85, 0.85)
 	over_card.modulate.a = 0.0
@@ -379,6 +384,29 @@ func _build_over() -> void:
 	menu.offset_bottom += 130.0
 	menu.pressed.connect(func() -> void: menu_pressed.emit())
 	over_ui.add_child(menu)
+	challenge_btn = UiKit.secondary_button("CHALLENGE A FRIEND", 32)
+	_place_center(challenge_btn, 0.8, Vector2(460, 84))
+	challenge_btn.offset_top -= 128.0
+	challenge_btn.offset_bottom -= 128.0
+	challenge_btn.pressed.connect(func() -> void: challenge_pressed.emit())
+	over_ui.add_child(challenge_btn)
+	challenge_label = _label("", 26, Color.WHITE, 8)
+	_place_center(challenge_label, 0.8, Vector2(640, 40))
+	challenge_label.offset_top -= 184.0
+	challenge_label.offset_bottom -= 184.0
+	over_ui.add_child(challenge_label)
+
+
+## After sharing: shows the code (so it can be read out too).
+func challenge_note(text: String) -> void:
+	challenge_label.text = text
+
+
+## A friend's challenge ended: did you beat them?
+func show_challenge_result(meters: int, target: int) -> void:
+	var won := meters > target
+	over_best.text = ("You beat their %d m!" if won else "Their score: %d m") % target
+	over_best.add_theme_color_override("font_color", UiKit.ORANGE if won else UiKit.INK_DARK)
 
 
 func _build_complete() -> void:

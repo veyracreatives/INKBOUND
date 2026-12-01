@@ -33,7 +33,12 @@ WORLDS = {
     "desert": {"inner": "#f7cd72", "rim": "#eba552", "page_a": "#fff0d2", "page_b": "#ecd09c", "under": "#c27c4e"},
     "frost":  {"inner": "#f6fbff", "rim": "#cfe6f8", "page_a": "#eef5ff", "page_b": "#c9dbf3", "under": "#8aa6c9"},
     "lagoon": {"inner": "#79d68f", "rim": "#ffe2a0", "page_a": "#fff8e6", "page_b": "#f2dfb8", "under": "#7a8f6a"},
-    "ember":  {"inner": "#5f4c63", "rim": "#ff8a3d", "page_a": "#7b6676", "page_b": "#594656", "under": "#3b2c3c"},
+    "ember":  {"inner": "#5f4c63", "rim": "#ff8a3d", "page_a": "#7b6676", "page_b": "#594656", "under": "#3b2c3c", "rim_glow": 0.35},
+    "candy":  {"inner": "#ffd1ea", "rim": "#ff8fc4", "page_a": "#fff4fb", "page_b": "#f7d6ea", "under": "#8a5a3e"},
+    "haunted": {"inner": "#56705e", "rim": "#9a86d0", "page_a": "#d9d2c0", "page_b": "#b8ae98", "under": "#3b3448", "rim_glow": 0.25},
+    "clock":  {"inner": "#e8c98f", "rim": "#b8862e", "page_a": "#fff1d6", "page_b": "#e9d2a8", "under": "#6b5038"},
+    "storm":  {"inner": "#7faa98", "rim": "#5a6f9a", "page_a": "#e6ecf5", "page_b": "#c3cde0", "under": "#4a5068"},
+    "galaxy": {"inner": "#4a3a8a", "rim": "#b07cff", "page_a": "#6a5aa8", "page_b": "#4f4285", "under": "#2a2050", "rim_glow": 0.4},
 }
 
 
@@ -422,7 +427,211 @@ def deco_ember(root, loc, rng, big=False):
         part("Stump", bm_cone(0.1 * s, 0.08 * s, 0.18 * s, 7), "#2e2430", root, (loc[0], loc[1], 0.0), smooth=False)
 
 
-DECO = {"meadow": deco_meadow, "desert": deco_desert, "frost": deco_frost, "lagoon": deco_lagoon, "ember": deco_ember}
+def grp(name, root, loc, rot=(0, 0, 0)):
+    o = bpy.data.objects.new(name, None)
+    scene.collection.objects.link(o)
+    o.parent = root
+    o.location = loc
+    o.rotation_euler = rot
+    return o
+
+
+def bm_box(sx, sy, sz):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co = Vector((v.co.x * sx, v.co.y * sy, v.co.z * sz + sz * 0.5))
+    return bm
+
+
+def deco_candy(root, loc, rng, big=False):
+    kind = rng.random()
+    s = rng.uniform(0.85, 1.2)
+    if big:
+        # A giant swirly lollipop.
+        lp = grp("Lollipop", root, loc, (rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), rng.uniform(0, 6.28)))
+        part("Stick", bm_cone(0.035, 0.035, 0.95, 8), "#fff6ee", lp, (0, 0, 0))
+        disc = grp("Swirl", lp, (0, 0, 1.15), (math.pi / 2, 0, 0))
+        cols = ["#ff5fa8", "#ffffff", "#5fd0ff", "#ffffff", "#ffd23f"]
+        for i, r in enumerate([0.42, 0.34, 0.26, 0.18, 0.1]):
+            part("Ring", bm_cone(r, r, 0.08 + i * 0.01, 24), cols[i], disc, (0, 0, -0.04 - i * 0.005), outline=0.012 if i == 0 else 0.0)
+        return
+    if kind < 0.3:
+        # Candy cane: red and white stripes.
+        cane = grp("Cane", root, loc, (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), rng.uniform(0, 6.28)))
+        for i in range(6):
+            part("Stripe", bm_cone(0.05 * s, 0.05 * s, 0.09 * s, 10), "#ff4a5a" if i % 2 == 0 else "#ffffff", cane,
+                 (0, 0, i * 0.09 * s), outline=0.012 if i == 0 else 0.0)
+        part("Hook", bm_sphere(0.09 * s, 1.4, 0.6, 0.6), "#ff4a5a", cane, (0.06 * s, 0, 0.58 * s))
+    elif kind < 0.55:
+        for i in range(rng.randint(2, 4)):
+            col = rng.choice(["#ff5fa8", "#ffb03a", "#7ad94f", "#5fb8ff", "#b07cff"])
+            g = grp("Gumdrop", root, (loc[0] + rng.uniform(-0.18, 0.18), loc[1] + rng.uniform(-0.18, 0.18), 0.0))
+            part("Drop", bm_sphere(0.1 * s, 1, 1, 1.1), col, g, (0, 0, 0.06 * s))
+    elif kind < 0.8:
+        cup = grp("Cupcake", root, loc)
+        part("Wrapper", bm_cone(0.13 * s, 0.17 * s, 0.17 * s, 14), "#5fd0ff", cup, (0, 0, 0), smooth=False)
+        part("Frosting", bm_sphere(0.19 * s, 1, 1, 0.75), rng.choice(["#ffd1ea", "#fff6ee", "#c9b0ff"]), cup, (0, 0, 0.2 * s))
+        part("Frosting2", bm_cone(0.13 * s, 0.0, 0.15 * s, 12), "#ffd1ea", cup, (0, 0, 0.27 * s))
+        part("Cherry", bm_sphere(0.05 * s), "#ff3a4a", cup, (0, 0, 0.44 * s), outline=0.01)
+    else:
+        for i in range(8):
+            part("Sprinkle", bm_cone(0.018, 0.018, 0.07, 6), rng.choice(["#ff5fa8", "#ffd23f", "#5fd0ff", "#7ad94f"]), root,
+                 (loc[0] + rng.uniform(-0.25, 0.25), loc[1] + rng.uniform(-0.25, 0.25), 0.02),
+                 rot=(math.pi / 2, 0, rng.uniform(0, 6.28)), outline=0.0)
+
+
+def deco_haunted(root, loc, rng, big=False):
+    kind = rng.random()
+    s = rng.uniform(0.85, 1.2)
+    if big:
+        # A crooked dead tree.
+        t = grp("DeadTree", root, loc, (rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), rng.uniform(0, 6.28)))
+        part("Trunk", bm_cone(0.13, 0.05, 1.0, 7), "#4a3a48", t, (0, 0, 0), smooth=False)
+        for i in range(4):
+            a = i * 1.7 + rng.uniform(-0.3, 0.3)
+            part("Branch", bm_cone(0.04, 0.0, rng.uniform(0.35, 0.55), 5), "#4a3a48", t, (0, 0, 0.45 + i * 0.13),
+                 rot=(math.cos(a) * 1.0, math.sin(a) * 1.0, 0), smooth=False)
+        part("Owl", bm_sphere(0.07), "#2a2236", t, (0.0, -0.05, 0.95), outline=0.01)
+        for sx in (-1, 1):
+            part("OwlEye", bm_sphere(0.022), "#ffe14d", t, (sx * 0.028, -0.11, 0.97), glow=1.0, outline=0.0)
+        return
+    if kind < 0.3:
+        g = grp("Tomb", root, loc, (rng.uniform(-0.15, 0.15), 0, rng.uniform(-0.5, 0.5)))
+        part("Stone", bm_box(0.24 * s, 0.07 * s, 0.24 * s), "#9a96a8", g, (0, 0, 0), smooth=False)
+        part("Top", bm_cone(0.12 * s, 0.12 * s, 0.07 * s, 16), "#9a96a8", g, (0, 0.035 * s, 0.24 * s), rot=(math.pi / 2, 0, 0))
+        part("Cross", bm_box(0.03, 0.02, 0.1), "#6b6780", g, (0, -0.045 * s, 0.1 * s), outline=0.0)
+    elif kind < 0.55:
+        p = grp("Pumpkin", root, loc)
+        part("Body", bm_sphere(0.15 * s, 1.2, 1.2, 0.85), "#ff8a2a", p, (0, 0, 0.12 * s))
+        part("Stem", bm_cone(0.025, 0.02, 0.08, 6), "#4a7a2a", p, (0, 0, 0.24 * s))
+        for sx in (-1, 1):
+            part("EyeGlow", bm_sphere(0.03 * s), "#ffe14d", p, (sx * 0.05 * s, -0.16 * s, 0.15 * s), glow=1.2, outline=0.0)
+        part("Mouth", bm_sphere(0.05 * s, 1.5, 0.5, 0.4), "#ffe14d", p, (0, -0.16 * s, 0.08 * s), glow=1.2, outline=0.0)
+    elif kind < 0.8:
+        for i in range(rng.randint(2, 4)):
+            m = grp("GlowShroom", root, (loc[0] + rng.uniform(-0.15, 0.15), loc[1] + rng.uniform(-0.15, 0.15), 0.0))
+            h = rng.uniform(0.08, 0.16)
+            part("Stem", bm_cone(0.025, 0.02, h, 6), "#d9d2c0", m, (0, 0, 0), outline=0.008)
+            part("Cap", bm_sphere(0.07, 1, 1, 0.55), "#5ff0d0", m, (0, 0, h), glow=0.8)
+    else:
+        f = grp("Fence", root, loc, (0, 0, rng.uniform(-0.4, 0.4)))
+        for i in range(3):
+            part("Picket", bm_cone(0.03, 0.0, 0.32, 4), "#5a4a58", f, (-0.16 + i * 0.16, 0, 0), smooth=False)
+        part("Rail", bm_box(0.42, 0.03, 0.03), "#5a4a58", f, (0, 0, 0.14), smooth=False)
+
+
+def deco_clock(root, loc, rng, big=False):
+    kind = rng.random()
+    s = rng.uniform(0.85, 1.2)
+    if big:
+        # A little clock tower.
+        t = grp("ClockTower", root, loc, (0, 0, rng.uniform(-0.4, 0.4)))
+        part("Tower", bm_box(0.32, 0.32, 0.8), "#c98a5a", t, (0, 0, 0), smooth=False)
+        part("Roof", bm_cone(0.28, 0.0, 0.35, 4), "#5a7a8a", t, (0, 0, 0.8), rot=(0, 0, math.pi / 4), smooth=False)
+        face = grp("Face", t, (0, -0.17, 0.58), (math.pi / 2, 0, 0))
+        part("Dial", bm_cone(0.13, 0.13, 0.03, 20), "#fff6e0", face, (0, 0, 0))
+        part("Rim", bm_cone(0.145, 0.145, 0.02, 20), "#b8862e", face, (0, 0, -0.012), outline=0.0)
+        part("HandA", bm_box(0.012, 0.012, 0.09), "#2a2230", t, (0, -0.2, 0.58), outline=0.0)
+        part("HandB", bm_box(0.012, 0.012, 0.07), "#2a2230", t, (0.02, -0.2, 0.58), rot=(0, 1.3, 0), outline=0.0)
+        return
+    if kind < 0.35:
+        g = grp("Cog", root, (loc[0], loc[1], 0.01), (rng.uniform(-0.2, 0.2), rng.uniform(-0.2, 0.2), rng.uniform(0, 6.28)))
+        r = rng.uniform(0.14, 0.22) * s
+        part("Disc", bm_cone(r, r, 0.05, 16), rng.choice(["#d9a441", "#b8862e", "#c0c4cc"]), g, (0, 0, 0))
+        for i in range(8):
+            a = i * math.pi / 4
+            part("Tooth", bm_box(0.05, 0.05, 0.05), "#b8862e", g, (math.cos(a) * r, math.sin(a) * r, 0), rot=(0, 0, a), outline=0.008)
+        part("Hub", bm_cone(r * 0.3, r * 0.3, 0.07, 10), "#5a4a3a", g, (0, 0, 0))
+    elif kind < 0.6:
+        p = grp("Pipe", root, loc)
+        h = rng.uniform(0.3, 0.55) * s
+        part("Pipe", bm_cone(0.06, 0.06, h, 10), "#b8862e", p, (0, 0, 0))
+        part("Cap", bm_cone(0.085, 0.085, 0.05, 10), "#8a6a2e", p, (0, 0, h))
+        for i in range(3):
+            part("Steam", bm_sphere(0.06 + i * 0.025), "#ffffff", p, (i * 0.03, 0, h + 0.1 + i * 0.1), outline=0.0)
+    elif kind < 0.85:
+        for i in range(rng.randint(2, 3)):
+            b = grp("Bolt", root, (loc[0] + rng.uniform(-0.15, 0.15), loc[1] + rng.uniform(-0.15, 0.15), 0.0))
+            part("Head", bm_cone(0.06, 0.06, 0.04, 6), "#c0c4cc", b, (0, 0, 0.12), smooth=False)
+            part("Shaft", bm_cone(0.025, 0.025, 0.12, 8), "#9aa0aa", b, (0, 0, 0))
+    else:
+        part("Crate", bm_box(0.24 * s, 0.24 * s, 0.2 * s), "#a8703f", root, (loc[0], loc[1], 0.0), rot=(0, 0, rng.uniform(0, 1.5)),
+             smooth=False)
+
+
+def deco_storm(root, loc, rng, big=False):
+    kind = rng.random()
+    s = rng.uniform(0.85, 1.2)
+    if big:
+        # A lightning rod with a crackling glowing ball.
+        r = grp("Rod", root, loc, (rng.uniform(-0.08, 0.08), rng.uniform(-0.08, 0.08), 0))
+        part("Base", bm_cone(0.14, 0.1, 0.1, 10), "#5a5f78", r, (0, 0, 0))
+        part("Pole", bm_cone(0.035, 0.025, 1.1, 8), "#9aa0b8", r, (0, 0, 0.1))
+        part("Ball", bm_sphere(0.11), "#ffe14d", r, (0, 0, 1.25), glow=1.2)
+        for i in range(3):
+            a = i * 2.1
+            part("Spark", bm_cone(0.02, 0.0, 0.18, 4), "#fff6a0", r, (math.cos(a) * 0.12, math.sin(a) * 0.12, 1.25),
+                 rot=(math.cos(a) * 1.2, math.sin(a) * 1.2, 0), glow=1.2, outline=0.0)
+        return
+    if kind < 0.35:
+        t = grp("WindTree", root, loc, (0, 0, rng.uniform(0, 6.28)))
+        part("Trunk", bm_cone(0.06 * s, 0.04 * s, 0.35 * s, 7), "#5a4438", t, (0, 0, 0), rot=(0, 0.25, 0))
+        part("Leaves", bm_sphere(0.22 * s, 1.5, 1, 0.8), "#3f8a6a", t, (0.12 * s, 0, 0.4 * s))
+    elif kind < 0.6:
+        part("Rock", bm_rock(rng.uniform(0.13, 0.22), rng), "#6a7088", root, (loc[0], loc[1], 0.04), smooth=False)
+        part("Puddle", bm_cone(0.2, 0.2, 0.015, 14), "#9fc8ff", root, (loc[0] + 0.15, loc[1] - 0.1, 0.0), glow=0.2, outline=0.01)
+    elif kind < 0.85:
+        c = grp("Volt", root, loc)
+        for i in range(rng.randint(2, 3)):
+            part("VoltCrystal", bm_cone(0.06 * s, 0.0, rng.uniform(0.25, 0.4) * s, 5), rng.choice(["#ffe14d", "#7fb8ff"]), c,
+                 (rng.uniform(-0.07, 0.07), rng.uniform(-0.07, 0.07), 0), rot=(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0),
+                 glow=0.6, smooth=False)
+    else:
+        w = grp("Vane", root, loc)
+        part("VPole", bm_cone(0.02, 0.02, 0.5, 6), "#5a5f78", w, (0, 0, 0))
+        part("Arrow", bm_cone(0.05, 0.0, 0.25, 3), "#c94a3a", w, (0, 0, 0.5), rot=(0, math.pi / 2, rng.uniform(0, 6.28)), smooth=False)
+
+
+def deco_galaxy(root, loc, rng, big=False):
+    kind = rng.random()
+    s = rng.uniform(0.85, 1.2)
+    if big:
+        # A little rocket ready for launch.
+        r = grp("Rocket", root, loc, (rng.uniform(-0.1, 0.1), rng.uniform(-0.1, 0.1), rng.uniform(0, 6.28)))
+        part("Body", bm_cone(0.16, 0.16, 0.6, 14), "#f2f2fa", r, (0, 0, 0.12))
+        part("Nose", bm_cone(0.16, 0.0, 0.32, 14), "#ff5a6a", r, (0, 0, 0.72))
+        part("Window", bm_sphere(0.07), "#7fe0ff", r, (0, -0.15, 0.5), glow=0.5, outline=0.012)
+        for i in range(3):
+            a = i * 2.094
+            part("Fin", bm_box(0.04, 0.16, 0.22), "#ff5a6a", r, (math.cos(a) * 0.17, math.sin(a) * 0.17, 0.08),
+                 rot=(0, 0, a + math.pi / 2), smooth=False)
+        part("Flame", bm_cone(0.1, 0.0, 0.2, 10), "#ffb03a", r, (0, 0, 0.12), rot=(math.pi, 0, 0), glow=1.0, outline=0.0)
+        return
+    if kind < 0.3:
+        c = grp("Crater", root, loc)
+        rr = rng.uniform(0.14, 0.24) * s
+        part("Rim", bm_cone(rr, rr * 0.8, 0.05, 16), "#6a5aa8", c, (0, 0, 0))
+        part("Hole", bm_cone(rr * 0.75, rr * 0.75, 0.01, 16), "#2a2050", c, (0, 0, 0.045), outline=0.0)
+    elif kind < 0.6:
+        c = grp("StarCrystal", root, loc)
+        for i in range(rng.randint(2, 3)):
+            part("Crystal", bm_cone(0.06 * s, 0.0, rng.uniform(0.25, 0.45) * s, 6), rng.choice(["#7fe0ff", "#ff8fe0", "#c9a8ff"]), c,
+                 (rng.uniform(-0.07, 0.07), rng.uniform(-0.07, 0.07), 0), rot=(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 0),
+                 glow=0.7, smooth=False)
+    elif kind < 0.85:
+        p = grp("MiniPlanet", root, loc)
+        part("Stand", bm_cone(0.02, 0.02, 0.22, 6), "#9a90c8", p, (0, 0, 0))
+        part("Globe", bm_sphere(0.1 * s), rng.choice(["#ffb03a", "#5fd0ff", "#ff7ab8"]), p, (0, 0, 0.3), glow=0.3)
+        part("Ring", bm_cone(0.17 * s, 0.17 * s, 0.01, 18), "#ffd86b", p, (0, 0, 0.3), rot=(0.4, 0, 0), outline=0.0)
+    else:
+        for i in range(4):
+            part("Twinkle", bm_sphere(0.035), "#fff6c0", root,
+                 (loc[0] + rng.uniform(-0.2, 0.2), loc[1] + rng.uniform(-0.2, 0.2), 0.05 + rng.uniform(0, 0.25)), glow=1.2, outline=0.0)
+
+
+DECO = {"meadow": deco_meadow, "desert": deco_desert, "frost": deco_frost, "lagoon": deco_lagoon, "ember": deco_ember,
+        "candy": deco_candy, "haunted": deco_haunted, "clock": deco_clock, "storm": deco_storm, "galaxy": deco_galaxy}
 
 
 # ------------------------------------------------------------------ island
@@ -494,7 +703,7 @@ def build_island(world_name, hx, hy, thick, rng, deco_count):
         f = bm.faces.new((prev[k], prev[(k + 1) % n], tip))
         f.material_index = 4
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    mats = [toon(cols["inner"], page=True), toon(cols["rim"], 0.35 if world_name == "ember" else 0.0),
+    mats = [toon(cols["inner"], page=True), toon(cols["rim"], cols.get("rim_glow", 0.0)),
             toon(cols["page_a"]), toon(cols["page_b"]), toon(cols["under"])]
     mesh_object("Ground", bm, mats, smooth=False, outline=0.03, parent=root)
 

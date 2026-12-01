@@ -50,6 +50,19 @@ func _draw() -> void:
 			draw_arc(Vector2(side * s2 * 0.35, -s2 * 0.95), s2 * 0.32, 0.0, TAU, 12, UiKit.GOLD, s2 * 0.16, true)
 		draw_rect(box, UiKit.INK_DARK, false, 3.0)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
+	elif icon_kind == "book":
+		var s3 := r * 0.42
+		var lean := sin(t * 1.6) * 0.04
+		draw_set_transform(c + Vector2(0, s3 * 0.1), lean, Vector2.ONE)
+		for side in [-1.0, 1.0]:
+			var page := PackedVector2Array([Vector2(0, -s3 * 0.7), Vector2(side * s3 * 1.15, -s3 * 0.9),
+				Vector2(side * s3 * 1.15, s3 * 0.75), Vector2(0, s3 * 0.95)])
+			draw_colored_polygon(page, UiKit.ORANGE if side < 0.0 else Color("#ff8fc4"))
+			page.append(page[0])
+			draw_polyline(page, UiKit.INK_DARK, 3.0, true)
+		draw_circle(Vector2(-s3 * 0.55, 0.0), s3 * 0.28, Color("#fffaf0"))
+		draw_circle(Vector2(s3 * 0.55, 0.05 * s3), s3 * 0.22, UiKit.GOLD)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 	if dot:
 		draw_circle(c + Vector2(r * 0.62, -r * 0.62), r * 0.22, UiKit.INK_DARK)
 		draw_circle(c + Vector2(r * 0.62, -r * 0.62), r * 0.16, Color("#ff3b5c"))

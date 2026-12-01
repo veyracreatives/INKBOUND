@@ -1,8 +1,8 @@
 class_name Levels
 extends RefCounted
-## Level mode: 50 hand-tuned-by-formula levels, 10 per world, a boss every 10th.
+## Level mode: 100 hand-tuned-by-formula levels, 10 per world, a boss every 10th.
 
-const COUNT := 50
+const COUNT := 100
 const BOSS_EVERY := 10
 const BOSSES := [
 	{"name": "THE ERASER", "body": Color("#6a2fa0"), "shot": "stone", "shot_color": Color("#8d8aa0")},
@@ -10,6 +10,11 @@ const BOSSES := [
 	{"name": "FROST SMUDGE", "body": Color("#3f55c0"), "shot": "snowball", "shot_color": Color("#ffffff")},
 	{"name": "TIDE BLOT", "body": Color("#1f8790"), "shot": "coconut", "shot_color": Color("#7a5038")},
 	{"name": "THE ERASER KING", "body": Color("#8a1f4c"), "shot": "fireball", "shot_color": Color("#ff8a2a")},
+	{"name": "THE SOUR SMUDGE", "body": Color("#d9468a"), "shot": "gumball", "shot_color": Color("#ff5fa8")},
+	{"name": "THE PHANTOM BLOT", "body": Color("#4a3a8a"), "shot": "pumpkin", "shot_color": Color("#ff8a2a")},
+	{"name": "THE TICK-TOCK TYRANT", "body": Color("#8a5a2a"), "shot": "cog", "shot_color": Color("#c9a24a")},
+	{"name": "THE STORM SCRIBBLE", "body": Color("#34408a"), "shot": "bolt", "shot_color": Color("#ffe14d")},
+	{"name": "THE COSMIC ERASER", "body": Color("#2a1a5a"), "shot": "star", "shot_color": Color("#ffd86b")},
 ]
 
 
@@ -37,6 +42,10 @@ static func islands(n: int) -> int:
 
 
 static func difficulty(n: int) -> float:
+	if n > 50:
+		# The later worlds: their own hazard is the new challenge, so the classic ones ease off
+		# at the start of each world and build back up through it.
+		return 0.5 + 0.035 * ((n - 1) % BOSS_EVERY)
 	return clampf((n - 1) / 45.0, 0.0, 0.85)
 
 

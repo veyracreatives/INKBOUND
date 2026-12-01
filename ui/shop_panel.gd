@@ -7,7 +7,8 @@ extends Control
 
 signal closed
 
-const NOTES := {"inky": "Inky's color", "ribbon": "Ribbon color", "track": "Color of the road you draw"}
+const NOTES := {"inky": "Inky's color", "ribbon": "Ribbon color", "track": "Color of the road you draw",
+	"brush": "Inky's blade in boss fights"}
 
 var mode := "shop"
 var cat := "inky"
@@ -79,8 +80,8 @@ func _ready() -> void:
 	tabs.add_theme_constant_override("separation", 12)
 	v.add_child(tabs)
 	for key in Shop.CATEGORIES:
-		var b := UiKit.secondary_button(String(Shop.TITLES[key]), 32)
-		b.custom_minimum_size = Vector2(196, 76)
+		var b := UiKit.secondary_button(String(Shop.TITLES[key]), 28)
+		b.custom_minimum_size = Vector2(152, 76)
 		b.pressed.connect(func() -> void:
 			cat = key
 			selected = Save.equipped_id(cat)
@@ -181,6 +182,7 @@ func _refresh() -> void:
 func _update_info() -> void:
 	var it := Shop.item(selected)
 	preview.set_look(_preview_id("inky"), _preview_id("ribbon"), _preview_id("track"))
+	preview.brush_id = _preview_id("brush") if cat == "brush" else ""
 	if it.is_empty():
 		info_name.text = ""
 		info_note.text = ""
@@ -193,7 +195,17 @@ func _update_info() -> void:
 		note += ". Shimmers as you play!"
 	info_note.text = note
 	var price := int(it.price)
-	if Shop.is_money(selected) and not Save.owns(selected):
+	if Shop.sticker_page(selected) >= 0 and not Save.owns(selected):
+		action.disabled = true
+		action.text = "LOCKED"
+		info_note.text = "Fill the %s page of your sticker book to earn it." % \
+			String(Worlds.info(Shop.sticker_page(selected))["title"]).capitalize()
+	elif Shop.earned_by(selected) != "" and not Save.owns(selected):
+		# Not for sale: won from a boss.
+		action.disabled = true
+		action.text = "LOCKED"
+		info_note.text = "Beat %s on Nightmare to earn it." % String(Bosses.all()[Shop.earned_by(selected)].name)
+	elif Shop.is_money(selected) and not Save.owns(selected):
 		var money := Store.price(Store.product_for(selected))
 		action.disabled = money == ""
 		action.text = ("BUY  " + money) if money != "" else "PREMIUM"
@@ -306,6 +318,8 @@ class ItemTile:
 					var f := i / 16.0
 					pts.append(Vector2(lerpf(26.0, size.x - 26.0, f), c.y + sin(f * TAU + 0.6) * 18.0))
 				Shop.draw_track(self, pts, id, t, 0.85)
+			"brush":
+				Shop.draw_brush(self, c + Vector2(-30, 44), -0.95, 1.35, id, t, false)
 		var f := UiKit.font(900)
 		UiKit.draw_text(self, String(it.name), size.x * 0.5, 162, 24 if String(it.name).length() < 11 else 21, UiKit.INK_DARK)
 		if on:
@@ -314,7 +328,21 @@ class ItemTile:
 			draw_polyline(PackedVector2Array([Vector2(size.x - 34, 26), Vector2(size.x - 28, 32), Vector2(size.x - 17, 19)]),
 				Color.WHITE, 4.0, true)
 		elif owned:
-			UiKit.draw_text(self, "OWNED" if int(it.price) > 0 else "FREE", size.x * 0.5, 198, 22, UiKit.MUTED)
+			UiKit.draw_text(self, "EARNED" if Shop.earned_by(id) != "" or Shop.sticker_page(id) >= 0 \
+				else ("OWNED" if int(it.price) > 0 else "FREE"),
+				size.x * 0.5, 198, 22, UiKit.MUTED)
+		elif Shop.sticker_page(id) >= 0:
+			# Locked: earned by filling a sticker-book page.
+			UiKit.draw_text(self, "STICKERS", size.x * 0.5, 198, 22, Color("#2f6fe4"))
+			draw_circle(Vector2(size.x - 28, 28), 18, Color(0.15, 0.1, 0.2, 0.8))
+			draw_rect(Rect2(size.x - 38, 26, 20, 14), Color("#ffc93c"))
+			draw_arc(Vector2(size.x - 28, 26), 7, PI, TAU, 10, Color("#ffc93c"), 3.0, true)
+		elif Shop.earned_by(id) != "":
+			# Locked: won by beating a boss on Nightmare.
+			UiKit.draw_text(self, "NIGHTMARE", size.x * 0.5, 198, 22, Color("#b0304a"))
+			draw_circle(Vector2(size.x - 28, 28), 18, Color(0.15, 0.1, 0.2, 0.8))
+			draw_rect(Rect2(size.x - 38, 26, 20, 14), Color("#ffc93c"))
+			draw_arc(Vector2(size.x - 28, 26), 7, PI, TAU, 10, Color("#ffc93c"), 3.0, true)
 		elif money:
 			var p := Store.price(Store.product_for(id))
 			var label := p if p != "" else "PREMIUM"
@@ -398,6 +426,8 @@ class ShopPreview:
 
 	var inky: Inky
 	var track_id := ""
+	## A blade to show in Inky's hand (only on the blade tab).
+	var brush_id := ""
 	var t := 0.0
 	var _cheer := 0.0
 
@@ -445,6 +475,9 @@ class ShopPreview:
 			var x := lerpf(-20.0, size.x + 20.0, i / 24.0)
 			pts.append(Vector2(x, _road_y(x)))
 		Shop.draw_track(self, pts, track_id, t, 1.5)
+		if brush_id != "":
+			var hand := inky.position + Vector2(52.0, -8.0)
+			Shop.draw_brush(self, hand, -1.0 + sin(t * 3.0) * 0.08, 2.0, brush_id, t, _cheer > 0.0)
 
 
 ## The VIP offer at the top of the shop: what VIP gives and the join / manage button.

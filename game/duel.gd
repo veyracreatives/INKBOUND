@@ -19,7 +19,7 @@ extends Node2D
 
 signal finished(won: bool)
 
-enum State { INTRO, TALK, PLAY, CRIT, FINALE, WON, LOST }
+enum State { INTRO, TALK, PLAY, CRIT, REVIVE, FINALE, WON, LOST }
 
 const LANES := 3
 const PERFECT := 0.11
@@ -32,10 +32,22 @@ const HIT_PUSHBACK := 0.15
 const WINDUP := 0.42
 const LASER_ON := 0.35
 ## Attacks that cover whole lanes (always red).
-const ZONES := ["laser", "quake", "hail"]
+const ZONES := ["laser", "quake", "hail", "meteor", "pillar", "burn", "wall", "breath"]
 ## Travel time of each thrown kind, relative to the boss's stone_time.
-const TRAVEL := {"orb": 0.72, "knife": 0.62, "spear": 1.4}
+const TRAVEL := {"orb": 0.72, "knife": 0.62, "spear": 1.4, "fireball": 0.82, "slash": 0.6, "bat": 1.05, "potion": 1.2, "dragonball": 0.95}
 const ICE_KINDS := ["shard", "knife", "spear", "quake", "hail"]
+const FIRE_KINDS := ["fireball", "slash", "bat", "potion", "meteor", "pillar", "burn", "wall", "breath", "dragonball"]
+const FIRE := Color("#ffb347")
+## Pyra's sword dash: flames gather into her sword, she rushes down the path following
+## Inky's lane, locks on (a ring closes) and swings. A PERFECT parry knocks her back.
+const DASH_SUMMON := 0.75
+const DASH_RECOVER := 0.6
+const DASH_DAMAGE := 30
+## The Clockwork Slash: ticks before MIDNIGHT, and where the clock sits above Inky.
+const CLOCK_RISE := 360.0
+## Ignis: how long he takes to fly in, and his rest between attacks.
+const DRAGON_ENTER := 1.6
+const DRAGON_REST := [2.8, 3.8]
 const KNIFE_GAP := 0.34
 ## The last part of a quake's warning, when the spikes race up the lane.
 const QUAKE_RUN := 0.55
@@ -66,6 +78,8 @@ const FIN_SAY := 1.3
 const FIN_BOSS := 2.9
 const FIN_BREAK := 3.9
 const FIN_LIGHT := 4.4
+## What Inky says when he jumps back in after a revive.
+const INKY_COMEBACKS := ["Not done yet!", "Round two!", "I'm not melting today!", "Miss me?"]
 const INKY_QUIPS := ["Return to sender!", "You dropped this!", "Nope! Catch!", "Too slow, wizard!"]
 ## How much the arena painting is zoomed in past covering the screen.
 const ARENA_ZOOM := 1.12
@@ -77,6 +91,8 @@ var state := State.INTRO
 var tutorial := false
 ## Tests turn this off so nothing is saved.
 var persist := true
+## Admin mode: Inky can't lose hearts and wins don't count.
+var admin := false
 
 var lane := 1
 ## How many lanes this duel has (3, or 5 on Nightmare).
@@ -101,6 +117,9 @@ var boss_pose := "idle"
 var pose_t := 0.0
 var slowmo := 0.0
 var hitstop := 0.0
+## An impact frame: speed lines, a ring and a flash where a big blow lands, for as long as
+## the hit-stop freezes the fight. {"pos", "col", "t", "size"}
+var impact := {}
 var shake := 0.0
 var clock := 0.0
 var run_scroll := 0.0
@@ -141,8 +160,29 @@ var _heart_cd := 0.0
 var inky_line := ""
 var inky_line_t := 0.0
 ## The final blow: seconds since it started; where Inky dashes from and to; his last line.
+## Feel: Inky's dodge hop (-1 = not hopping) and which way, how hard he was just knocked
+## back (1 -> 0), the camera drifting after his lane and kicked by hits, the boss's
+## previous pose (cross-fading out), its lunge when it throws, and marks left on the
+## ground by impacts: [{"pos", "kind": scorch/frost/crack/ink/dent, "r", "t", "life"}].
+var hop_t := -1.0
+var hop_dir := 0
+var knock := 0.0
+var cam_x := 0.0
+var kick := Vector2.ZERO
+var prev_pose := "idle"
+var pose_fade := 0.0
+var lunge := 0.0
+var marks: Array = []
 ## The pause menu is open (the duel stands still).
 var paused := false
+## Revives used this fight (each one a rewarded ad; the boss's "revives" says how many).
+var revives_used := 0
+## Ignis, Pyra's flame familiar (her rage on Nightmare) - a living ball of fire with a face:
+## {"t", "state": "enter"/"idle", "timer", "flinch"} - empty until she summons him.
+var dragon := {}
+## The sword dash in progress: {"phase": "summon"/"rush"/"lock"/"recover", "t", "lane", "x",
+## "k" (0 = on her platform .. 1 = right at Inky), "resolved", "knocked"}; empty when none.
+var dash := {}
 var finale_t := -1.0
 var fin_from := Vector2.ZERO
 var fin_to := Vector2.ZERO
@@ -173,7 +213,11 @@ var _swiped := false
 
 
 func _ready() -> void:
+	admin = Admin.on()
+	if admin:
+		persist = false
 	setup(Session.duel_boss, Session.duel_mode)
+	brush_id = Save.equipped_id("brush")
 	view = DuelView.new()
 	view.duel = self
 	add_child(view)
@@ -219,6 +263,10 @@ func is_ice() -> bool:
 	return String(boss.get("arena", "")) == "ice"
 
 
+func is_fire() -> bool:
+	return String(boss.get("arena", "")) == "fire"
+
+
 func size() -> Vector2:
 	return get_viewport_rect().size
 
@@ -241,13 +289,20 @@ func boss_pos() -> Vector2:
 	var a: Dictionary = Bosses.ARENAS.get(String(boss.get("arena", "")), {})
 	if a.has("stage") and arena_texture() != null:
 		far = arena_point(a.stage).y
-	return Vector2(s.x * 0.5 + sin(clock * 0.9) * 30.0, lerpf(far, s.y * 0.5, closer) - knock + sin(clock * 2.2) * 4.0)
+	var home := Vector2(s.x * 0.5 + sin(clock * 0.9) * 30.0, lerpf(far, s.y * 0.5, closer) - knock + sin(clock * 2.2) * 4.0)
+	if dash.is_empty():
+		return home
+	# The sword dash: she rushes down the path right up to Inky's lane.
+	return home.lerp(Vector2(float(dash.x), inky_y() - 150.0), float(dash.k))
 
 
 ## How big the boss picture is drawn (smaller far away on the painted arenas).
 func boss_scale() -> float:
 	var far := 0.36 if arena_texture() != null else 0.42
-	return lerpf(far, 0.6, closer) * float(boss.get("scale", 1.0))
+	var sc := lerpf(far, 0.6, closer)
+	if not dash.is_empty():
+		sc = lerpf(sc, 0.62, float(dash.k))
+	return sc * float(boss.get("scale", 1.0))
 
 
 ## The arena's painting (null: the arena is drawn by hand).
@@ -326,8 +381,23 @@ func tick(real_delta: float) -> void:
 	pose_pop = maxf(0.0, pose_pop - real_delta * 5.0)
 	hurt_flash = maxf(0.0, hurt_flash - real_delta * 6.0)
 	if boss_pose != _last_pose:
+		prev_pose = _last_pose
+		pose_fade = 1.0
 		_last_pose = boss_pose
 		pose_pop = 1.0
+	pose_fade = maxf(0.0, pose_fade - real_delta * 8.0)
+	lunge = maxf(0.0, lunge - real_delta * 4.0)
+	knock = maxf(0.0, knock - real_delta * 2.8)
+	kick = kick.lerp(Vector2.ZERO, 1.0 - exp(-10.0 * real_delta))
+	if not impact.is_empty():
+		impact.t = float(impact.t) + real_delta
+		if float(impact.t) > 0.3:
+			impact = {}
+	if hop_t >= 0.0:
+		hop_t += real_delta
+		if hop_t > 0.24:
+			hop_t = -1.0
+	cam_x = lerpf(cam_x, -(inky_x - size().x * 0.5) * 0.08, 1.0 - exp(-4.0 * real_delta))
 	for l in _later:
 		l.t = float(l.t) - real_delta
 	var due := _later.filter(func(l: Dictionary) -> bool: return float(l.t) <= 0.0)
@@ -360,7 +430,13 @@ func tick(real_delta: float) -> void:
 		inky.modulate = Color(20, 20, 20, 1) if finale_dark() > 0.5 else Color.WHITE
 		inky.scale = Vector2(1.35, 1.35).lerp(Vector2(2.1, 2.1), clampf(finale_dark(), 0.0, 1.0))
 	elif inky != null:
-		inky.position = Vector2(inky_x, inky_y() - (_crit_lift() if state == State.CRIT else 0.0))
+		# A little hop when he dodges; shoved back (and flashing red) when he's hit.
+		var hk := clampf(hop_t / 0.24, 0.0, 1.0) if hop_t >= 0.0 else 0.0
+		var lift := sin(hk * PI) * 34.0
+		inky.position = Vector2(inky_x, inky_y() - (_crit_lift() if state == State.CRIT else 0.0) - lift + knock * knock * 46.0)
+		inky.rotation = hop_dir * 0.35 * sin(hk * PI) + sin(clock * 40.0) * 0.18 * knock
+		inky.modulate = Color(1.0, 1.0 - 0.55 * knock, 1.0 - 0.55 * knock)
+		inky.battered = not tutorial and hearts == 1 and (state == State.PLAY or state == State.CRIT)
 		inky.advance(0.0 if frozen > 0.0 else delta)
 	match state:
 		State.INTRO:
@@ -376,6 +452,8 @@ func tick(real_delta: float) -> void:
 			_crit_step(real_delta)
 		State.TALK:
 			run_scroll += delta * 160.0
+		State.REVIVE:
+			pass
 		State.FINALE:
 			_finale_step(real_delta)
 		State.WON:
@@ -388,7 +466,8 @@ func _redraw() -> void:
 	var z := 1.0 + 0.07 * zoom_kick * zoom_kick
 	var focus := Vector2(size().x * 0.5, size().y * 0.5)
 	scale = Vector2(z, z)
-	position = focus * (1.0 - z)
+	# ...drifts a touch after Inky's lane, and kicks when he's hit.
+	position = focus * (1.0 - z) + Vector2(cam_x, 0.0) + kick
 	if view != null:
 		view.queue_redraw()
 	if front != null:
@@ -408,6 +487,9 @@ func _update_effects(dt: float) -> void:
 	for w in waves:
 		w.t += dt
 	waves = waves.filter(func(w: Dictionary) -> bool: return w.t < 0.6)
+	for m in marks:
+		m.t = float(m.t) + dt
+	marks = marks.filter(func(m: Dictionary) -> bool: return float(m.t) < float(m.life))
 
 
 func _burst(at: Vector2, col: Color, n: int, speed: float, size := 6.0, grav := 0.0, shard := false) -> void:
@@ -443,6 +525,24 @@ func say(text: String, secs := 2.2) -> void:
 		return
 	taunt = text
 	taunt_t = secs
+
+
+## The blade Inky carries (the shop's BLADE tab), and one won in this fight (or "").
+var brush_id := "brush_ink"
+var earned_brush := ""
+
+
+## A heavy blow: freeze the fight for a moment and flash an impact frame where it landed.
+func _impact(at: Vector2, col: Color, stop: float, sz := 1.0) -> void:
+	hitstop = maxf(hitstop, stop)
+	impact = {"pos": at, "col": col, "t": 0.0, "size": sz}
+
+
+## Leaves a mark on the ground that fades: "scorch", "frost", "crack", "ink" or "dent".
+func mark(at: Vector2, kind: String, r := 40.0) -> void:
+	marks.append({"pos": at, "kind": kind, "r": r, "t": 0.0, "life": 3.5 if kind != "dent" else 2.0, "seed": rng.randf() * 10.0})
+	if marks.size() > 28:
+		marks.pop_front()
 
 
 ## Does something a moment from now (on the duel's own clock).
@@ -526,8 +626,10 @@ func _play_step(delta: float) -> void:
 	parry_cd = maxf(0.0, parry_cd - delta)
 	frozen = maxf(0.0, frozen - delta)
 	if phase_t >= 0.0:
-		# The boss roars into its second phase: no attacks meanwhile.
+		# The boss roars into its second phase: no attacks meanwhile (a summoned dragon flies in).
 		phase_t += delta
+		if not dragon.is_empty() and dragon.state == "enter":
+			_dragon_step(delta)
 		if phase_t >= PHASE_TIME:
 			phase_t = -1.0
 			attack_timer = 0.5
@@ -543,8 +645,12 @@ func _play_step(delta: float) -> void:
 		if pose_t <= 0.0:
 			boss_pose = "hurt"
 			pose_t = 0.3
-	if rage:
+	if rage and boss.get("gusts", true):
 		_gust_step(delta)
+	if not dragon.is_empty():
+		_dragon_step(delta)
+	if not dash.is_empty():
+		_dash_step(delta)
 	if not windup.is_empty():
 		windup.t = float(windup.t) + delta
 		if float(windup.t) >= float(windup.dur):
@@ -565,6 +671,8 @@ func _play_step(delta: float) -> void:
 			_update_zone(s)
 		elif s.get("sword", false):
 			_update_sword(s, delta)
+		elif s.get("clock", false):
+			_update_clock(s, delta)
 		else:
 			_update_ball(s, delta)
 	shots = shots.filter(func(s: Dictionary) -> bool: return not s.done)
@@ -597,15 +705,19 @@ func _choose_attack() -> void:
 			if r < 0:
 				kind = String(k)
 				break
-		red = kind in ZONES or (kind in ["stone", "orb", "shard", "spear", "snowball"] and rng.randf() < float(boss.get("red_chance", 0.2)))
+		red = kind in ZONES or (kind in ["stone", "orb", "shard", "spear", "snowball", "fireball", "slash", "potion"] \
+			and rng.randf() < float(boss.get("red_chance", 0.2)))
 	# Ground and sky attacks never stack on Nightmare/in rage: one at a time, with room to
 	# breathe after it; the rest can come in quick rage combos.
-	var zone_kinds := ["quake", "hail", "avalanche", "laser"]
+	var zone_kinds := ["quake", "hail", "avalanche", "laser", "airstrike", "pillar", "firestorm", "clock", "wall"]
 	if (rage or lanes > 3) and kind in zone_kinds and _zone_busy():
-		kind = "shard"
+		kind = "fireball" if is_fire() else "shard"
 		red = rng.randf() < float(boss.get("red_chance", 0.2))
 	if rage and not (kind in zone_kinds) and rng.randf() < 0.25:
 		attack_timer *= 0.45
+	if kind == "dash":
+		_start_dash()
+		return
 	var dur := WINDUP
 	var pose := "cast"
 	match kind:
@@ -625,12 +737,26 @@ func _choose_attack() -> void:
 		"snowball", "barrage":
 			dur = WINDUP * 1.3
 			Music.sfx("snowball_roll", 1.0, -3.0)
+		"airstrike", "firestorm":
+			dur = WINDUP * 1.5
+			pose = "raise"
+		"pillar":
+			dur = WINDUP * 1.4
+			pose = "raise"
+		"clock":
+			dur = WINDUP * 1.8
+			pose = "raise"
+			Music.sfx("clock_tick", 0.7)
+		"wall":
+			dur = WINDUP * 1.3
+			pose = "slam"
 	windup = {"kind": kind, "red": red, "t": 0.0, "dur": dur}
 	boss_pose = pose
 	pose_t = dur + 0.2
 
 
 func _launch(kind: String, red: bool) -> void:
+	lunge = 1.0
 	match kind:
 		"laser":
 			var target := lane if rng.randf() < 0.8 else rng.randi_range(0, lanes - 1)
@@ -676,6 +802,50 @@ func _launch(kind: String, red: bool) -> void:
 			shots.append(_sword(-d, 1.05))
 			hud.banner("DOUBLE SLASH!", Color("#ff6b6b"))
 			attack_timer += SWORD_SWEEP + 1.6
+		"bats":
+			# Fire bats that follow Inky's lane, one after another.
+			for i in int(boss.get("bats", 2)):
+				volley.append({"kind": "bat", "red": false, "lane": -1, "at": i * 0.42})
+			Music.sfx("bat_swarm")
+			attack_timer += 0.42 * int(boss.get("bats", 2))
+		"airstrike":
+			_spawn({"kind": "meteor", "lanes": _lanes_with_me(int(boss.get("meteor_lanes", 1)))})
+			if _taunt_cd <= 0.0 and rng.randf() < 0.5:
+				speak("airstrike", 1.6)
+				_taunt_cd = 4.0
+			attack_timer += 0.6
+		"pillar":
+			_spawn({"kind": "pillar", "lanes": _lanes_with_me(int(boss.get("pillar_lanes", 1)))})
+			attack_timer += 0.4
+		"clock":
+			shots.append(_clock())
+			if _taunt_cd <= 0.0:
+				speak("clock", 1.6)
+				_taunt_cd = 4.0
+			attack_timer += float(boss.get("clock_tick", 0.55)) * (lanes + 3) + 1.4
+		"wall":
+			# Two walls of fire rolling down the path, each with one gap (the second near the first).
+			var gap_a := rng.randi_range(0, lanes - 1)
+			var gap_b := clampi(gap_a + rng.randi_range(-2, 2), 0, lanes - 1)
+			if gap_b == gap_a:
+				gap_b = clampi(gap_a + (1 if gap_a < lanes - 1 else -1), 0, lanes - 1)
+			volley.append({"kind": "wall", "lanes": _all_but(gap_a), "at": 0.0})
+			volley.append({"kind": "wall", "lanes": _all_but(gap_b), "at": 1.05})
+			Music.sfx("flame_wall")
+			if _taunt_cd <= 0.0 and rng.randf() < 0.5:
+				speak("wall", 1.8)
+				_taunt_cd = 4.0
+			attack_timer += 2.4
+		"firestorm":
+			# Meteors on all lanes but one, then fire pillars on all but the lane next to it.
+			var safe_a := rng.randi_range(0, lanes - 1)
+			var safe_b := safe_a + (1 if safe_a == 0 or (safe_a < lanes - 1 and rng.randf() < 0.5) else -1)
+			volley.append({"kind": "meteor", "lanes": _all_but(safe_a), "at": 0.0})
+			volley.append({"kind": "pillar", "lanes": _all_but(safe_b), "at": 1.15})
+			hud.banner("FIRESTORM!", FIRE)
+			speak("firestorm", 1.4)
+			_taunt_cd = 3.0
+			attack_timer += 2.6
 		"barrage":
 			# Three giant snowballs down three lanes (one of them yours); one may be red.
 			var picks := _lanes_with_me(3)
@@ -691,6 +861,12 @@ func _spawn(v: Dictionary) -> void:
 	var kind := String(v.kind)
 	if kind in ZONES:
 		shots.append(_zone(kind, v.lanes))
+		if kind == "meteor":
+			Music.sfx("meteor_fall")
+			boss_pose = "raise"
+			pose_t = 0.5
+		elif kind == "pillar":
+			_slam()
 		if kind == "quake":
 			_slam()
 		elif kind == "hail":
@@ -707,6 +883,16 @@ func _spawn(v: Dictionary) -> void:
 			Music.sfx("ice_shard", 0.75 if kind == "spear" else rng.randf_range(0.95, 1.1))
 		"snowball":
 			Music.sfx("snowball_roll", rng.randf_range(0.9, 1.1), -2.0)
+		"fireball":
+			Music.sfx("fireball", rng.randf_range(0.9, 1.1))
+		"slash":
+			Music.sfx("fire_slash", rng.randf_range(0.95, 1.1))
+		"potion":
+			Music.sfx("stone_throw", 1.3, -4.0)
+		"dragonball":
+			Music.sfx("fireball", rng.randf_range(0.7, 0.8))
+		"bat":
+			pass
 		_:
 			Music.sfx("stone_throw", rng.randf_range(0.9, 1.1) * (0.8 if v.get("red", false) else 1.0))
 
@@ -717,8 +903,12 @@ func _slam() -> void:
 	pose_t = 0.6
 	shake = maxf(shake, 0.5)
 	waves.append({"pos": boss_pos() + Vector2(0, 6), "t": 0.0})
-	_burst(boss_pos(), ICE, 22, 420.0, 9.0, 500.0, true)
-	Music.sfx("ice_quake")
+	if is_fire():
+		_burst(boss_pos(), FIRE, 22, 420.0, 9.0, -200.0)
+		Music.sfx("fire_pillar", 0.85, -4.0)
+	else:
+		_burst(boss_pos(), ICE, 22, 420.0, 9.0, 500.0, true)
+		Music.sfx("ice_quake")
 
 
 ## Inky's lane plus random others, n lanes in all (never every lane).
@@ -748,6 +938,25 @@ func _zone(kind: String, lanes: Array) -> Dictionary:
 	if kind == "quake" or kind == "hail":
 		warn = float(boss.get("zone_time", 1.2))
 		active = 0.3 if kind == "quake" else 0.25
+	elif kind == "meteor":
+		# The meteors land, then the ground keeps burning a moment.
+		warn = float(boss.get("zone_time", 1.2))
+		active = 1.0
+	elif kind == "pillar":
+		warn = float(boss.get("zone_time", 1.2))
+		active = 0.4
+	elif kind == "burn":
+		# A potion's burning patch: deadly straight away, for a little while.
+		warn = 0.02
+		active = 1.3
+	elif kind == "wall":
+		# The wall rolls down from her to Inky.
+		warn = float(boss.get("zone_time", 1.2)) * 1.15
+		active = 0.3
+	elif kind == "breath":
+		# Ignis takes a breath, then flames pour down the lane and keep burning.
+		warn = 1.0
+		active = 0.9
 	return {"kind": kind, "zone": true, "red": true, "lanes": lanes.duplicate(), "lane": int(lanes[0]), "t": 0.0,
 		"warn": warn, "active": active, "fired": false, "was_in": lane in lanes, "done": false}
 
@@ -759,9 +968,11 @@ func _shot(kind: String, red: bool, target: int) -> Dictionary:
 	if tutorial and String(lesson().get("task", "spar")) != "spar":
 		time *= 1.25
 	var from := staff_pos() if kind != "snowball" else boss_pos() + Vector2(0, -24)
+	if kind == "dragonball":
+		from = dragon_mouth()
 	return {"kind": kind, "red": red, "lane": target, "t": 0.0, "travel": time, "from": from, "state": "fly",
 		"aimed_at_me": target == lane, "moved": false, "done": false, "back_t": 0.0, "spin": rng.randf() * TAU,
-		"dir": 1.0, "x": lane_x(target), "seek": kind == "shard" and rng.randf() < float(boss.get("seeker", 0.0)),
+		"dir": 1.0, "x": lane_x(target), "seek": kind == "bat" or (kind == "shard" and rng.randf() < float(boss.get("seeker", 0.0))),
 		"locked": false}
 
 
@@ -772,17 +983,34 @@ func ball_pos(s: Dictionary) -> Vector2:
 		"fly":
 			var k := clampf(float(s.t) / float(s.travel), 0.0, 1.05)
 			var arc := 40.0 if s.kind in ["orb", "knife", "spear"] else (absf(sin(k * PI * 3.0)) * 18.0 if s.kind == "snowball" else 110.0)
+			match String(s.kind):
+				"fireball":
+					arc = 80.0
+				"slash":
+					arc = 16.0
+				"bat":
+					arc = 70.0 + sin(clock * 9.0 + float(s.spin)) * 25.0
+				"potion":
+					arc = 230.0
+				"dragonball":
+					arc = 60.0
 			var sway := Vector2(sin(clock * 3.0 + float(s.spin)) * 26.0 * storm * (1.0 - k), 0.0) if is_ice() else Vector2.ZERO
 			return (s.from as Vector2).lerp(to, k) + Vector2(0, -sin(k * PI) * arc) + sway
 		"deflect":
 			return to + Vector2(float(s.dir) * float(s.back_t) * 1000.0, -float(s.back_t) * 380.0 + float(s.back_t) * float(s.back_t) * 600.0)
 		"reflect":
 			var k2 := clampf(float(s.back_t) / 0.45, 0.0, 1.0)
-			return to.lerp(boss_pos() + Vector2(0, -120), k2) + Vector2(0, -sin(k2 * PI) * 70.0)
+			var back := dragon_pos() if s.kind == "dragonball" and not dragon.is_empty() else boss_pos() + Vector2(0, -120)
+			return to.lerp(back, k2) + Vector2(0, -sin(k2 * PI) * 70.0)
 	return to
 
 
 func _update_ball(s: Dictionary, delta: float) -> void:
+	var trail: Array = s.get("trail", [])
+	trail.append(ball_pos(s))
+	if trail.size() > 10:
+		trail.pop_front()
+	s.trail = trail
 	match String(s.state):
 		"fly":
 			if s.seek and not s.locked:
@@ -798,6 +1026,17 @@ func _update_ball(s: Dictionary, delta: float) -> void:
 			if float(s.t) >= float(s.travel):
 				var land := Vector2(lane_x(int(s.lane)), inky_y())
 				var ice := String(s.kind) in ICE_KINDS
+				var hot := String(s.kind) in FIRE_KINDS
+				if int(s.lane) != lane:
+					mark(land + Vector2(0, 24), "scorch" if hot else ("frost" if ice else "dent"), 38.0 if s.kind != "snowball" else 60.0)
+				if s.kind == "potion":
+					# The bottle smashes into a patch of fire.
+					Music.sfx("potion_smash", rng.randf_range(0.95, 1.1))
+					_burst(land, Color("#b06bff"), 12, 260.0, 7.0, 500.0)
+					volley.append({"kind": "burn", "lanes": [int(s.lane)], "at": 0.0})
+				elif hot:
+					Music.sfx("fire_impact", rng.randf_range(0.9, 1.15), -6.0)
+					_burst(land, FIRE, 12, 280.0, 8.0, -150.0)
 				if int(s.lane) == lane:
 					_hit(bool(s.red), ice)
 				else:
@@ -805,7 +1044,7 @@ func _update_ball(s: Dictionary, delta: float) -> void:
 						_success("dodge", Vector2(inky_x, inky_y() - 80.0))
 						if s.red:
 							_red_dodged()
-					var col := Color("#ff4d4d") if s.red else (ICE if ice else Color("#8a7f9a"))
+					var col := Color("#ff4d4d") if s.red else (ICE if ice else (FIRE if hot else Color("#8a7f9a")))
 					_burst(land, col, 10, 260.0, 7.0, 600.0, ice)
 					if ice:
 						Music.sfx("ice_shatter", rng.randf_range(1.1, 1.3), -8.0)
@@ -819,7 +1058,13 @@ func _update_ball(s: Dictionary, delta: float) -> void:
 			s.back_t = float(s.back_t) + delta
 			if float(s.back_t) >= 0.45:
 				var at := boss_pos() + Vector2(0, -120)
-				var spear: bool = s.kind == "spear" or s.kind == "snowball"
+				if s.kind == "dragonball" and not dragon.is_empty():
+					# Right back in the dragon's face: he flinches and stops for a moment.
+					at = dragon_pos()
+					dragon.flinch = 3.0
+					Music.sfx("pet_hiss")
+					hud.pop("FLINCH!", Color("#ffc93c"), at + Vector2(0, 80))
+				var spear: bool = s.kind == "spear" or s.kind == "snowball" or s.kind == "dragonball"
 				_burst(at, Color("#ffc93c"), 34 if spear else 22, 520.0 if spear else 380.0, 10.0 if spear else 8.0)
 				if spear:
 					hud.pop("STAGGERED!", Color("#ffc93c"), at + Vector2(0, 60))
@@ -828,6 +1073,7 @@ func _update_ball(s: Dictionary, delta: float) -> void:
 					speak("parried", 1.4)
 					_taunt_cd = 3.5
 				_damage(Bosses.PARRY_DAMAGE * (3 if spear else 1))
+				Save.buzz("thud")
 				s.done = true
 
 
@@ -844,13 +1090,32 @@ func _update_zone(s: Dictionary) -> void:
 				shake = maxf(shake, 0.45 if s.kind == "quake" else 0.3)
 				for ln in s.lanes:
 					_burst(Vector2(lane_x(int(ln)), inky_y() + 10.0), ICE, 14, 360.0, 9.0, 700.0, true)
+			"wall":
+				Music.sfx("fire_impact", 0.7)
+				shake = maxf(shake, 0.4)
+			"breath":
+				Music.sfx("dragon_breath")
+				shake = maxf(shake, 0.35)
+			"meteor", "pillar":
+				Music.sfx("fire_impact" if s.kind == "meteor" else "fire_pillar", 0.85)
+				shake = maxf(shake, 0.45)
+				for ln in s.lanes:
+					_burst(Vector2(lane_x(int(ln)), inky_y() + 10.0), FIRE, 16, 380.0, 9.0, -250.0)
+	if s.fired and not s.get("marked", false):
+		s.marked = true
+		var mk := "scorch" if String(s.kind) in FIRE_KINDS else ("crack" if s.kind == "quake" else ("frost" if s.kind == "hail" else "dent"))
+		for ln in s.lanes:
+			mark(Vector2(lane_x(int(ln)), inky_y() + 24.0), mk, 56.0)
 	if s.fired:
-		if lane in s.lanes and float(s.t) < warn + float(s.active):
+		if lane in s.lanes and float(s.t) < warn + float(s.active) and not s.get("struck", false):
+			# It hits once; burning ground and pillars stay on screen until they die down.
+			s.struck = true
 			_hit(true, String(s.kind) in ICE_KINDS)
-			s.done = true
-			return
+			if not (String(s.kind) in ["meteor", "pillar", "burn", "breath"]):
+				s.done = true
+				return
 		if float(s.t) >= warn + float(s.active):
-			if s.was_in:
+			if s.was_in and not s.get("struck", false):
 				_success("dodge", Vector2(inky_x, inky_y() - 80.0))
 				_red_dodged()
 			s.done = true
@@ -885,7 +1150,10 @@ func dodge(dir: int) -> void:
 		return
 	lane = to
 	invuln = maxf(invuln, 0.12)
+	hop_t = 0.0
+	hop_dir = dir
 	Music.sfx("near_miss", 1.2, -6.0)
+	Save.buzz("tap")
 
 
 ## Tap: parry the attack about to hit Inky's lane. Red ones can't be parried.
@@ -900,6 +1168,12 @@ func parry() -> void:
 		return
 	slash_t = 0.0
 	slash_perfect = false
+	# Pyra's sword dash: parry the swing as the ring closes.
+	if not dash.is_empty() and dash.phase == "lock" and not dash.resolved and lane == int(dash.lane):
+		var dl := float(boss.get("dash_lock", 0.55)) - float(dash.t)
+		if dl <= GOOD and dl >= -0.06:
+			_parry_dash(dl <= PERFECT + 0.03)
+			return
 	# The giant sword: it reaches every lane, so it's always the thing to parry.
 	for sw in shots:
 		if sw.get("sword", false) and sw.state == "swing" and not sw.resolved and float(sw.t) >= 0.0:
@@ -937,12 +1211,12 @@ func parry() -> void:
 		best.state = "reflect"
 		best.back_t = 0.0
 		slowmo = 0.75 if best.kind == "spear" else 0.55
-		hitstop = 0.08
+		_impact(at, Color("#ffc93c"), 0.1, 1.0)
 		shake = 0.5
 		slash_perfect = true
 		_burst(at, Color("#ffc93c"), 26, 420.0, 8.0)
 		Music.sfx("perfect_parry")
-		Save.vibrate(60)
+		Save.buzz("perfect")
 		zoom_kick = maxf(zoom_kick, 0.6)
 		_success("perfect", at)
 	else:
@@ -954,7 +1228,7 @@ func parry() -> void:
 		Music.sfx("parry", rng.randf_range(0.95, 1.08))
 		if ice:
 			Music.sfx("ice_shatter", 1.4, -8.0)
-		Save.vibrate(25)
+		Save.buzz("parry")
 		_success("parry", at)
 	hud.parry_flash(best_left <= window)
 
@@ -980,11 +1254,14 @@ func _hit(red := false, ice := false) -> void:
 	combo = 0
 	closer = maxf(0.0, closer - HIT_PUSHBACK)
 	invuln = 1.0
+	knock = 1.0
+	kick = Vector2(0, 20)
+	mark(Vector2(inky_x, inky_y() + 22.0), "ink", 46.0)
 	shake = 0.8
-	hitstop = 0.06
+	_impact(Vector2(inky_x, inky_y() - 20.0), Color("#ff3b4a"), 0.09, 0.8)
 	_burst(Vector2(inky_x, inky_y() - 20.0), Color("#ff4d6d") if red else Color("#2f6fe4"), 18, 300.0, 7.0, 400.0)
 	Music.sfx("hurt")
-	Save.vibrate(90)
+	Save.buzz("hit")
 	hud.pop("OUCH!", Color("#ff4d6d"), Vector2(inky_x, inky_y() - 80.0))
 	if tutorial:
 		return
@@ -999,9 +1276,13 @@ func _hit(red := false, ice := false) -> void:
 	if _taunt_cd <= 0.0 and rng.randf() < 0.45:
 		speak("hit", 1.5)
 		_taunt_cd = 4.0
-	hearts -= 1
+	if not admin:
+		hearts -= 1
 	if hearts <= 0:
-		_end(false)
+		if revives_used < int(boss.get("revives", 0)) and not tutorial:
+			_offer_revive()
+		else:
+			_end(false)
 
 
 func _damage(amount: float) -> void:
@@ -1029,6 +1310,7 @@ func _damage(amount: float) -> void:
 ## Half health: the boss roars, the storm rolls in and the attacks get meaner.
 func _start_phase2() -> void:
 	phase = 2
+	dash = {}
 	phase_t = 0.0
 	shots = []
 	volley = []
@@ -1037,8 +1319,9 @@ func _start_phase2() -> void:
 	pose_t = PHASE_TIME
 	shake = 1.0
 	waves.append({"pos": boss_pos() + Vector2(0, 6), "t": 0.0})
-	_burst(boss_pos() + Vector2(0, -160), Color("#dff6ff"), 44, 760.0, 10.0, 0.0, true)
-	Save.vibrate(120)
+	if not is_fire():
+		_burst(boss_pos() + Vector2(0, -160), Color("#dff6ff"), 44, 760.0, 10.0, 0.0, true)
+	Save.buzz("phase")
 	zoom_kick = 1.0
 	if boss.get("rage", false):
 		# RAGE: the world turns red, the music races, and he stops holding back.
@@ -1046,10 +1329,23 @@ func _start_phase2() -> void:
 		shake = 1.3
 		_gust_cd = 5.0
 		_burst(boss_pos() + Vector2(0, -160), Color("#ff3b3b"), 40, 700.0, 10.0)
-		Music.sfx("rage_roar")
-		Music.tempo(1.12)
-		hud.banner("RAGE!", Color("#ff4d4d"))
-		speak("rage", 3.0)
+		if boss.get("dragon", false):
+			# She summons Ignis, and the music turns into the dragon's theme.
+			Music.play(String(boss.get("rage_music", boss.get("music", "boss"))), 0.6)
+			hud.banner("IGNIS AWAKENS!", Color("#ff6a2a"))
+			speak("dragon", 3.6)
+			_summon_dragon()
+		else:
+			Music.sfx("rage_roar")
+			Music.tempo(1.12)
+			hud.banner("RAGE!", Color("#ff4d4d"))
+			speak("rage", 3.0)
+	elif is_fire():
+		# INFERNO: the lair blazes, ash falls, she gets faster.
+		_burst(boss_pos() + Vector2(0, -160), FIRE, 44, 760.0, 10.0, -200.0)
+		Music.sfx("inferno")
+		hud.banner("INFERNO!", FIRE)
+		speak("phase", 2.6)
 	else:
 		Music.sfx("blizzard")
 		hud.banner("BLIZZARD!", Color("#9ff3ff"))
@@ -1057,6 +1353,302 @@ func _start_phase2() -> void:
 
 
 # ------------------------------------------------------------------ nightmare
+
+## Out of hearts, but a revive is left: offer one (a rewarded ad) before the fight is lost.
+func _offer_revive() -> void:
+	state = State.REVIVE
+	dash = {}
+	shots = []
+	volley = []
+	windup = {}
+	gust = {}
+	pickups = []
+	frozen = 0.0
+	ult_t = -1.0
+	slowmo = 0.0
+	inky.die("boss")
+	Music.duck(true)
+	hud.offer_revive(int(boss.get("revives", 0)) - revives_used, int(boss.get("revives", 0)))
+
+
+## The player's answer: watch the ad (and come back if it's watched), or give up.
+func revive_choice(watch: bool) -> void:
+	if state != State.REVIVE:
+		return
+	if not watch:
+		Music.duck(false)
+		_end(false)
+		return
+	Ads.show_rewarded("boss_revive", func(rewarded: bool) -> void:
+		if state != State.REVIVE:
+			return
+		if rewarded:
+			revive()
+		else:
+			Music.duck(false)
+			_end(false))
+
+
+## Back into the fight with full hearts - and the boss has something to say about it.
+func revive() -> void:
+	revives_used += 1
+	hearts = max_hearts
+	state = State.PLAY
+	inky.run()
+	invuln = 2.5
+	frozen = 0.0
+	attack_timer = 3.2
+	combo = 0
+	Music.duck(false)
+	var at := Vector2(inky_x, inky_y() - 30.0)
+	_burst(at, Color("#ffc93c"), 36, 420.0, 10.0)
+	_burst(at, Color("#2f6fe4"), 20, 300.0, 8.0)
+	Music.sfx("powerup")
+	Save.buzz("phase")
+	zoom_kick = 0.8
+	hud.banner("BACK IN THE FIGHT!", Color("#ffc93c"))
+	speak("revive", 2.8)
+	_taunt_cd = 5.0
+	later(3.0, func() -> void:
+		if state == State.PLAY:
+			inky_say(INKY_COMEBACKS[rng.randi_range(0, INKY_COMEBACKS.size() - 1)]))
+
+
+## The sword dash begins: flames gather and her blade forms.
+func _start_dash() -> void:
+	dash = {"phase": "summon", "t": 0.0, "lane": lane, "x": boss_pos().x, "k": 0.0, "resolved": false, "knocked": false}
+	boss_pose = "summon"
+	pose_t = 99.0
+	attack_timer = 99.0
+	Music.sfx("sword_ignite")
+	if _taunt_cd <= 0.0:
+		speak("sword", 1.6)
+		_taunt_cd = 3.5
+
+
+func _dash_step(delta: float) -> void:
+	var rush := float(boss.get("dash_rush", 0.8))
+	var lock := float(boss.get("dash_lock", 0.55))
+	dash.t = float(dash.t) + delta
+	match String(dash.phase):
+		"summon":
+			if float(dash.t) >= DASH_SUMMON:
+				dash.phase = "rush"
+				dash.t = 0.0
+				Music.sfx("witch_dash")
+		"rush":
+			# She follows Inky's lane as she comes.
+			dash.lane = lane
+			dash.x = move_toward(float(dash.x), lane_x(lane), 1500.0 * delta)
+			var k := clampf(float(dash.t) / rush, 0.0, 1.0)
+			dash.k = k * k * (3.0 - 2.0 * k)
+			if float(dash.t) >= rush:
+				dash.phase = "lock"
+				dash.t = 0.0
+				Music.sfx("tap", 0.6, -2.0)
+		"lock":
+			dash.x = move_toward(float(dash.x), lane_x(int(dash.lane)), 1500.0 * delta)
+			if not dash.resolved and float(dash.t) >= lock + 0.06:
+				# The swing.
+				dash.resolved = true
+				boss_pose = "strike"
+				pose_t = 0.45
+				Music.sfx("fire_slash", 0.75)
+				_burst(Vector2(lane_x(int(dash.lane)), inky_y() - 40.0), FIRE, 20, 420.0, 9.0)
+				if lane == int(dash.lane):
+					_hit(false, false)
+				else:
+					_success("dodge", Vector2(inky_x, inky_y() - 80.0))
+				dash.phase = "recover"
+				dash.t = 0.0
+		"recover":
+			var r := clampf(float(dash.t) / DASH_RECOVER, 0.0, 1.0)
+			dash.k = minf(float(dash.k), 1.0 - r * r * (3.0 - 2.0 * r))
+			if float(dash.t) >= DASH_RECOVER:
+				dash = {}
+				boss_pose = "idle"
+				pose_t = 0.0
+				attack_timer = 1.1
+
+
+## Parrying the swing: a block, or (PERFECT) knocking her right back down the path.
+func _parry_dash(perfect: bool) -> void:
+	dash.resolved = true
+	dash.phase = "recover"
+	dash.t = 0.0
+	slash_t = 0.0
+	slash_perfect = perfect
+	var at := Vector2(lane_x(lane), inky_y() - 70.0)
+	if perfect:
+		dash.knocked = true
+		stats.sword = int(stats.sword) + 1
+		slowmo = 0.8
+		_impact(at, Color("#ffc93c"), 0.14, 1.4)
+		shake = 0.9
+		zoom_kick = 1.0
+		_burst(at, Color("#ffc93c"), 40, 520.0, 10.0)
+		_burst(at, FIRE, 24, 420.0, 9.0)
+		Music.sfx("sword_clang")
+		Music.sfx("perfect_parry")
+		Save.buzz("heavy")
+		inky_say(INKY_QUIPS[rng.randi_range(0, INKY_QUIPS.size() - 1)])
+		_success("perfect", at)
+		hud.pop("STAGGERED!", Color("#ffc93c"), boss_pos() + Vector2(0, -60))
+		speak("sword_back", 2.2)
+		_taunt_cd = 4.0
+		_damage(DASH_DAMAGE)
+	else:
+		hitstop = 0.06
+		shake = 0.45
+		_burst(at, FIRE, 22, 380.0, 8.0)
+		Music.sfx("sword_clang", 1.25, -2.0)
+		Save.buzz("parry")
+		hud.pop("BLOCKED!", FIRE, at + Vector2(0, -50))
+		_success("parry", at)
+	hud.parry_flash(perfect)
+
+
+## The Clockwork Slash: a giant clock appears and its sword-hand ticks lane to lane (one
+## tick every clock_tick seconds; the lane it lands on is struck - stay out of it), then
+## it strikes MIDNIGHT: a sweep across the whole screen that has to be parried. In rage two
+## hands tick towards each other from opposite sides.
+func _clock() -> Dictionary:
+	var seq := range(lanes)
+	var right := rng.randf() < 0.5
+	if right:
+		seq.reverse()
+	var hands := [{"seq": seq, "i": -1, "ang": -PI * 0.5, "from": -PI * 0.5, "tt": 1.0}]
+	if rage:
+		var other := seq.duplicate()
+		other.reverse()
+		hands.append({"seq": other, "i": -1, "ang": -PI * 0.5, "from": -PI * 0.5, "tt": 1.0})
+	return {"kind": "clock", "clock": true, "zone": false, "red": true, "state": "tick", "t": 0.0, "lane": lane,
+		"hands": hands, "tick": float(boss.get("clock_tick", 0.55)), "next": 0.9, "dir": -1.0 if right else 1.0,
+		"done": false, "appear": 0.0}
+
+
+## The clock's centre, high over Inky.
+func clock_center() -> Vector2:
+	return Vector2(size().x * 0.5, inky_y() - CLOCK_RISE)
+
+
+## The angle (from the clock's centre) pointing at a lane on Inky's row.
+func clock_angle(ln: int) -> float:
+	return (Vector2(lane_x(ln), inky_y() - 20.0) - clock_center()).angle()
+
+
+## The lanes the clock's hands land on next, and how long until they do.
+func clock_next(c: Dictionary) -> Array:
+	var out := []
+	for h in c.hands:
+		var i := int(h.i) + 1
+		if i < (h.seq as Array).size():
+			out.append(int(h.seq[i]))
+	return out
+
+
+func _update_clock(c: Dictionary, delta: float) -> void:
+	c.appear = minf(1.0, float(c.appear) + delta * 2.5)
+	for h in c.hands:
+		h.tt = float(h.tt) + delta
+		var k := clampf(float(h.tt) / 0.09, 0.0, 1.0)
+		var target: float = clock_angle(int(h.seq[int(h.i)])) if int(h.i) >= 0 else -PI * 0.5
+		h.ang = lerp_angle(float(h.from), target, 1.0 - pow(1.0 - k, 3.0))
+	if c.state != "tick":
+		return
+	c.next = float(c.next) - delta
+	if float(c.next) > 0.0:
+		return
+	c.next = float(c.tick)
+	var landed := []
+	var finished := true
+	for h in c.hands:
+		var i := int(h.i) + 1
+		if i >= (h.seq as Array).size():
+			continue
+		finished = false
+		h.from = float(h.ang)
+		h.i = i
+		h.tt = 0.0
+		landed.append(int(h.seq[i]))
+	if finished:
+		# MIDNIGHT: the hand sweeps the whole screen - parry it.
+		c.state = "done"
+		c.done = true
+		Music.sfx("midnight_bell")
+		hud.banner("MIDNIGHT!", Color("#ffc93c"))
+		speak("midnight", 1.6)
+		_taunt_cd = 3.0
+		shake = maxf(shake, 0.6)
+		var sw := _sword(float(c.dir), 0.0)
+		sw.warn = 0.75
+		shots.append(sw)
+		return
+	Music.sfx("clock_tick", rng.randf_range(0.95, 1.05))
+	shake = maxf(shake, 0.25)
+	for ln in landed:
+		_burst(Vector2(lane_x(int(ln)), inky_y() - 30.0), FIRE, 16, 380.0, 9.0, -150.0)
+	if lane in landed:
+		_hit(true, false)
+
+
+## Ignis flies in.
+func _summon_dragon() -> void:
+	dragon = {"t": 0.0, "state": "enter", "timer": 2.5, "flinch": 0.0}
+	Music.sfx("fireball", 0.6)
+	later(1.0, func() -> void: Music.sfx("pet_growl"))
+	later(1.4, func() -> void:
+		shake = maxf(shake, 0.8)
+		zoom_kick = 0.8)
+
+
+## Where the dragon hovers (to the side, above the path), flying in from off screen.
+func dragon_pos() -> Vector2:
+	var s := size()
+	var home := Vector2(s.x * 0.74, s.y * 0.3) + Vector2(sin(clock * 0.8) * 30.0, sin(clock * 1.9) * 16.0)
+	if dragon.is_empty():
+		return home
+	var k := clampf(float(dragon.t) / DRAGON_ENTER, 0.0, 1.0)
+	var from := Vector2(s.x * 0.5, s.y * 0.2)
+	return from.lerp(home, 1.0 - pow(1.0 - k, 3.0))
+
+
+func dragon_mouth() -> Vector2:
+	return dragon_pos() + Vector2(0.0, 0.2) * dragon_size()
+
+
+## How wide the dragon is drawn.
+func dragon_size() -> float:
+	return size().x * 0.24
+
+
+func _dragon_step(delta: float) -> void:
+	dragon.t = float(dragon.t) + delta
+	dragon.flinch = maxf(0.0, float(dragon.flinch) - delta)
+	if dragon.state == "enter":
+		if float(dragon.t) >= DRAGON_ENTER:
+			dragon.state = "idle"
+		return
+	if float(dragon.flinch) > 0.0 or stun_t > 0.0 or ult_t >= 0.0:
+		return
+	dragon.timer = float(dragon.timer) - delta
+	if float(dragon.timer) > 0.0:
+		return
+	dragon.timer = rng.randf_range(DRAGON_REST[0], DRAGON_REST[1])
+	if rng.randf() < 0.55:
+		# Fire breath down a lane (usually Inky's).
+		var target := lane if rng.randf() < 0.75 else rng.randi_range(0, lanes - 1)
+		shots.append(_zone("breath", [target]))
+		Music.sfx("pet_growl", 1.15, -2.0)
+	else:
+		# A volley of big fireballs across the lanes.
+		var picks := _lanes_with_me(3)
+		for i in picks.size():
+			volley.append({"kind": "dragonball", "red": i == 1 and rng.randf() < 0.35, "lane": picks[i], "at": i * 0.4})
+	if _taunt_cd <= 0.0 and rng.randf() < 0.25:
+		speak("pet", 1.6)
+		_taunt_cd = 5.0
+
 
 ## Is a ground or sky attack already coming?
 func _zone_busy() -> bool:
@@ -1072,7 +1664,7 @@ func _zone_busy() -> bool:
 ## A giant ice sword sweeping across all the lanes (dir 1 = left to right), starting
 ## `delay` seconds from now.
 func _sword(dir: float, delay: float) -> Dictionary:
-	return {"kind": "sword", "sword": true, "zone": false, "red": false, "dir": dir, "t": -delay, "lane": lane,
+	return {"kind": "sword", "sword": true, "zone": false, "red": false, "dir": dir, "t": -delay, "lane": lane, "fire": is_fire(),
 		"warn": float(boss.get("sword_warn", SWORD_WARN)), "sweep": SWORD_SWEEP, "state": "swing", "back_t": 0.0,
 		"resolved": false, "done": false, "from": Vector2.ZERO, "spin": rng.randf() * TAU}
 
@@ -1143,13 +1735,13 @@ func _parry_sword(sw: Dictionary, perfect: bool) -> void:
 		sw.from = at
 		stats.sword = int(stats.sword) + 1
 		slowmo = 0.9
-		hitstop = 0.12
+		_impact(at, Color("#ffc93c"), 0.14, 1.4)
 		shake = 0.8
 		zoom_kick = 1.0
 		_burst(at, Color("#ffc93c"), 40, 520.0, 10.0)
 		Music.sfx("sword_clang")
 		Music.sfx("perfect_parry")
-		Save.vibrate(120)
+		Save.buzz("heavy")
 		inky_say(INKY_QUIPS[rng.randi_range(0, INKY_QUIPS.size() - 1)])
 		_success("perfect", at)
 	else:
@@ -1159,7 +1751,7 @@ func _parry_sword(sw: Dictionary, perfect: bool) -> void:
 		shake = 0.45
 		_burst(at, ICE, 24, 420.0, 9.0, 300.0, true)
 		Music.sfx("sword_clang", 1.25, -2.0)
-		Save.vibrate(50)
+		Save.buzz("parry")
 		hud.pop("BLOCKED!", Color("#bfefff"), at + Vector2(0, -50))
 		_success("parry", at)
 	hud.parry_flash(perfect)
@@ -1222,7 +1814,7 @@ func _ult_step(delta: float) -> void:
 	shake = 1.4
 	zoom_kick = 1.0
 	Music.sfx("ice_shatter", 0.55)
-	Save.vibrate(200)
+	Save.buzz("finale_break")
 	for ln in lanes:
 		if ln != safe_lane:
 			_burst(Vector2(lane_x(ln), inky_y() - 20.0), ICE, 16, 480.0, 11.0, 600.0, true)
@@ -1273,6 +1865,7 @@ func pickup_pos(pk: Dictionary) -> Vector2:
 
 func _start_crit() -> void:
 	state = State.CRIT
+	dash = {}
 	crit_t = 0.0
 	shots = []
 	volley = []
@@ -1291,12 +1884,12 @@ func _crit_step(real_delta: float) -> void:
 	crit_t += real_delta
 	if before < 0.55 and crit_t >= 0.55:
 		slowmo = 0.5
-		hitstop = 0.12
+		_impact(boss_pos() + Vector2(0, -100), Color("#ff7a3d"), 0.14, 1.6)
 		shake = 1.2
 		_burst(boss_pos() + Vector2(0, -100), Color("#ff7a3d"), 40, 600.0, 10.0)
 		_burst(boss_pos() + Vector2(0, -100), Color.WHITE, 20, 420.0, 7.0)
 		Music.sfx("critical")
-		Save.vibrate(160)
+		Save.buzz("heavy")
 		zoom_kick = 1.0
 		Music.voice("ann_critical")
 		hud.pop("CRITICAL!", Color("#ff7a3d"), boss_pos() + Vector2(0, 40))
@@ -1320,6 +1913,8 @@ func _end(won: bool) -> void:
 ## The finishing blow begins (see FINALE_TIME).
 func _start_finale() -> void:
 	shots = []
+	dragon = {}
+	dash = {}
 	volley = []
 	windup = {}
 	pickups = []
@@ -1340,7 +1935,7 @@ func _start_finale() -> void:
 	fin_line = String(lines.get(mode, lines.get("", "It's over.")))
 	Music.stop(0.3)
 	Music.sfx("critical")
-	Save.vibrate(200)
+	Save.buzz("finale_build")
 	hitstop = 0.0
 
 
@@ -1387,7 +1982,7 @@ func _finale_step(dt: float) -> void:
 		Music.sfx("perfect_parry", 0.9)
 		shake = 1.2
 		zoom_kick = 1.0
-		Save.vibrate(160)
+		Save.buzz("finale_cut")
 	if before < FIN_SAY and finale_t >= FIN_SAY:
 		inky_say(fin_line, FIN_BOSS - FIN_SAY)
 	if before < FIN_BOSS and finale_t >= FIN_BOSS:
@@ -1398,7 +1993,7 @@ func _finale_step(dt: float) -> void:
 		Music.sfx("ice_shatter" if is_ice() else "boss_hit", 0.6)
 		shake = 1.4
 		zoom_kick = 1.0
-		Save.vibrate(220)
+		Save.buzz("finale_break")
 	if finale_t >= FINALE_TIME:
 		inky.modulate = Color.WHITE
 		inky.scale = Vector2(1.35, 1.35)
@@ -1436,6 +2031,10 @@ func _finish(won: bool) -> void:
 		Save.goals["duels"] = done
 		if first:
 			Save.add_bonus(int(boss.get("reward", 0)))
+			# Nightmare beaten for the first time: its blade is yours (and in your hand).
+			if mode == "nightmare" and Shop.brush_for_boss(boss_id) != "":
+				earned_brush = Shop.brush_for_boss(boss_id)
+				Save.equip(earned_brush)
 		Save.write()
 	hud.show_result(won, first)
 	finished.emit(won)
@@ -1476,7 +2075,7 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED:
 			# A call, a notification, the home button: the fight waits for you. (Not in
 			# tests and screenshots, which turn persist off and drive the duel themselves.)
-			if persist:
+			if persist and state != State.REVIVE and not Ads.busy():
 				set_paused(true)
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if state == State.WON or state == State.LOST:
@@ -1598,6 +2197,8 @@ class DuelView:
 				draw_rect(Rect2(Vector2(-40, hy), Vector2(s.x + 80, 16.0)), Color(pal.sky.lightened(0.25), 0.32 * (1.0 - i / 8.0)))
 		if ice:
 			_draw_snow(s, t, 30 + int(70.0 * duel.storm), 1.0)
+		elif duel.is_fire():
+			_draw_embers(s, t)
 		else:
 			_draw_petals(s, t)
 			draw_set_transform(off, 0.0, Vector2.ONE)
@@ -1612,6 +2213,7 @@ class DuelView:
 			_draw_ult(s, t, off)
 		for pk in duel.pickups:
 			_draw_heart_pickup(duel.pickup_pos(pk), t)
+		_draw_marks(t)
 		# Shockwaves on the ground.
 		for w2 in duel.waves:
 			var wk: float = w2.t / 0.6
@@ -1627,6 +2229,16 @@ class DuelView:
 					_draw_quake(sh, s, off)
 				"hail":
 					_draw_hail_ground(sh, s, off)
+				"meteor":
+					_draw_meteor_ground(sh, s, off)
+				"pillar":
+					_draw_pillar(sh, s, off)
+				"burn":
+					_draw_burn(sh, t)
+				"wall":
+					_draw_wall(sh, s)
+				"breath":
+					_draw_breath(sh, s, t)
 		# Shadows growing on the ground where thrown attacks will land.
 		for sh in duel.shots:
 			if not sh.get("zone", false) and sh.state == "fly":
@@ -1635,9 +2247,21 @@ class DuelView:
 				draw_set_transform(off + c, 0.0, Vector2(1.0, 0.35))
 				draw_circle(Vector2.ZERO, 14.0 + 26.0 * k, Color(0, 0, 0, 0.12 + 0.25 * k))
 				draw_set_transform(off, 0.0, Vector2.ONE)
+				# Light thrown on the ground by a glowing attack.
+				var lk := String(sh.kind)
+				if lk in duel.FIRE_KINDS or lk in ["shard", "knife", "spear", "orb"]:
+					var lc := Color(1.0, 0.5, 0.15) if lk in duel.FIRE_KINDS else Color(0.5, 0.85, 1.0)
+					draw_set_transform(off + c, 0.0, Vector2(1.0, 0.35))
+					UiKit.draw_glow(self, Vector2.ZERO, 50.0 + 70.0 * k, Color(lc, 0.25 + 0.35 * k))
+					draw_set_transform(off, 0.0, Vector2.ONE)
 				var ring := Color("#ff4d4d") if sh.red else (Color("#b48cff") if sh.get("seek", false) and not sh.locked else Color(1, 1, 1))
 				draw_arc(c, 40.0, 0.0, TAU, 32, Color(ring, 0.2 + 0.6 * k), 4.0, true)
+		for sh in duel.shots:
+			if sh.get("clock", false):
+				_draw_clock(sh, s, t)
 		_draw_boss(off, t)
+		if not duel.dragon.is_empty():
+			_draw_dragon(t)
 		if not duel.windup.is_empty():
 			var wk2 := clampf(float(duel.windup.t) / float(duel.windup.dur), 0.0, 1.0)
 			var wc := Color(1.0, 0.25, 0.25) if duel.windup.red else Color(0.5, 0.85, 1.0)
@@ -1664,12 +2288,30 @@ class DuelView:
 		for sh in duel.shots:
 			if sh.kind == "hail":
 				_draw_hail_fall(sh)
+			elif sh.kind == "meteor":
+				_draw_meteor_fall(sh, t)
 		# Thrown attacks.
 		for sh in duel.shots:
 			if sh.get("sword", false):
 				_draw_sword(sh, s, t)
-			elif not sh.get("zone", false):
+			elif not sh.get("zone", false) and not sh.get("clock", false):
 				_draw_ball(sh)
+		if not duel.dash.is_empty():
+			_draw_dash(s, t)
+		# Colour-blind help: a hazard mark on everything red.
+		if Save.colorblind:
+			for sh in duel.shots:
+				if sh.get("zone", false):
+					var zk: float = duel.zone_k(sh)
+					for ln in sh.lanes:
+						var lx: float = duel.lane_x(int(ln))
+						for j in 3:
+							var u := 0.35 + 0.3 * j
+							var py: float = lerpf(duel.boss_pos().y + 40.0, duel.inky_y(), u)
+							_hazard(Vector2(lx, py), 14.0 + 12.0 * u, 0.5 + 0.5 * zk)
+				elif sh.red and sh.state == "fly" and not sh.get("sword", false):
+					var bk := clampf(float(sh.t) / float(sh.travel), 0.0, 1.0)
+					_hazard(duel.ball_pos(sh) + Vector2(0, -lerpf(14.0, 34.0, bk) - 22.0), 12.0 + 8.0 * bk, 1.0)
 		# Inky's dodge afterimages and parry slash.
 		for g in duel.ghosts:
 			var a: float = g.life / 0.25
@@ -1713,6 +2355,12 @@ class DuelView:
 		var size2 := tex.get_size() * sc
 		# Breathing: a slow squash and stretch; a quick pop on each new pose.
 		var breathe := Vector2(1.0 - 0.012 * sin(t * 2.4) + 0.05 * pop, 1.0 + 0.018 * sin(t * 2.4) + 0.07 * pop * (1.0 - pop))
+		# Winding up: a crouch, gathering itself. Throwing: a lunge towards Inky.
+		if not duel.windup.is_empty():
+			var wk: float = clampf(float(duel.windup.t) / float(duel.windup.dur), 0.0, 1.0)
+			breathe *= Vector2(1.0 + 0.06 * wk, 1.0 - 0.06 * wk)
+		breathe *= 1.0 + 0.09 * duel.lunge * duel.lunge
+		bp += Vector2(0, 14.0 * duel.lunge * duel.lunge)
 		# A flat shadow under his feet.
 		draw_set_transform(off + bp + Vector2(0, -size2.y * 0.06), 0.0, Vector2(1.0, 0.28))
 		draw_circle(Vector2.ZERO, size2.x * 0.34, Color(0.05, 0.08, 0.2, 0.22 * alpha))
@@ -1724,6 +2372,9 @@ class DuelView:
 		if duel.rage:
 			col = Color("#ff3b3b")
 			aura = 0.6 + 0.2 * sin(t * 8.0)
+		elif duel.phase == 2 and duel.is_fire():
+			col = Color("#ff7a1a")
+			aura = 0.55 + 0.2 * sin(t * 7.0)
 		elif duel.phase == 2:
 			col = Color("#9ff3ff")
 			aura = 0.45 + 0.15 * sin(t * 6.0)
@@ -1733,9 +2384,29 @@ class DuelView:
 		# Phase two: ice crystals circling him (the back half behind him).
 		if duel.phase == 2 and duel.is_ice():
 			_orbit(mid, size2, t, alpha, true)
-		draw_set_transform(off + jitter + bp + Vector2(0, -size2.y * 0.55 * breathe.y), sin(t * 1.2) * 0.03, breathe)
+		if duel.is_fire():
+			# Flames licking up around her.
+			for i in 5:
+				var fx := mid + Vector2((i - 2) * size2.x * 0.16, size2.y * 0.42)
+				var fh := size2.y * (0.1 + 0.05 * sin(t * 6.0 + i * 1.7)) * (1.5 if duel.phase == 2 else 1.0)
+				_flame(fx, size2.x * 0.06, fh, alpha * 0.85)
+		if not duel.dash.is_empty() and float(duel.dash.k) > 0.05 and duel.dash.phase != "lock":
+			# Fiery afterimages streaming behind her as she rushes.
+			for g in 3:
+				var back := Vector2(0, -70.0 * (g + 1)) * float(duel.dash.k)
+				draw_set_transform(off + bp + back + Vector2(0, -size2.y * 0.55), 0.0, Vector2.ONE * (1.0 - 0.08 * (g + 1)))
+				draw_texture_rect(tex, Rect2(-size2 * 0.5, size2), false, Color(1.0, 0.55, 0.2, (0.3 - g * 0.08) * alpha))
+		var spin := 0.0
+		if not duel.dash.is_empty() and duel.dash.get("knocked", false):
+			spin = -0.5 * float(duel.dash.k)
+		draw_set_transform(off + jitter + bp + Vector2(0, -size2.y * 0.55 * breathe.y), sin(t * 1.2) * 0.03 + spin - duel.hurt_flash * 0.1, breathe)
 		var tint := Color(1, 0.7, 0.7) if duel.boss_pose == "hurt" else (Color(1.0, 0.82, 0.82) if duel.rage else Color.WHITE)
-		draw_texture_rect(tex, Rect2(-size2 * 0.5, size2), false, Color(tint, alpha))
+		# The pose he's leaving fades out under the new one.
+		if duel.pose_fade > 0.0 and duel.prev_pose != duel.boss_pose:
+			var ptex: Texture2D = Bosses.texture(duel.boss_id, duel.prev_pose)
+			if ptex != null and ptex != tex:
+				draw_texture_rect(ptex, Rect2(-size2 * 0.5, size2), false, Color(tint, alpha * duel.pose_fade))
+		draw_texture_rect(tex, Rect2(-size2 * 0.5, size2), false, Color(tint, alpha * (1.0 - 0.6 * duel.pose_fade)))
 		# A white flash the moment he's hit.
 		var hf: float = duel.hurt_flash
 		if hf > 0.0:
@@ -1773,6 +2444,8 @@ class DuelView:
 				UiKit.draw_glow(self, Vector2(gx, s.y * 0.06), s.x * 0.45,
 					Color(0.4, 1.0, 0.8, (0.10 + 0.08 * sin(t * 1.3 + i)) * (1.0 - st)))
 			draw_rect(Rect2(Vector2(-40, -40), s + Vector2(80, 80)), Color(0.03, 0.07, 0.2, 0.42 * st))
+		elif duel.is_fire():
+			_draw_heat(s, t)
 		else:
 			for i in 7:
 				var a := -0.9 + i * 0.3 + sin(t * 0.25 + i) * 0.04
@@ -1792,7 +2465,7 @@ class DuelView:
 			var y := lerpf(y_top, s.y + 20.0, u * u)
 			var e := _path_span(path, y)
 			var inset := (e.y - e.x) * 0.08
-			var col := Color(1, 1, 1) if ice else Color(1.0, 0.93, 0.75)
+			var col := Color(1, 1, 1) if ice else (Color(1.0, 0.55, 0.25) if duel.is_fire() else Color(1.0, 0.93, 0.75))
 			draw_line(Vector2(e.x + inset, y), Vector2(lerpf(e.x, e.y, 0.42), y + 2.0), Color(col, 0.10 + 0.12 * u), 2.0 + 5.0 * u, true)
 			draw_line(Vector2(lerpf(e.x, e.y, 0.55), y + 1.0), Vector2(e.y - inset, y), Color(col, 0.08 + 0.1 * u), 2.0 + 4.0 * u, true)
 		# Lane markings (dashes running down between the three lanes).
@@ -1806,7 +2479,7 @@ class DuelView:
 				var x2: float = vp.x + dirn.x * (y2 - vp.y) / dirn.y
 				var len2 := 10.0 + 30.0 * u2
 				var x3: float = vp.x + dirn.x * (y2 + len2 - vp.y) / dirn.y
-				var mc := Color(1, 1, 1, 0.55) if ice else Color(0.3, 0.42, 0.15, 0.45)
+				var mc := Color(1, 1, 1, 0.55) if ice else (Color(1.0, 0.55, 0.2, 0.55) if duel.is_fire() else Color(0.3, 0.42, 0.15, 0.45))
 				draw_line(Vector2(x2, y2), Vector2(x3, y2 + len2), Color(mc, mc.a * minf(1.0, u2 * 4.0)), 2.0 + 4.0 * u2, true)
 		# Grass tufts and petals (or frost sparkles) along both edges.
 		for k in 14:
@@ -1820,6 +2493,9 @@ class DuelView:
 			if ice:
 				UiKit.draw_glow(self, p3, r3 * 2.6, Color(0.8, 0.95, 1.0, 0.55))
 				_crystal(p3, Vector2.UP.rotated(sx * 0.3), r3 * 1.8, r3 * 0.6, Color(0.9, 0.98, 1.0, 0.9), Color(0.45, 0.75, 0.95, 0.9))
+			elif duel.is_fire():
+				UiKit.draw_glow(self, p3, r3 * 2.2, Color(1.0, 0.45, 0.12, 0.5))
+				draw_circle(p3, r3 * 0.32, Color(1.0, 0.85, 0.4, 0.95))
 			else:
 				for g in 3:
 					var gx2 := (g - 1) * r3 * 0.5
@@ -1903,6 +2579,442 @@ class DuelView:
 		if ft >= duel.FIN_BREAK and ft < duel.FIN_BREAK + 0.3:
 			draw_rect(Rect2(Vector2(-60, -60), s + Vector2(120, 120)), Color(1, 1, 1, 0.8 * (1.0 - (ft - duel.FIN_BREAK) / 0.3)))
 
+	## The colour-blind mark: a bold white ✕ in a dark ring.
+	func _hazard(c: Vector2, r: float, a: float) -> void:
+		draw_circle(c, r + 4.0, Color(0.1, 0.05, 0.1, 0.85 * a))
+		draw_circle(c, r, Color(0.95, 0.15, 0.2, 0.95 * a))
+		var d := r * 0.55
+		draw_line(c + Vector2(-d, -d), c + Vector2(d, d), Color(1, 1, 1, a), maxf(3.0, r * 0.32), true)
+		draw_line(c + Vector2(d, -d), c + Vector2(-d, d), Color(1, 1, 1, a), maxf(3.0, r * 0.32), true)
+
+	## Marks left on the ground: scorches (with dying embers), frost, cracks, ink splats and dents.
+	func _draw_marks(t: float) -> void:
+		for m in duel.marks:
+			var life: float = m.life
+			var k: float = float(m.t) / life
+			var a := 1.0 - k * k
+			var c: Vector2 = m.pos
+			var r: float = m.r
+			var seed: float = m.seed
+			match String(m.kind):
+				"scorch":
+					draw_set_transform(c, 0.0, Vector2(1.0, 0.34))
+					draw_circle(Vector2.ZERO, r, Color(0.12, 0.04, 0.02, 0.55 * a))
+					draw_circle(Vector2.ZERO, r * 0.6, Color(0.05, 0.02, 0.02, 0.5 * a))
+					draw_set_transform_matrix(Transform2D.IDENTITY)
+					if k < 0.5:
+						for i in 6:
+							var ang := seed + i * 1.05
+							var ep := c + Vector2(cos(ang) * r * 0.8, sin(ang) * r * 0.27)
+							draw_circle(ep, 3.0, Color(1.0, 0.55 + 0.3 * sin(t * 9.0 + i), 0.15, (1.0 - k * 2.0)))
+				"frost":
+					draw_set_transform(c, 0.0, Vector2(1.0, 0.34))
+					draw_circle(Vector2.ZERO, r, Color(0.8, 0.95, 1.0, 0.45 * a))
+					draw_set_transform_matrix(Transform2D.IDENTITY)
+					for i in 4:
+						var ang2 := seed + i * 1.6
+						_crystal(c + Vector2(cos(ang2) * r * 0.6, sin(ang2) * r * 0.2), Vector2.UP.rotated(sin(ang2) * 0.5), 18.0 * a, 7.0 * a,
+							Color(0.9, 0.98, 1.0, a), Color(0.45, 0.75, 0.95, a))
+				"crack":
+					for i in 4:
+						var ang3 := seed + i * 1.57
+						var pts := PackedVector2Array([c])
+						var q := c
+						for j in 4:
+							q += Vector2.from_angle(ang3 + sin(seed * 3.0 + i + j) * 0.7) * Vector2(r * 0.3, r * 0.1)
+							pts.append(q)
+						draw_polyline(pts, Color(0.1, 0.1, 0.2, 0.7 * a), 3.0, true)
+				"ink":
+					for i in 7:
+						var ang4 := seed + i * 0.9
+						var ip := c + Vector2(cos(ang4), sin(ang4) * 0.34) * r * (0.4 + 0.5 * fmod(seed * (i + 1), 1.0))
+						draw_set_transform(ip, 0.0, Vector2(1.0, 0.4))
+						draw_circle(Vector2.ZERO, r * (0.12 + 0.1 * fmod(seed * 3.0 + i, 1.0)), Color(0.18, 0.35, 0.85, 0.7 * a))
+						draw_set_transform_matrix(Transform2D.IDENTITY)
+					draw_set_transform(c, 0.0, Vector2(1.0, 0.34))
+					draw_circle(Vector2.ZERO, r * 0.5, Color(0.18, 0.35, 0.85, 0.7 * a))
+					draw_set_transform_matrix(Transform2D.IDENTITY)
+				_:
+					draw_set_transform(c, 0.0, Vector2(1.0, 0.34))
+					draw_circle(Vector2.ZERO, r * 0.7, Color(0.1, 0.08, 0.12, 0.3 * a))
+					draw_set_transform_matrix(Transform2D.IDENTITY)
+
+	## The Clockwork Slash: a huge clock of fire in the sky with sword hands; the lanes they
+	## land on next glow red, with a ghost of the hand already pointing there.
+	func _draw_clock(c: Dictionary, s: Vector2, t: float) -> void:
+		var ap: float = float(c.appear)
+		var cc: Vector2 = duel.clock_center()
+		var rad := s.x * 0.47 * (0.6 + 0.4 * ap)
+		UiKit.draw_glow(self, cc, rad * 1.25, Color(1.0, 0.45, 0.1, 0.35 * ap))
+		draw_circle(cc, rad, Color(0.12, 0.03, 0.06, 0.45 * ap))
+		draw_arc(cc, rad, 0.0, TAU, 72, Color(0.1, 0.02, 0.05, 0.9 * ap), 14.0, true)
+		draw_arc(cc, rad, 0.0, TAU, 72, Color(1.0, 0.65, 0.2, 0.95 * ap), 7.0, true)
+		draw_arc(cc, rad * 0.86, 0.0, TAU, 72, Color(1.0, 0.5, 0.15, 0.4 * ap), 3.0, true)
+		for i in 12:
+			var a := -PI * 0.5 + i * TAU / 12.0
+			var d := Vector2.from_angle(a)
+			var big := i % 3 == 0
+			draw_line(cc + d * rad * (0.78 if big else 0.84), cc + d * rad * 0.95, Color(1.0, 0.85, 0.4, ap), 7.0 if big else 4.0, true)
+		# The lanes struck next.
+		var nxt: Array = duel.clock_next(c)
+		var k := 1.0 - clampf(float(c.next) / float(c.tick), 0.0, 1.0)
+		var blink := 0.5 + 0.5 * sin(t * 18.0)
+		for ln in nxt:
+			var x: float = duel.lane_x(int(ln))
+			draw_rect(Rect2(Vector2(x - 60.0, cc.y), Vector2(120.0, duel.inky_y() + 40.0 - cc.y)), Color(1.0, 0.2, 0.1, (0.12 + 0.25 * k) * ap))
+			var ghost: float = duel.clock_angle(int(ln))
+			var gl: float = (Vector2(x, duel.inky_y() - 20.0) - cc).length()
+			_blade(cc + Vector2.from_angle(ghost) * gl * 0.55, ghost, gl * 1.1, 46.0, (0.15 + 0.25 * k * blink) * ap, true)
+		# The hands.
+		for h in c.hands:
+			var ang: float = h.ang
+			var ln2 := 0
+			if int(h.i) >= 0:
+				ln2 = int(h.seq[int(h.i)])
+			var length := (Vector2(duel.lane_x(ln2), duel.inky_y() - 20.0) - cc).length() * 1.1 if int(h.i) >= 0 else rad * 0.9
+			_blade(cc + Vector2.from_angle(ang) * length * 0.5, ang, length, 54.0, ap, true)
+			if float(h.tt) < 0.25 and int(h.i) >= 0:
+				var fk: float = float(h.tt) / 0.25
+				UiKit.draw_glow(self, Vector2(duel.lane_x(ln2), duel.inky_y() - 30.0), 120.0 * (1.0 - fk) + 30.0, Color(1.0, 0.6, 0.2, 0.8 * (1.0 - fk)))
+		draw_circle(cc, 26.0, Color(0.1, 0.02, 0.05, ap))
+		draw_circle(cc, 18.0, Color("#ffc94a"))
+
+	## A wall of fire rolling down the path, with one gap.
+	func _draw_wall(sh: Dictionary, s: Vector2) -> void:
+		var k: float = duel.zone_k(sh)
+		if sh.fired:
+			var life := 1.0 - clampf((float(sh.t) - float(sh.warn)) / float(sh.active), 0.0, 1.0)
+			for ln in sh.lanes:
+				_draw_lane_fire(duel.lane_x(int(ln)), duel.clock, life)
+			return
+		for ln in sh.lanes:
+			var p := _lane_point(int(ln), k, s)
+			var w := lerpf(18.0, 56.0, k)
+			for j in 3:
+				_flame(p + Vector2((j - 1) * w * 0.7, 0), w * 0.55, w * (2.2 + 0.5 * sin(duel.clock * 16.0 + j + int(ln))), 1.0)
+		# Mark the gap so it's easy to find.
+		for gi in duel.lanes:
+			if not (gi in sh.lanes):
+				var gp := _lane_point(gi, k, s)
+				draw_arc(gp + Vector2(0, -10), 20.0 + 20.0 * k, 0.0, TAU, 24, Color(0.6, 1.0, 0.7, 0.8), 4.0, true)
+
+	## Ignis's fire breath: his mouth glows and a line marks the lane, then flames pour down it.
+	func _draw_breath(sh: Dictionary, s: Vector2, t: float) -> void:
+		var ln: int = int(sh.lanes[0])
+		var mouth: Vector2 = duel.dragon_mouth()
+		var end := Vector2(duel.lane_x(ln), duel.inky_y() - 10.0)
+		var k: float = duel.zone_k(sh)
+		if not sh.fired:
+			UiKit.draw_glow(self, mouth, 30.0 + 70.0 * k, Color(1.0, 0.5, 0.15, 0.8))
+			var blink := 0.5 + 0.5 * sin(t * (12.0 + 20.0 * k))
+			draw_rect(Rect2(Vector2(end.x - 60.0, s.y * 0.3), Vector2(120.0, end.y + 50.0 - s.y * 0.3)), Color(1.0, 0.2, 0.1, 0.1 + 0.22 * k * blink))
+			for i in 14:
+				var u := i / 13.0
+				if fmod(u * 7.0 + t * 3.0, 1.0) < 0.5:
+					draw_circle(mouth.lerp(end, u), 4.0, Color(1.0, 0.7, 0.3, 0.4 + 0.5 * k))
+			return
+		var life := 1.0 - clampf((float(sh.t) - float(sh.warn)) / float(sh.active), 0.0, 1.0)
+		var dirn := (end - mouth).normalized()
+		var side := dirn.orthogonal()
+		var stream := PackedVector2Array([mouth + side * 10.0, end + side * 64.0, end - side * 64.0, mouth - side * 10.0])
+		UiKit.draw_glow(self, mouth.lerp(end, 0.6), 220.0 * life, Color(1.0, 0.45, 0.1, 0.5 * life))
+		draw_colored_polygon(stream, Color(1.0, 0.42, 0.1, 0.8 * life))
+		var core := PackedVector2Array([mouth + side * 4.0, end + side * 28.0, end - side * 28.0, mouth - side * 4.0])
+		draw_colored_polygon(core, Color(1.0, 0.88, 0.45, 0.85 * life))
+		for i in 8:
+			var u2 := fposmod(i / 8.0 + t * 2.4, 1.0)
+			_flame(mouth.lerp(end, u2) + side * sin(t * 20.0 + i) * 22.0 * u2, 10.0 + 20.0 * u2, 30.0 + 40.0 * u2, life)
+		_draw_lane_fire(end.x, t, life)
+
+	## Ignis: a living ball of fire with a face - flickering flame tongues, a glowing core,
+	## eyes that follow Inky, angry brows, and a fanged mouth that opens to breathe fire.
+	func _draw_dragon(t: float) -> void:
+		var d: Dictionary = duel.dragon
+		var pos: Vector2 = duel.dragon_pos()
+		var r: float = duel.dragon_size() * 0.5
+		var flinch: float = d.get("flinch", 0.0)
+		if flinch > 2.3:
+			pos += Vector2(randf_range(-6, 6), randf_range(-4, 4))
+		# Is he about to breathe (or breathing)?
+		var mouth_open := 0.12 + 0.05 * sin(t * 5.0)
+		for sh in duel.shots:
+			if sh.kind == "breath":
+				mouth_open = 0.5 if sh.fired else 0.15 + 0.35 * duel.zone_k(sh)
+		var appear: float = clampf(float(d.t) / duel.DRAGON_ENTER, 0.0, 1.0)
+		r *= 0.3 + 0.7 * (1.0 - pow(1.0 - appear, 3.0))
+		var squash := Vector2(1.0 + 0.06 * sin(t * 7.0), 1.0 - 0.06 * sin(t * 7.0))
+		var hurt := flinch > 2.3
+		UiKit.draw_glow(self, pos + Vector2(0, -r * 0.5), r * 3.2, Color(1.0, 0.45, 0.1, 0.45))
+		# The body is a flame: round at the bottom, licking up into flickering tongues -
+		# nested layers, dark rim to white-hot heart, each flickering on its own beat.
+		draw_set_transform(pos, 0.0, squash)
+		draw_colored_polygon(_flame_head(r + 5.0, t, 0.0), Color(0.35, 0.06, 0.04))
+		draw_colored_polygon(_flame_head(r, t, 0.0), Color("#ff4a14") if not hurt else Color("#ff8080"))
+		var mid := _flame_head(r * 0.8, t, 1.3)
+		for i in mid.size():
+			mid[i] += Vector2(0, r * 0.12)
+		draw_colored_polygon(mid, Color("#ff8a2a"))
+		var core := _flame_head(r * 0.52, t, 2.6)
+		for i in core.size():
+			core[i] += Vector2(0, r * 0.3)
+		draw_colored_polygon(core, Color("#ffc94a"))
+		# Eyes that follow Inky, under angry brows.
+		var look := (Vector2(duel.inky_x, duel.inky_y()) - pos).normalized() * r * 0.06
+		for sx in [-1.0, 1.0]:
+			var e := Vector2(sx * r * 0.34, -r * 0.08)
+			if hurt:
+				draw_line(e + Vector2(-r * 0.12, -r * 0.1), e + Vector2(r * 0.12, r * 0.1), Color(0.2, 0.05, 0.05), 5.0, true)
+				draw_line(e + Vector2(-r * 0.12, r * 0.1), e + Vector2(r * 0.12, -r * 0.1), Color(0.2, 0.05, 0.05), 5.0, true)
+				continue
+			draw_set_transform(pos + e * squash, 0.0, Vector2(1.0, 1.25))
+			draw_circle(Vector2.ZERO, r * 0.17, Color(0.2, 0.05, 0.05))
+			draw_circle(Vector2.ZERO, r * 0.14, Color("#fff6d8"))
+			draw_circle(look, r * 0.08, Color(0.15, 0.03, 0.03))
+			draw_circle(look + Vector2(-r * 0.03, -r * 0.03), r * 0.025, Color.WHITE)
+			draw_set_transform(pos, 0.0, squash)
+			# A heavy lid slanting down to the middle, and an angry brow above it.
+			var inner := e + Vector2(-sx * r * 0.2, -r * 0.02)
+			var outer := e + Vector2(sx * r * 0.22, -r * 0.2)
+			draw_colored_polygon(PackedVector2Array([inner, outer, outer + Vector2(0, -r * 0.2), inner + Vector2(0, -r * 0.25)]), Color("#ff8a2a"))
+			draw_line(inner + Vector2(0, -r * 0.03), outer + Vector2(sx * r * 0.04, -r * 0.05), Color(0.25, 0.05, 0.03), 7.0, true)
+		# The mouth, with two little fangs.
+		var mw := r * 0.42
+		var mh := r * mouth_open
+		var m := Vector2(0, r * 0.32)
+		var mouth := PackedVector2Array()
+		for j in 13:
+			var u := j / 12.0
+			mouth.append(m + Vector2(lerpf(-mw, mw, u), sin(u * PI) * mh))
+		mouth.append(m + Vector2(mw * 0.5, -mh * 0.15))
+		mouth.append(m + Vector2(-mw * 0.5, -mh * 0.15))
+		draw_colored_polygon(mouth, Color(0.3, 0.04, 0.03))
+		if mouth_open > 0.3:
+			draw_circle(m + Vector2(0, mh * 0.5), mw * 0.4, Color(1.0, 0.85, 0.4, 0.9))
+		for sx2 in [-1.0, 1.0]:
+			var f := m + Vector2(sx2 * mw * 0.45, 0)
+			draw_colored_polygon(PackedVector2Array([f + Vector2(-5, 0), f + Vector2(5, 0), f + Vector2(0, 10 + mh * 0.25)]), Color("#fff6d8"))
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		# Sparks drifting up off him.
+		for i in 6:
+			var sd := float(i) * 3.7
+			var u2 := fposmod(t * (0.8 + fmod(sd, 0.5)) + sd, 1.0)
+			var sp := pos + Vector2(sin(sd * 5.0 + t) * r * 0.8, -r * 0.6 - u2 * r * 2.0)
+			draw_circle(sp, 3.0 * (1.0 - u2) + 1.0, Color(1.0, 0.8, 0.35, 1.0 - u2))
+
+	## The outline of a flame head (centred on its round bottom): a half-circle below and
+	## five tongues of fire above, swaying and stretching. `ph` offsets the flicker.
+	func _flame_head(r: float, t: float, ph: float) -> PackedVector2Array:
+		var pts := PackedVector2Array()
+		for j in 11:
+			var a := float(j) / 10.0 * PI
+			pts.append(Vector2(cos(a), sin(a) * 0.95) * r)
+		# Tips and dips, right to left: [x, height] in radii.
+		var top := [[-0.92, -0.8], [-0.62, -0.5], [-0.48, -1.45], [-0.18, -0.85], [0.0, -2.15], [0.2, -0.9],
+			[0.5, -1.35], [0.66, -0.55], [0.94, -0.85]]
+		top.reverse()
+		for i in top.size():
+			var x: float = top[i][0]
+			var y: float = top[i][1]
+			if i % 2 == 0:
+				x += sin(t * 6.0 + i * 1.9 + ph) * 0.1
+				y *= 1.0 + 0.12 * sin(t * 9.0 + i * 2.7 + ph)
+			pts.append(Vector2(-x, y) * r)
+		return pts
+
+	## A cartoon flame: a glowing teardrop pointing up (base at p).
+	func _flame(p: Vector2, w: float, h: float, a: float) -> void:
+		if a <= 0.02 or w < 1.0:
+			return
+		h = maxf(h, w * 1.2)
+		UiKit.draw_glow(self, p + Vector2(0, -h * 0.4), w * 3.0, Color(1.0, 0.45, 0.1, 0.35 * a))
+		var outer := PackedVector2Array([p + Vector2(-w, 0), p + Vector2(-w * 0.6, -h * 0.5), p + Vector2(0, -h),
+			p + Vector2(w * 0.6, -h * 0.5), p + Vector2(w, 0), p + Vector2(0, w * 0.6)])
+		draw_colored_polygon(outer, Color(1.0, 0.42, 0.1, a))
+		var inner := PackedVector2Array([p + Vector2(-w * 0.5, 0), p + Vector2(0, -h * 0.6), p + Vector2(w * 0.5, 0),
+			p + Vector2(0, w * 0.35)])
+		draw_colored_polygon(inner, Color(1.0, 0.85, 0.35, a))
+
+	## Fire attacks in flight: fireballs, flame crescents, fire bats and potion bottles.
+	func _draw_fire(sh: Dictionary, p: Vector2, r: float, red: bool, t: float) -> void:
+		var kind := String(sh.kind)
+		var hot := Color("#ff2f4a") if red else Color("#ff8a1f")
+		var core := Color("#ffd0d6") if red else Color("#ffe07a")
+		var dirn := Vector2(float(sh.x), duel.inky_y()) - (sh.from as Vector2)
+		dirn = dirn.normalized() if dirn.length() > 1.0 else Vector2.DOWN
+		if sh.state == "reflect":
+			dirn = -dirn
+		match kind:
+			"fireball", "dragonball":
+				if kind == "dragonball":
+					r *= 1.45
+				UiKit.draw_glow(self, p, r * 3.2, Color(hot, 0.55))
+				var back := -dirn
+				var side := back.orthogonal()
+				var tail := PackedVector2Array([p + side * r * 0.9, p + back * r * 3.2 + side * sin(t * 20.0) * r * 0.4, p - side * r * 0.9])
+				draw_colored_polygon(tail, Color(hot, 0.85))
+				draw_circle(p, r + 3.0, Color(0.35, 0.08, 0.05))
+				draw_circle(p, r, hot)
+				draw_circle(p + Vector2(-r * 0.2, -r * 0.2), r * 0.55, core)
+			"slash":
+				# A crescent of flame, curving forward as it flies.
+				var ang := dirn.angle()
+				UiKit.draw_glow(self, p, r * 3.0, Color(hot, 0.5))
+				draw_arc(p, r * 1.7, ang - 1.15, ang + 1.15, 24, Color(0.35, 0.08, 0.05), r * 0.75 + 6.0, true)
+				draw_arc(p, r * 1.7, ang - 1.1, ang + 1.1, 24, hot, r * 0.75, true)
+				draw_arc(p, r * 1.75, ang - 0.8, ang + 0.8, 18, core, r * 0.3, true)
+			"bat":
+				var flap := sin(t * 22.0 + float(sh.spin)) * 0.6
+				UiKit.draw_glow(self, p, r * 2.6, Color(hot, 0.45))
+				for sx in [-1.0, 1.0]:
+					var root := p + Vector2(sx * r * 0.3, 0)
+					var tip := p + Vector2(sx * r * 1.7, -r * (0.6 + flap))
+					var low := p + Vector2(sx * r * 1.2, r * 0.25)
+					draw_colored_polygon(PackedVector2Array([root, tip, low]), Color("#3a1530"))
+					draw_polyline(PackedVector2Array([root, tip, low, root]), hot, 3.0, true)
+				draw_circle(p, r * 0.6, Color("#3a1530"))
+				draw_circle(p + Vector2(-r * 0.2, -r * 0.1), r * 0.12, core)
+				draw_circle(p + Vector2(r * 0.2, -r * 0.1), r * 0.12, core)
+				if sh.get("seek", false) and not sh.locked:
+					draw_arc(p, r * 1.9, 0.0, TAU, 24, Color("#b48cff"), 3.0, true)
+			"potion":
+				var rot := float(sh.spin) + t * 7.0
+				draw_set_transform(p, rot, Vector2.ONE)
+				UiKit.draw_glow(self, Vector2.ZERO, r * 2.4, Color(hot, 0.45) if red else Color(0.7, 0.4, 1.0, 0.45))
+				draw_rect(Rect2(Vector2(-r * 0.22, -r * 1.25), Vector2(r * 0.44, r * 0.55)), Color("#cfe9ff"))
+				draw_rect(Rect2(Vector2(-r * 0.26, -r * 1.45), Vector2(r * 0.52, r * 0.25)), Color("#8a5a3a"))
+				draw_circle(Vector2.ZERO, r * 0.85 + 3.0, Color(0.15, 0.05, 0.2))
+				draw_circle(Vector2.ZERO, r * 0.85, Color("#e7dcff"))
+				draw_circle(Vector2(0, r * 0.15), r * 0.68, Color("#ff3b4e") if red else Color("#9a4dff"))
+				draw_circle(Vector2(-r * 0.3, -r * 0.3), r * 0.18, Color(1, 1, 1, 0.7))
+				draw_set_transform_matrix(Transform2D.IDENTITY)
+
+	## Pyra's dash: flames gathering into the sword, the lane she's coming down, and the ring
+	## that closes on Inky for the parry.
+	func _draw_dash(s: Vector2, t: float) -> void:
+		var d: Dictionary = duel.dash
+		var iy: float = duel.inky_y()
+		if d.phase == "summon":
+			var sp: Vector2 = duel.staff_pos()
+			var k: float = clampf(float(d.t) / duel.DASH_SUMMON, 0.0, 1.0)
+			UiKit.draw_glow(self, sp, 50.0 + 90.0 * k, Color(1.0, 0.6, 0.2, 0.7))
+			for i in 10:
+				var a := t * 6.0 + i * TAU / 10.0
+				var rr := 110.0 * (1.0 - k) + 10.0
+				draw_circle(sp + Vector2(cos(a), sin(a)) * rr, 4.0 + 3.0 * k, FIRE)
+			return
+		if d.phase == "rush" or d.phase == "lock":
+			# Where she'll strike: a burning mark on Inky's row.
+			var lx: float = duel.lane_x(int(d.lane))
+			draw_set_transform(Vector2(lx, iy + 26.0), 0.0, Vector2(1.0, 0.35))
+			draw_arc(Vector2.ZERO, 70.0, 0.0, TAU, 32, Color(1.0, 0.4, 0.1, 0.8), 8.0, true)
+			draw_set_transform_matrix(Transform2D.IDENTITY)
+			if not d.resolved:
+				var lock: float = float(duel.boss.get("dash_lock", 0.55))
+				var left: float = lock - float(d.t) if d.phase == "lock" else lock + 0.6
+				var rr2 := 40.0 + clampf(left, 0.0, 1.2) * 120.0
+				var good: bool = d.phase == "lock" and left <= duel.GOOD
+				var c := Vector2(duel.inky_x, iy - 30.0)
+				draw_arc(c, rr2, 0.0, TAU, 40, Color(0.1, 0.05, 0.1, 0.6), 9.0, true)
+				draw_arc(c, rr2, 0.0, TAU, 40, Color(1.0, 0.8, 0.25, 0.95) if good else Color(1.0, 0.6, 0.35, 0.85), 5.0, true)
+		if d.phase == "recover" and float(d.t) < 0.25 and not d.get("knocked", false):
+			# The swing's fiery arc.
+			var fk := float(d.t) / 0.25
+			var c2 := Vector2(duel.lane_x(int(d.lane)), iy - 50.0)
+			draw_arc(c2, 110.0, PI * 1.05, PI * 1.95, 24, Color(1.0, 0.55, 0.15, 1.0 - fk), 22.0 * (1.0 - fk) + 4.0, true)
+
+	## Fire arena: embers drifting up from the lava.
+	func _draw_embers(s: Vector2, t: float) -> void:
+		var n := 30 if duel.phase == 2 else 18
+		for i in n:
+			var seed := float(i) * 9.71
+			var x := fposmod(seed * 57.0 + sin(t * 1.2 + seed) * 30.0, s.x)
+			var y := s.y - fposmod(seed * 83.0 + t * (50.0 + fmod(seed, 60.0)), s.y + 40.0)
+			var a := 0.5 + 0.4 * sin(t * 4.0 + seed)
+			UiKit.draw_glow(self, Vector2(x, y), 10.0, Color(1.0, 0.5, 0.15, 0.5 * a))
+			draw_circle(Vector2(x, y), 2.0 + fmod(seed, 2.0), Color(1.0, 0.8, 0.35, a))
+
+	## Fire arena light: a warm glow from the lava; in the Inferno phase the lair blazes.
+	func _draw_heat(s: Vector2, t: float) -> void:
+		UiKit.draw_glow(self, Vector2(s.x * 0.5, s.y * 1.05), s.x * 1.1, Color(1.0, 0.4, 0.1, 0.18 + 0.05 * sin(t * 1.3)))
+		if duel.phase == 2:
+			var beat := 0.5 + 0.5 * sin(t * 3.0)
+			draw_rect(Rect2(Vector2(-40, -40), s + Vector2(80, 80)), Color(1.0, 0.3, 0.05, 0.14 + 0.06 * beat))
+			UiKit.draw_glow(self, Vector2(s.x * 0.5, s.y * 0.2), s.x * 0.9, Color(1.0, 0.5, 0.15, 0.2 + 0.1 * beat))
+
+	## Air strike: a red-orange target grows where the meteors will land; after they hit the
+	## lane keeps burning for a moment.
+	func _draw_meteor_ground(sh: Dictionary, s: Vector2, off: Vector2) -> void:
+		var k: float = duel.zone_k(sh)
+		var blink := 0.5 + 0.5 * sin(duel.clock * (10.0 + k * 20.0))
+		for ln in sh.lanes:
+			var x: float = duel.lane_x(int(ln))
+			if sh.fired:
+				_draw_lane_fire(x, duel.clock, 1.0 - clampf((float(sh.t) - float(sh.warn)) / float(sh.active), 0.0, 1.0))
+				continue
+			draw_rect(Rect2(Vector2(x - 64.0, 0.0), Vector2(128.0, duel.inky_y() + 40.0)), Color(1.0, 0.2, 0.1, 0.12 + 0.2 * k * blink))
+			var c := Vector2(x, duel.inky_y() + 26.0)
+			draw_set_transform(off + c, 0.0, Vector2(1.0, 0.35))
+			draw_circle(Vector2.ZERO, 20.0 + 60.0 * k, Color(0.15, 0.02, 0.02, 0.3 + 0.35 * k))
+			draw_arc(Vector2.ZERO, 80.0, 0.0, TAU, 32, Color(0.1, 0.02, 0.05, 0.8), 12.0, true)
+			draw_arc(Vector2.ZERO, 80.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.3, 0.5 + 0.5 * k * blink), 6.0, true)
+			draw_set_transform(off, 0.0, Vector2.ONE)
+
+	## The meteors themselves, streaking down in the last moment.
+	func _draw_meteor_fall(sh: Dictionary, t: float) -> void:
+		var f := clampf((float(sh.t) - (float(sh.warn) - duel.HAIL_FALL)) / duel.HAIL_FALL, 0.0, 1.0)
+		if f <= 0.0 or sh.fired:
+			return
+		for ln in sh.lanes:
+			for i in 2:
+				var x: float = duel.lane_x(int(ln)) + (-22.0 if i == 0 else 24.0)
+				var ff := clampf((f - 0.12 * i) / (1.0 - 0.12 * i), 0.0, 1.0)
+				var p := Vector2(x + (1.0 - ff) * 90.0, lerpf(-120.0, duel.inky_y() - 10.0, ff * ff))
+				var r := 22.0 - i * 5.0
+				UiKit.draw_glow(self, p, r * 3.4, Color(1.0, 0.4, 0.1, 0.6))
+				var tail := PackedVector2Array([p + Vector2(-r, 0), p + Vector2(r * 3.0, -r * 5.0), p + Vector2(r, 0)])
+				draw_colored_polygon(tail, Color(1.0, 0.5, 0.15, 0.85))
+				draw_circle(p, r + 3.0, Color(0.3, 0.06, 0.04))
+				draw_circle(p, r, Color("#ff6a1a"))
+				draw_circle(p + Vector2(-r * 0.25, -r * 0.25), r * 0.5, Color("#ffe07a"))
+
+	## Fire pillars: a red band warns down the lane, then columns of flame burst up along it.
+	func _draw_pillar(sh: Dictionary, s: Vector2, off: Vector2) -> void:
+		var k: float = duel.zone_k(sh)
+		var blink := 0.5 + 0.5 * sin(duel.clock * (12.0 + k * 18.0))
+		for ln in sh.lanes:
+			var a0 := _lane_point(int(ln), 0.0, s)
+			var b0 := _lane_point(int(ln), 1.0, s)
+			if not sh.fired:
+				draw_colored_polygon(PackedVector2Array([a0 + Vector2(-14, 0), a0 + Vector2(14, 0), b0 + Vector2(62, 20), b0 + Vector2(-62, 20)]),
+					Color(1.0, 0.2, 0.1, 0.16 + 0.24 * k * blink))
+				draw_polyline(PackedVector2Array([a0 + Vector2(-14, 0), b0 + Vector2(-62, 20)]), Color(1.0, 0.85, 0.3, 0.4 + 0.5 * k * blink), 4.0, true)
+				draw_polyline(PackedVector2Array([a0 + Vector2(14, 0), b0 + Vector2(62, 20)]), Color(1.0, 0.85, 0.3, 0.4 + 0.5 * k * blink), 4.0, true)
+				for j in 7:
+					var u := j / 6.0
+					UiKit.draw_glow(self, _lane_point(int(ln), u, s), lerpf(12.0, 34.0, u) * (0.6 + k), Color(1.0, 0.45, 0.1, 0.35 * k))
+				continue
+			var life := 1.0 - clampf((float(sh.t) - float(sh.warn)) / float(sh.active), 0.0, 1.0)
+			for j in 7:
+				var u2 := j / 6.0
+				var p2 := _lane_point(int(ln), u2, s)
+				var w := lerpf(16.0, 46.0, u2)
+				_flame(p2, w, w * (5.0 + sin(duel.clock * 20.0 + j)) * life, life)
+
+	## A potion's burning patch on the lane.
+	func _draw_burn(sh: Dictionary, t: float) -> void:
+		var life := 1.0 - clampf((float(sh.t) - float(sh.warn)) / float(sh.active), 0.0, 1.0)
+		for ln in sh.lanes:
+			_draw_lane_fire(duel.lane_x(int(ln)), t, life)
+
+	## Flames burning on a lane at Inky's row (fading with life).
+	func _draw_lane_fire(x: float, t: float, life: float) -> void:
+		var y: float = duel.inky_y() + 20.0
+		UiKit.draw_glow(self, Vector2(x, y - 30.0), 130.0, Color(1.0, 0.35, 0.08, 0.6 * life))
+		for i in 5:
+			var fx := x + (i - 2) * 26.0
+			var h := (80.0 + 30.0 * sin(t * 14.0 + i * 1.9)) * (0.4 + 0.6 * life)
+			_flame(Vector2(fx, y + absf(i - 2) * 8.0), 20.0, h, life)
+
 	## A giant ice blade: centre, angle (pointing along it), length, width.
 	func _blade(c: Vector2, ang: float, length: float, width: float, alpha: float, gold: bool) -> void:
 		var d := Vector2.from_angle(ang)
@@ -1961,13 +3073,17 @@ class DuelView:
 					# The blade waits at the edge, ready.
 					var e: Vector2 = duel.sword_ends(sw)
 					var wx := e.x + dir * (60.0 + 110.0 * k)
-					_blade(Vector2(wx, row - 90.0), PI * 0.5 + dir * 0.35, 330.0, 56.0, 0.4 + 0.6 * k, false)
+					_blade(Vector2(wx, row - 90.0), PI * 0.5 + dir * 0.35, 330.0, 56.0, 0.4 + 0.6 * k, sw.get("fire", false))
 				else:
 					var x: float = duel.sword_x(sw)
 					var sk := 1.0 - clampf((float(sw.t) - warn - float(sw.sweep)) / 0.25, 0.0, 1.0)
+					var hot: bool = sw.get("fire", false)
 					for g in 4:
-						_blade(Vector2(x - dir * g * 46.0, row - 70.0), PI * 0.5 + dir * 0.5, 360.0, 60.0, (0.18 - g * 0.04) * sk, false)
-					_blade(Vector2(x, row - 70.0), PI * 0.5 + dir * 0.5, 360.0, 60.0, sk, false)
+						_blade(Vector2(x - dir * g * 46.0, row - 70.0), PI * 0.5 + dir * 0.5, 360.0, 60.0, (0.18 - g * 0.04) * sk, hot)
+					_blade(Vector2(x, row - 70.0), PI * 0.5 + dir * 0.5, 360.0, 60.0, sk, hot)
+					if hot:
+						for g2 in 6:
+							_flame(Vector2(x - dir * g2 * 40.0, row + 10.0), 18.0, 70.0 - g2 * 8.0, sk * (1.0 - g2 * 0.14))
 					draw_line(Vector2(x - dir * 260.0, row), Vector2(x, row), Color(1, 1, 1, 0.5 * sk), 8.0, true)
 				# The timing ring on Inky: parry as it closes.
 				if not sw.resolved:
@@ -2132,15 +3248,16 @@ class DuelView:
 		var r := lerpf(14.0, 34.0, k) * big
 		var t: float = duel.clock
 		var ice := kind in ["shard", "knife", "spear"]
-		if sh.state == "fly":
-			# Trail.
-			var back: Vector2 = (sh.from as Vector2) - p
-			if back.length() > 1.0:
-				var dirn := back.normalized()
-				for i in 5:
-					var tp := p + dirn * (i + 1) * r * 0.55
-					var tc := Color("#ff5050") if red else (Color("#7fd6ff") if kind == "orb" or ice else Color("#cfc7da"))
-					draw_circle(tp, r * (0.8 - i * 0.14) * (0.6 if kind == "knife" else 1.0), Color(tc, 0.28 - i * 0.05))
+		# A ribbon trail through where it has been.
+		var trail: Array = sh.get("trail", [])
+		if trail.size() >= 2:
+			var tc := Color("#ff5050") if red else (Color("#ffb347") if kind in duel.FIRE_KINDS else \
+				(Color("#7fd6ff") if kind == "orb" or ice else Color("#cfc7da")))
+			if sh.state == "reflect":
+				tc = Color("#ffc93c")
+			for i in range(trail.size() - 1):
+				var u := float(i + 1) / trail.size()
+				draw_line(trail[i], trail[i + 1], Color(tc, 0.45 * u), r * (0.25 + 1.1 * u) * (0.6 if kind == "knife" else 1.0), true)
 		if red:
 			var pulse := 0.5 + 0.5 * sin(t * 14.0)
 			UiKit.draw_glow(self, p, r * 3.2, Color(1.0, 0.15, 0.15, 0.55 + 0.35 * pulse))
@@ -2148,6 +3265,9 @@ class DuelView:
 			UiKit.draw_glow(self, p, r * 3.0, Color(1, 0.85, 0.3, 0.7))
 		if kind == "snowball":
 			_draw_snowball(p, lerpf(22.0, 70.0, k), red and sh.state == "fly", t, float(sh.spin))
+			return
+		if kind in ["fireball", "slash", "bat", "potion", "dragonball"]:
+			_draw_fire(sh, p, r, red and sh.state == "fly", t)
 			return
 		if ice:
 			_draw_ice(sh, p, r, red, t)
@@ -2340,15 +3460,62 @@ class DuelView:
 				draw_polyline(o, Color("#ff3b3b"), 3.0, true)
 
 
-## Drawn in front of Inky: the ice block when frozen and the blizzard's near snow.
+## Drawn in front of Inky: his brush blade, the ice block when frozen and the blizzard's near snow.
 class DuelFront:
 	extends Node2D
 
 	var duel
 
+	## The impact frame: a flash over the screen, speed lines bursting out and a ring.
+	func _draw_impact(s: Vector2) -> void:
+		var im: Dictionary = duel.impact
+		if im.is_empty():
+			return
+		var k := clampf(float(im.t) / 0.3, 0.0, 1.0)
+		var c: Vector2 = im.pos
+		var col: Color = im.col
+		var sz: float = im.size
+		var a := 1.0 - k
+		if k < 0.35:
+			draw_rect(Rect2(Vector2(-200, -200), s + Vector2(400, 400)), Color(col.lerp(Color.WHITE, 0.6), 0.22 * (1.0 - k / 0.35)))
+		for i in 16:
+			var ang := i * TAU / 16.0 + float(i % 3) * 0.13
+			var r0 := (80.0 + 240.0 * k) * sz
+			var r1 := r0 + (90.0 + 50.0 * float(i % 2)) * sz * (1.0 - k)
+			draw_line(c + Vector2.from_angle(ang) * r0, c + Vector2.from_angle(ang) * r1, Color(col.lerp(Color.WHITE, 0.5), a), 5.0 * a + 1.0, true)
+		draw_arc(c, (70.0 + 160.0 * k) * sz, 0.0, TAU, 40, Color(Color.WHITE, a * 0.9), 6.0 * a + 1.0, true)
+		draw_arc(c, (60.0 + 110.0 * k) * sz, 0.0, TAU, 40, Color(col, a * 0.8), 4.0 * a + 1.0, true)
+
+	## Inky's weapon: an ink-brush blade held at his side - a wooden shaft, a gold band and a
+	## blade of ink. It swings through an arc every time he parries (gold on a perfect one).
+	func _draw_brush(t: float) -> void:
+		var inky: Node2D = duel.inky
+		if inky == null:
+			return
+		var sc: float = inky.scale.x
+		var pivot := inky.position + Vector2(24.0, -8.0) * sc
+		var ang := -1.05 + sin(t * 3.0) * 0.06 + inky.rotation
+		var swing: float = duel.slash_t
+		var perfect: bool = duel.slash_perfect
+		if swing >= 0.0:
+			var k := clampf(swing / 0.2, 0.0, 1.0)
+			var e := 1.0 - pow(1.0 - k, 3.0)
+			ang = lerpf(-2.7, -0.15, e)
+			# The swing's smear.
+			var gc := Shop.brush_glow(duel.brush_id) if perfect or duel.brush_id != "brush_ink" else Color(0.6, 0.75, 1.0)
+			for g in 4:
+				var ga := lerpf(-2.7, -0.15, maxf(0.0, e - g * 0.1))
+				var gd := Vector2.from_angle(ga)
+				draw_line(pivot + gd * 30.0 * sc, pivot + gd * 64.0 * sc, Color(gc, 0.3 - g * 0.06), 14.0 * sc, true)
+		Shop.draw_brush(self, pivot, ang, sc, duel.brush_id, t, perfect and swing >= 0.0)
+
 	func _draw() -> void:
 		var s: Vector2 = duel.size()
 		var t: float = duel.clock
+		if duel.state != duel.State.FINALE and duel.state != duel.State.REVIVE and duel.state != duel.State.LOST \
+				and duel.state != duel.State.INTRO:
+			_draw_brush(t)
+		_draw_impact(s)
 		if duel.frozen > 0.0:
 			var c := Vector2(duel.inky_x, duel.inky_y() - 18.0)
 			var k: float = clampf(duel.frozen / 0.15, 0.0, 1.0)
@@ -2371,6 +3538,13 @@ class DuelFront:
 				var gx := fposmod(seed3 * 53.0 + t * 1400.0 * gd, s.x + 400.0) - 200.0
 				var gy := fposmod(seed3 * 41.0, s.y)
 				draw_line(Vector2(gx, gy), Vector2(gx - gd * (120.0 + 100.0 * gk), gy + 6.0), Color(1, 1, 1, 0.25 + 0.4 * gk), 3.0, true)
+		if duel.is_fire() and duel.phase == 2:
+			# Inferno: ash drifting down in front of everything.
+			for i in 22:
+				var seed4 := float(i) * 13.1
+				var ax := fposmod(seed4 * 61.0 + sin(t * 0.8 + seed4) * 40.0, s.x)
+				var ay := fposmod(seed4 * 47.0 + t * (60.0 + fmod(seed4, 40.0)), s.y + 40.0) - 20.0
+				draw_circle(Vector2(ax, ay), 2.0 + fmod(seed4, 2.5), Color(0.35, 0.3, 0.3, 0.6))
 		if duel.is_ice() and duel.storm > 0.5:
 			var st: float = (duel.storm - 0.5) * 2.0
 			var wind := 420.0

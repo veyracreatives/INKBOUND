@@ -1,0 +1,41 @@
+// Godot Android plugin: Google AdMob rewarded ads (continues in endless, boss revives).
+// Build: gradlew assemble  (copies the .aar files into addons/ink_ads/bin)
+plugins {
+    id 'com.android.library' version '8.6.1'
+}
+
+// Keep in step with addons/ink_ads/plugin.gd.
+ext.deps = [
+    godot: 'org.godotengine:godot:4.7.2.stable',
+    ads  : 'com.google.android.gms:play-services-ads:24.4.0',
+]
+
+android {
+    namespace 'com.veyra.inkbound.ads'
+    compileSdk 36
+    defaultConfig {
+        minSdk 24
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly deps.godot
+    implementation deps.ads
+}
+
+def binDir = file('../../addons/ink_ads/bin')
+['debug', 'release'].each { variant ->
+    def copy = tasks.register("copy${variant.capitalize()}Aar", Copy) {
+        from layout.buildDirectory.dir("outputs/aar")
+        include "*-${variant}.aar"
+        into binDir
+        rename { "InkAds-${variant}.aar" }
+    }
+    afterEvaluate {
+        tasks.named("assemble${variant.capitalize()}").configure { finalizedBy copy }
+    }
+}

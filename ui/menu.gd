@@ -41,11 +41,16 @@ var shop_btn: SketchButton
 var inventory_btn: SketchButton
 var settings_btn: RoundIconButton
 var daily_btn: RoundIconButton
+var sticker_btn: RoundIconButton
+var daily_run_btn: Button
+var admin_bar: PanelContainer
+var sticker_panel: StickerPanel
 var daily_panel: DailyPanel
 var achievements_panel: AchievementsPanel
 var shop_panel: ShopPanel
 var bubble: Label
 var settings_sheet: PanelContainer
+var credits_sheet: PanelContainer
 var vib_toggle: Button
 var narr_toggle: Button
 var tutorial_button: Button
@@ -218,6 +223,14 @@ func _build_ui() -> void:
 	play_btn.pressed.connect(_on_play)
 	endless_btn = _ink_button("ENDLESS", 50, Color("#1f9fa8"), "infinity")
 	endless_btn.pressed.connect(_on_endless)
+	var tw: Dictionary = Goals.TWISTS[Goals.daily_twist()]
+	var best := Goals.daily_best()
+	daily_run_btn = UiKit.secondary_button("★ DAILY: %s%s" % [String(tw.name), ("  •  %d m" % best) if best > 0 else ""], 28)
+	daily_run_btn.pressed.connect(func() -> void:
+		inky.poke()
+		Save.vibrate(20)
+		Session.play_daily())
+	menu_box.add_child(daily_run_btn)
 	shop_btn = SketchButton.new()
 	shop_btn.text = "SHOP"
 	shop_btn.icon_kind = "bag"
@@ -259,8 +272,13 @@ func _build_ui() -> void:
 	daily_btn.icon_kind = "gift"
 	daily_btn.pressed.connect(open_daily)
 	root.add_child(daily_btn)
+	sticker_btn = RoundIconButton.new()
+	sticker_btn.icon_kind = "book"
+	sticker_btn.pressed.connect(open_stickers)
+	root.add_child(sticker_btn)
 
 	_build_settings_sheet(root)
+	_build_credits_sheet(root)
 
 	toast = _label("", 30, UiKit.INK_DARK, 0)
 	var ts := bs.duplicate() as StyleBoxFlat
@@ -273,10 +291,15 @@ func _build_ui() -> void:
 	shop_panel.closed.connect(func() -> void:
 		inky.set_look(Save.equipped_id("inky"), Save.equipped_id("ribbon"))
 		inky.poke())
+	_build_admin_bar(root)
+	sticker_panel = StickerPanel.new()
+	sticker_panel.visible = false
+	root.add_child(sticker_panel)
 	daily_panel = DailyPanel.new()
 	daily_panel.visible = false
 	root.add_child(daily_panel)
 	daily_panel.play_daily.connect(func() -> void: Session.play_daily())
+	daily_panel.admin_changed.connect(_refresh_admin)
 	daily_panel.open_board.connect(func() -> void:
 		daily_panel.close()
 		board_panel.tab = "daily"
@@ -313,11 +336,14 @@ func _build_ui() -> void:
 ## Lays the title out above the book and the buttons below it.
 func _place_ui(vs: Vector2) -> void:
 	profile_badge.position = Vector2(14.0, safe_top + 12.0)
-	profile_badge.size = Vector2(minf(400.0, vs.x - 356.0), 100.0)
+	profile_badge.size = Vector2(minf(400.0, vs.x - 462.0), 100.0)
 	profile_badge.pivot_offset = Vector2(50.0, 50.0)
 	_set_rect(trophy_btn, Vector2(vs.x - 62.0, safe_top + 62.0), Vector2(96, 96))
 	_set_rect(settings_btn, Vector2(vs.x - 168.0, safe_top + 62.0), Vector2(96, 96))
 	_set_rect(daily_btn, Vector2(vs.x - 274.0, safe_top + 62.0), Vector2(96, 96))
+	_set_rect(sticker_btn, Vector2(vs.x - 380.0, safe_top + 62.0), Vector2(96, 96))
+	admin_bar.position = Vector2(vs.x * 0.5 - 300.0, safe_top + 122.0)
+	admin_bar.size = Vector2(600.0, 96.0)
 	var top := safe_top + HEADER
 	var room := maxf(220.0, book_rect.position.y - top)
 	var k := clampf(room / TITLE_SPACE, 0.78, 1.15)
@@ -334,11 +360,12 @@ func _place_ui(vs: Vector2) -> void:
 
 	var area_top := book_rect.end.y - 24.0
 	var area := maxf(400.0, vs.y - 24.0 - area_top)
-	var gap := clampf((area - 150.0 - 104.0 - 96.0) / 4.0, 18.0, 46.0)
-	var by := area_top + maxf(0.0, (area - (150.0 + 104.0 + 96.0 + gap * 2.0)) * 0.5)
+	var gap := clampf((area - 150.0 - 104.0 - 70.0 - 96.0) / 5.0, 12.0, 40.0)
+	var by := area_top + maxf(0.0, (area - (150.0 + 104.0 + 70.0 + 96.0 + gap * 3.0)) * 0.5)
 	_set_rect(play_btn, Vector2(vs.x * 0.5, by + 75.0), Vector2(560, 150))
 	_set_rect(endless_btn, Vector2(vs.x * 0.5, by + 150.0 + gap + 52.0), Vector2(400, 104))
-	var py := by + 150.0 + gap + 104.0 + gap + 48.0
+	_set_rect(daily_run_btn, Vector2(vs.x * 0.5, by + 150.0 + gap + 104.0 + gap + 35.0), Vector2(minf(600.0, vs.x - 40.0), 70))
+	var py := by + 150.0 + gap + 104.0 + gap + 70.0 + gap + 48.0
 	_set_rect(shop_btn, Vector2(vs.x * 0.5 - 168.0, py), Vector2(300, 96))
 	_set_rect(inventory_btn, Vector2(vs.x * 0.5 + 168.0, py), Vector2(300, 96))
 
@@ -398,6 +425,29 @@ func _draw_icon(b: Button, icon: String, font_size: int, col: Color) -> void:
 			b.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
+## A tall sheet: title on top, rows that scroll, and a bottom row that stays put.
+## Returns [sheet, rows, bottom].
+func _tall_sheet(root: Control, title: String) -> Array:
+	var made := _sheet(root, title)
+	var sheet: PanelContainer = made[0]
+	sheet.offset_top = -1130.0
+	var outer: VBoxContainer = made[1]
+	outer.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.custom_minimum_size = Vector2(0, 820)
+	outer.add_child(scroll)
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 22)
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(rows)
+	var bottom := VBoxContainer.new()
+	bottom.add_theme_constant_override("separation", 10)
+	outer.add_child(bottom)
+	return [sheet, rows, bottom]
+
+
 func _sheet(root: Control, title: String) -> Array:
 	var sheet := PanelContainer.new()
 	sheet.add_theme_stylebox_override("panel", UiKit.card_style())
@@ -421,19 +471,21 @@ func _sheet(root: Control, title: String) -> Array:
 
 
 func _build_settings_sheet(root: Control) -> void:
-	var made := _sheet(root, "SETTINGS")
+	var made := _tall_sheet(root, "SETTINGS")
 	settings_sheet = made[0]
 	var v: VBoxContainer = made[1]
+	var bottom: VBoxContainer = made[2]
+	_slider_row(v, "Music", Save.music_volume, func(x: float) -> void: Save.set_volume("music", x))
+	_slider_row(v, "Sound effects", Save.sfx_volume, func(x: float) -> void: Save.set_volume("sfx", x),
+		func() -> void: Music.sfx("tap"))
+	_slider_row(v, "Voices", Save.voice_volume, func(x: float) -> void: Save.set_volume("voice", x),
+		func() -> void: Music.voice("monk_hit_1"))
 	vib_toggle = _setting_row(v, "Vibration", Save.vibration, func(on: bool) -> void:
 		Save.set_vibration(on)
 		Save.vibrate(30))
-	_setting_row(v, "Sound effects", Save.sound, func(on: bool) -> void:
-		Save.set_sound(on)
-		Music.sfx("tap"))
-	_setting_row(v, "Music", Save.music, func(on: bool) -> void:
-		Save.set_music(on)
-		Music.refresh())
 	narr_toggle = _setting_row(v, "Narrator jokes", Save.narrator, func(on: bool) -> void: Save.set_narrator(on))
+	_setting_row(v, "Colour-blind marks", Save.colorblind, func(on: bool) -> void: Save.set_colorblind(on))
+	v.add_child(_small_note("Puts a ✕ on red attacks (the ones you must dodge)."))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
 	v.add_child(row)
@@ -446,40 +498,161 @@ func _build_settings_sheet(root: Control) -> void:
 	account_button.custom_minimum_size = Vector2(190, 84)
 	account_button.pressed.connect(_account_pressed)
 	row.add_child(account_button)
-	delete_button = Button.new()
-	delete_button.text = "Delete my account"
-	delete_button.flat = true
-	delete_button.focus_mode = Control.FOCUS_NONE
-	delete_button.add_theme_font_override("font", UiKit.font(800))
-	delete_button.add_theme_font_size_override("font_size", 26)
-	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
-		delete_button.add_theme_color_override(key, Color("#c0392b"))
+	delete_button = _link_button("Delete my account", Color("#c0392b"))
 	delete_button.pressed.connect(func() -> void: account_panel.open("delete"))
 	v.add_child(delete_button)
-	var privacy := Button.new()
-	privacy.text = "Privacy policy"
-	privacy.flat = true
-	privacy.focus_mode = Control.FOCUS_NONE
-	privacy.add_theme_font_override("font", UiKit.font(800))
-	privacy.add_theme_font_size_override("font_size", 26)
-	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
-		privacy.add_theme_color_override(key, Color("#3a7bf0"))
-	privacy.pressed.connect(func() -> void: OS.shell_open(PRIVACY_URL))
-	v.add_child(privacy)
 	_refresh_account()
 	tutorial_button = UiKit.secondary_button("SHOW TUTORIAL AGAIN", 32)
 	tutorial_button.custom_minimum_size = Vector2(540, 92)
+	tutorial_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	tutorial_button.pressed.connect(func() -> void:
 		Save.reset_tutorial()
 		tutorial_button.text = "TUTORIAL IS BACK ON!")
 	v.add_child(tutorial_button)
-	var ver := _label("Version %s" % ProjectSettings.get_setting("application/config/version", "0.1.0"), 26, UiKit.MUTED, 0)
-	v.add_child(ver)
+	var credits := UiKit.secondary_button("CREDITS", 32)
+	credits.custom_minimum_size = Vector2(540, 92)
+	credits.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	credits.pressed.connect(open_credits)
+	v.add_child(credits)
+	var privacy := _link_button("Privacy policy", Color("#3a7bf0"))
+	privacy.pressed.connect(func() -> void: OS.shell_open(PRIVACY_URL))
+	v.add_child(privacy)
+	v.add_child(_label(_version_text(), 24, UiKit.MUTED, 0))
 	var done := UiKit.primary_button("DONE", 52)
 	done.custom_minimum_size = Vector2(380, 112)
 	done.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	done.pressed.connect(close_sheets)
-	v.add_child(done)
+	bottom.add_child(done)
+
+
+## "Version 0.1.0 · build 30 Nov 21:40 (edb45fd)": the build stamp is written by
+## tools/build_apk.py into res://build_info.gd (not in git); "dev build" without it.
+func _version_text() -> String:
+	var ver := "Version %s" % ProjectSettings.get_setting("application/config/version", "0.1.0")
+	var stamp := "dev build"
+	if ResourceLoader.exists("res://build_info.gd"):
+		var info: GDScript = load("res://build_info.gd")
+		if info != null and info.get_script_constant_map().has("STAMP"):
+			stamp = "build " + String(info.get_script_constant_map()["STAMP"])
+	return "%s  ·  %s" % [ver, stamp]
+
+
+func _link_button(text: String, col: Color) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_override("font", UiKit.font(800))
+	b.add_theme_font_size_override("font_size", 26)
+	for key in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(key, col)
+	return b
+
+
+func _small_note(text: String) -> Label:
+	var l := _label(text, 22, UiKit.MUTED, 0)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 540
+	return l
+
+
+## A label and a volume slider (0 = off). on_release plays a sample of the sound.
+func _slider_row(parent: VBoxContainer, text: String, value: float, on_change: Callable, on_release := Callable()) -> HSlider:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	parent.add_child(box)
+	var top := HBoxContainer.new()
+	box.add_child(top)
+	var l := _label(text, 34, UiKit.INK_DARK, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(l)
+	var pct := _label("", 28, UiKit.MUTED, 0)
+	top.add_child(pct)
+	var sl := HSlider.new()
+	sl.min_value = 0.0
+	sl.max_value = 1.0
+	sl.step = 0.05
+	sl.value = value
+	sl.focus_mode = Control.FOCUS_NONE
+	sl.custom_minimum_size = Vector2(540, 56)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#e6dcc4")
+	track.set_corner_radius_all(12)
+	track.content_margin_top = 12
+	track.content_margin_bottom = 12
+	track.set_border_width_all(3)
+	track.border_color = UiKit.INK_DARK
+	var fill := track.duplicate() as StyleBoxFlat
+	fill.bg_color = UiKit.ORANGE
+	sl.add_theme_stylebox_override("slider", track)
+	sl.add_theme_stylebox_override("grabber_area", fill)
+	sl.add_theme_stylebox_override("grabber_area_highlight", fill)
+	sl.add_theme_icon_override("grabber", _knob(false))
+	sl.add_theme_icon_override("grabber_highlight", _knob(true))
+	var show := func(x: float) -> void: pct.text = "Off" if x <= 0.0 else "%d%%" % int(round(x * 100.0))
+	show.call(value)
+	sl.value_changed.connect(func(x: float) -> void:
+		show.call(x)
+		on_change.call(x))
+	if on_release.is_valid():
+		sl.drag_ended.connect(func(_changed: bool) -> void: on_release.call())
+	box.add_child(sl)
+	return sl
+
+
+## The slider's round knob.
+func _knob(hot: bool) -> Texture2D:
+	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+	for y in 48:
+		for x in 48:
+			var d := Vector2(x - 23.5, y - 23.5).length()
+			var c := Color(0, 0, 0, 0)
+			if d < 22.0:
+				c = UiKit.INK_DARK
+			if d < 18.0:
+				c = Color("#fff3c4") if hot else Color.WHITE
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+
+## Who made the game, and the licences.
+func _build_credits_sheet(root: Control) -> void:
+	var made := _tall_sheet(root, "CREDITS")
+	credits_sheet = made[0]
+	var v: VBoxContainer = made[1]
+	var bottom: VBoxContainer = made[2]
+	var sections := [
+		["INKBOUND: DRAW OR DIE", "Made with love by Veyra Creatives"],
+		["Game design, code and art", "The Veyra Creatives team"],
+		["Voices, music and sound effects", "Made with ElevenLabs"],
+		["Arena and title paintings", "Made with ElevenLabs image tools"],
+		["Characters and 3D models", "Modelled and rendered in Blender"],
+		["Font", "Nunito by Vernon Adams, Cyreal and Jacques Le Bailly\nSIL Open Font License 1.1"],
+		["Engine", "Made with Godot Engine (godotengine.org)"],
+		["Thank you", "To everyone who tested the game - and to you, for playing!"],
+	]
+	for sec in sections:
+		v.add_child(_label(String(sec[0]), 30, UiKit.INK_DARK, 0))
+		var body := _small_note(String(sec[1]))
+		body.add_theme_font_size_override("font_size", 24)
+		v.add_child(body)
+	v.add_child(_label("Godot Engine licence", 26, UiKit.INK_DARK, 0))
+	var lic := _small_note(Engine.get_license_text())
+	lic.add_theme_font_size_override("font_size", 18)
+	v.add_child(lic)
+	var back := UiKit.primary_button("BACK", 52)
+	back.custom_minimum_size = Vector2(380, 112)
+	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func() -> void:
+		credits_sheet.visible = false
+		_open(settings_sheet))
+	bottom.add_child(back)
+
+
+func open_credits() -> void:
+	settings_sheet.visible = false
+	_open(credits_sheet)
 
 
 func _setting_row(parent: VBoxContainer, text: String, value: bool, on_change: Callable) -> Button:
@@ -556,6 +729,54 @@ func open_leaderboard() -> void:
 	board_panel.open()
 
 
+## The bar shown on the home screen while admin (tester) mode is on, with its off switch.
+func _build_admin_bar(root: Control) -> void:
+	admin_bar = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#3a1f6b")
+	sb.set_corner_radius_all(26)
+	sb.set_border_width_all(4)
+	sb.border_color = Color("#b07cff")
+	sb.content_margin_left = 20
+	sb.content_margin_right = 10
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	admin_bar.add_theme_stylebox_override("panel", sb)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	admin_bar.add_child(row)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 0)
+	row.add_child(col)
+	col.add_child(_label("ADMIN MODE ON", 28, Color("#ffd86b"), 0))
+	col.add_child(_label("Can't die • endless ink • all unlocked
+Nothing is saved or ranked", 18, Color("#e6dcff"), 0))
+	var off := UiKit.secondary_button("DISABLE", 28)
+	off.custom_minimum_size = Vector2(170, 72)
+	off.pressed.connect(func() -> void:
+		Admin.turn_off()
+		Music.sfx("tap")
+		_refresh_admin()
+		_show_toast("Admin mode is off. Back to your real progress!"))
+	row.add_child(off)
+	root.add_child(admin_bar)
+	_refresh_admin()
+
+
+func _refresh_admin() -> void:
+	admin_bar.visible = Admin.on()
+	if best_label != null:
+		best_label.visible = not Admin.on()
+	if inky != null:
+		inky.set_look(Save.equipped_id("inky"), Save.equipped_id("ribbon"))
+
+
+func open_stickers() -> void:
+	close_sheets()
+	sticker_panel.open(safe_top)
+
+
 func open_daily() -> void:
 	close_sheets()
 	daily_panel.open(safe_top)
@@ -577,6 +798,7 @@ func open_settings() -> void:
 
 func close_sheets() -> void:
 	settings_sheet.visible = false
+	credits_sheet.visible = false
 	menu_box.visible = true
 	title_box.visible = true
 
@@ -622,7 +844,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			pressing = false
 			inky.release()
-			if not moved and not settings_sheet.visible:
+			if not moved and not settings_sheet.visible and not credits_sheet.visible:
 				var head := camera.unproject_position(inky.global_position + Vector3(0, 0.6, 0))
 				if event.position.distance_to(head) < 120.0:
 					poke_inky()
@@ -642,10 +864,15 @@ func _notification(what: int) -> void:
 			account_panel.close()
 		elif shop_panel.visible:
 			shop_panel.close()
+		elif sticker_panel.visible:
+			sticker_panel.close()
 		elif daily_panel.visible:
 			daily_panel.close()
 		elif achievements_panel.visible:
 			achievements_panel.close()
+		elif credits_sheet.visible:
+			credits_sheet.visible = false
+			_open(settings_sheet)
 		elif settings_sheet.visible:
 			close_sheets()
 		else:

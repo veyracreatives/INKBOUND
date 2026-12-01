@@ -24,6 +24,12 @@ var narrator := true
 var music := true
 ## Sound effects (separate from music).
 var sound := true
+## Volumes, 0..1 (0 = off): the music, sound effects and voices.
+var music_volume := 1.0
+var sfx_volume := 1.0
+var voice_volume := 1.0
+## Colour-blind help: a ✕ on red attacks.
+var colorblind := false
 ## Best stars per finished level (level number -> 1..3).
 var level_stars := {}
 ## Default name: two word indexes into Profile.ADJECTIVES / Profile.NOUNS ("Brave Otter").
@@ -41,7 +47,7 @@ var avatar := 0
 ## spent. The spendable balance is total_drops - spent, so spending never lowers the
 ## lifetime total the leaderboards use.
 var owned: Array = []
-var equipped := {"inky": "", "ribbon": "", "track": ""}
+var equipped := {"inky": "", "ribbon": "", "track": "", "brush": ""}
 var spent := 0
 ## VIP (the Google Play subscription, kept up to date by Store): double ink to spend and
 ## a golden profile. bonus_drops is the extra ink VIP has earned (wallet only; the
@@ -54,6 +60,8 @@ var goals := {}
 var save_owner := ""
 ## Failures in this app session only (not saved). Used by the narrator.
 var session_fails := 0
+## Admin (tester) mode, see Admin. Kept on this device only, never sent to the cloud.
+var admin := false
 
 var _cfg := ConfigFile.new()
 
@@ -69,6 +77,10 @@ func _ready() -> void:
 		narrator = bool(_cfg.get_value("settings", "narrator", true))
 		music = bool(_cfg.get_value("settings", "music", true))
 		sound = bool(_cfg.get_value("settings", "sound", true))
+		music_volume = float(_cfg.get_value("settings", "music_volume", 1.0 if music else 0.0))
+		sfx_volume = float(_cfg.get_value("settings", "sfx_volume", 1.0 if sound else 0.0))
+		voice_volume = float(_cfg.get_value("settings", "voice_volume", 1.0 if sound else 0.0))
+		colorblind = bool(_cfg.get_value("settings", "colorblind", false))
 		name_a = int(_cfg.get_value("profile", "name_a", -1))
 		name_b = int(_cfg.get_value("profile", "name_b", -1))
 		avatar = int(_cfg.get_value("profile", "avatar", 0))
@@ -87,6 +99,7 @@ func _ready() -> void:
 		vip = bool(_cfg.get_value("shop", "vip", false))
 		bonus_drops = int(_cfg.get_value("shop", "bonus_drops", 0))
 		goals = _cfg.get_value("goals", "data", {})
+		admin = bool(_cfg.get_value("dev", "admin", false))
 	if equipped.ribbon == "":
 		# Saves from before the shop: keep the scarf color picked in the old style menu.
 		equipped.ribbon = Shop.OLD_SCARVES[clampi(scarf, 0, Shop.OLD_SCARVES.size() - 1)]
@@ -114,6 +127,8 @@ func submit_run(meters: int, drops: int) -> bool:
 
 ## Highest level the player may start (one past their best finished level).
 func unlocked_level() -> int:
+	if admin:
+		return Levels.COUNT
 	var top := 0
 	for k in level_stars:
 		top = maxi(top, int(k))
@@ -158,7 +173,15 @@ func scarf_color() -> Color:
 
 ## Ink drops the player can spend (VIP's extra ink included).
 func ink_balance() -> int:
+	if admin:
+		return 999999
 	return maxi(0, total_drops + bonus_drops - spent)
+
+
+## Admin mode on or off (see Admin). Changes nothing else in the save.
+func set_admin(on: bool) -> void:
+	admin = on
+	_write()
 
 
 ## VIP doubles the ink drops picked up (the extra goes to the wallet).
@@ -195,13 +218,22 @@ func grant(id: String, wear := true) -> void:
 
 
 func owns(id: String) -> bool:
+	if admin and not Shop.item(id).is_empty():
+		return true
+	var page := Shop.sticker_page(id)
+	if page >= 0:
+		return Stickers.page_done(page)
+	var earn := Shop.earned_by(id)
+	if earn != "":
+		# Earned by beating that boss on Nightmare.
+		return bool((goals.get("duels", {}) as Dictionary).get(Bosses.done_key(earn, "nightmare"), false))
 	return id in owned or (int(Shop.item(id).get("price", -1)) == 0 and not Shop.is_money(id))
 
 
 ## Buys an item with ink drops and puts it on. False if it can't be bought.
 func buy(id: String) -> bool:
 	var it := Shop.item(id)
-	if it.is_empty() or owns(id) or Shop.is_money(id) or ink_balance() < int(it.price):
+	if it.is_empty() or owns(id) or Shop.is_money(id) or int(it.price) < 0 or ink_balance() < int(it.price):
 		return false
 	spent += int(it.price)
 	owned.append(id)
@@ -228,7 +260,7 @@ func _reset_shop() -> void:
 	spent = 0
 	bonus_drops = 0
 	goals = {}
-	equipped = {"inky": "", "ribbon": "", "track": ""}
+	equipped = {"inky": "", "ribbon": "", "track": "", "brush": ""}
 
 
 func set_scarf(index: int) -> void:
@@ -253,6 +285,32 @@ func set_sound(on: bool) -> void:
 
 func set_music(on: bool) -> void:
 	music = on
+	_write()
+
+
+## One of the volume sliders moved ("music", "sfx" or "voice"); 0 turns it off.
+func set_volume(which: String, v: float) -> void:
+	v = clampf(v, 0.0, 1.0)
+	match which:
+		"music":
+			var was := music
+			music_volume = v
+			music = v > 0.0
+			if music != was:
+				Music.refresh()
+			else:
+				Music.volumes_changed()
+		"sfx":
+			sfx_volume = v
+			sound = v > 0.0 or voice_volume > 0.0
+		"voice":
+			voice_volume = v
+			sound = v > 0.0 or sfx_volume > 0.0
+	_write()
+
+
+func set_colorblind(on: bool) -> void:
+	colorblind = on
 	_write()
 
 
@@ -319,6 +377,37 @@ func reset_tutorial() -> void:
 func vibrate(ms: int) -> void:
 	if vibration:
 		Input.vibrate_handheld(ms)
+
+
+## Fight haptics: each kind is a pattern of pulses [ms, strength 0..1, pause after ms], so a
+## parry is a crisp tick, a hit a heavy thump, and the final blow a rumble that builds.
+const BUZZ := {
+	"tap": [[10, 0.2, 0]],
+	"parry": [[22, 0.45, 0]],
+	"perfect": [[28, 0.85, 45], [18, 0.5, 0]],
+	"thud": [[35, 0.6, 0]],
+	"hit": [[90, 1.0, 50], [45, 0.55, 0]],
+	"heavy": [[55, 1.0, 30], [120, 0.7, 0]],
+	"phase": [[120, 0.7, 90], [160, 1.0, 0]],
+	"finale_build": [[25, 0.15, 70], [25, 0.25, 70], [30, 0.35, 65], [30, 0.45, 60], [35, 0.55, 55], [35, 0.65, 50],
+		[40, 0.75, 45], [45, 0.85, 0]],
+	"finale_cut": [[200, 1.0, 0]],
+	"finale_break": [[260, 1.0, 90], [160, 0.75, 90], [320, 0.5, 0]],
+}
+
+
+func buzz(kind: String) -> void:
+	if not vibration or not BUZZ.has(kind):
+		return
+	var at := 0.0
+	for step in BUZZ[kind]:
+		var ms := int(step[0])
+		var amp := float(step[1])
+		if at <= 0.0:
+			Input.vibrate_handheld(ms, amp)
+		else:
+			get_tree().create_timer(at, true, false, true).timeout.connect(func() -> void: Input.vibrate_handheld(ms, amp))
+		at += (ms + int(step[2])) / 1000.0
 
 
 ## Progress that follows the player between devices.
@@ -432,6 +521,10 @@ func _write() -> void:
 	_cfg.set_value("settings", "narrator", narrator)
 	_cfg.set_value("settings", "music", music)
 	_cfg.set_value("settings", "sound", sound)
+	_cfg.set_value("settings", "music_volume", music_volume)
+	_cfg.set_value("settings", "sfx_volume", sfx_volume)
+	_cfg.set_value("settings", "voice_volume", voice_volume)
+	_cfg.set_value("settings", "colorblind", colorblind)
 	_cfg.set_value("levels", "stars", level_stars)
 	_cfg.set_value("profile", "name_a", name_a)
 	_cfg.set_value("profile", "name_b", name_b)
@@ -445,6 +538,7 @@ func _write() -> void:
 	_cfg.set_value("shop", "spent", spent)
 	_cfg.set_value("shop", "vip", vip)
 	_cfg.set_value("shop", "bonus_drops", bonus_drops)
+	_cfg.set_value("dev", "admin", admin)
 	_cfg.set_value("goals", "data", goals)
 	_cfg.save(PATH)
 	changed.emit()

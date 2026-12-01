@@ -6,8 +6,8 @@ extends RefCounted
 ## An item's look is either one color, or a flowing palette ("rainbow", "lava", "galaxy")
 ## that moves over time and along the track.
 
-const CATEGORIES := ["inky", "ribbon", "track"]
-const TITLES := {"inky": "INKY", "ribbon": "RIBBON", "track": "TRACK"}
+const CATEGORIES := ["inky", "ribbon", "track", "brush"]
+const TITLES := {"inky": "INKY", "ribbon": "RIBBON", "track": "TRACK", "brush": "BLADE"}
 
 const PALETTES := {
 	"rainbow": [Color("#ff4d4d"), Color("#ffa53d"), Color("#ffe14d"), Color("#4dd96b"), Color("#4da6ff"), Color("#9b5cff")],
@@ -34,6 +34,10 @@ const ITEMS := {
 		{"id": "inky_gold", "name": "Golden", "look": "gold", "price": 1200},
 		{"id": "inky_galaxy", "name": "Galaxy", "look": "galaxy", "price": 2000},
 		{"id": "inky_rainbow", "name": "Rainbow", "look": "rainbow", "price": 2500},
+		{"id": "inky_sandstone", "name": "Sandstone", "look": "#e0a96a", "price": -1, "sticker": 1},
+		{"id": "inky_ember", "name": "Ember", "look": "#d9442a", "price": -1, "sticker": 4},
+		{"id": "inky_ghostly", "name": "Ghostly", "look": "#cfd8ff", "price": -1, "sticker": 6},
+		{"id": "inky_stardust", "name": "Stardust", "look": "#b07cff", "price": -1, "sticker": 9},
 	],
 	"ribbon": [
 		{"id": "ribbon_orange", "name": "Sunset", "look": "#ff6a3d", "price": 0},
@@ -49,6 +53,9 @@ const ITEMS := {
 		{"id": "ribbon_gold", "name": "Gold", "look": "gold", "price": 800},
 		{"id": "ribbon_lava", "name": "Lava", "look": "lava", "price": 1400},
 		{"id": "ribbon_rainbow", "name": "Rainbow", "look": "rainbow", "price": 1800},
+		{"id": "ribbon_icicle", "name": "Icicle", "look": "#9fe3ff", "price": -1, "sticker": 2},
+		{"id": "ribbon_cottoncandy", "name": "Cotton Candy", "look": "#ffb3d9", "price": -1, "sticker": 5},
+		{"id": "ribbon_thunder", "name": "Thunder", "look": "#5a6f9a", "price": -1, "sticker": 8},
 	],
 	"track": [
 		{"id": "track_blue", "name": "Classic Ink", "look": "#2f6fe4", "price": 0},
@@ -64,6 +71,16 @@ const ITEMS := {
 		{"id": "track_lava", "name": "Lava", "look": "lava", "price": 1500},
 		{"id": "track_galaxy", "name": "Galaxy", "look": "galaxy", "price": 1800},
 		{"id": "track_rainbow", "name": "Rainbow", "look": "rainbow", "price": 2000},
+		{"id": "track_clover", "name": "Clover", "look": "#3fae5a", "price": -1, "sticker": 0},
+		{"id": "track_coral", "name": "Coral", "look": "#ff7f6e", "price": -1, "sticker": 3},
+		{"id": "track_brass", "name": "Brass", "look": "#c9a23a", "price": -1, "sticker": 7},
+	],
+	# Inky's blade in boss fights. Not for sale: each is earned by beating a boss on
+	# Nightmare ("earn" is the boss; price -1 means it can't be bought).
+	"brush": [
+		{"id": "brush_ink", "name": "Ink Blade", "look": "#2f6fe4", "price": 0},
+		{"id": "brush_frost", "name": "Frost Blade", "look": "#7fd6ff", "price": -1, "earn": "ice"},
+		{"id": "brush_ember", "name": "Ember Blade", "look": "#ff7a2e", "price": -1, "earn": "fire"},
 	],
 }
 
@@ -124,6 +141,110 @@ static func color(id: String, phase := 0.0) -> Color:
 	var f := fposmod(phase, 1.0) * pal.size()
 	var i := int(f)
 	return (pal[i] as Color).lerp(pal[(i + 1) % pal.size()], smoothstep(0.0, 1.0, f - i))
+
+
+## The sticker-book page (world) whose completion earns this item, or -1.
+static func sticker_page(id: String) -> int:
+	return int(item(id).get("sticker", -1))
+
+
+## The boss whose Nightmare win earns this item ("" if it's bought or free).
+static func earned_by(id: String) -> String:
+	return String(item(id).get("earn", ""))
+
+
+## The blade earned by beating this boss on Nightmare ("" if none).
+static func brush_for_boss(boss_id: String) -> String:
+	for it in ITEMS.brush:
+		if String(it.get("earn", "")) == boss_id:
+			return String(it.id)
+	return ""
+
+
+## The color a blade's swing leaves behind (and its glow on a perfect parry).
+static func brush_glow(id: String) -> Color:
+	match id:
+		"brush_frost":
+			return Color(0.55, 0.9, 1.0)
+		"brush_ember":
+			return Color(1.0, 0.5, 0.15)
+	return Color(1.0, 0.85, 0.35)
+
+
+## Draws one of Inky's blades: a shaft held at pivot, pointing along ang, sc times life size.
+## Ink: a leaf of dark ink on a wooden brush. Frost: a jagged ice crystal on a pale shaft,
+## glinting. Ember: a blackened blade with a glowing molten edge and a flame at its tip.
+static func draw_brush(ci: CanvasItem, pivot: Vector2, ang: float, sc: float, id: String, t: float, glow := false) -> void:
+	var d := Vector2.from_angle(ang)
+	var n := d.orthogonal()
+	var grip := pivot - d * 8.0 * sc
+	var band := pivot + d * 18.0 * sc
+	var tip := pivot + d * 66.0 * sc
+	var base := band + d * 3.0 * sc
+	var shaft := Color("#9a5a2e")
+	var shaft_o := Color(0.25, 0.12, 0.06)
+	var ring := Color("#ffc93c")
+	var fill := Color(0.08, 0.1, 0.3)
+	var edge := Color(0.35, 0.55, 1.0, 0.8)
+	var line := Color(0.04, 0.04, 0.12)
+	var blade := PackedVector2Array([base - n * 7.0 * sc, base + d * 20.0 * sc - n * 8.0 * sc, tip,
+		base + d * 20.0 * sc + n * 6.0 * sc, base + n * 6.0 * sc])
+	match id:
+		"brush_frost":
+			shaft = Color("#d8ecfa")
+			shaft_o = Color("#2b4a6b")
+			ring = Color("#eef7ff")
+			fill = Color("#bfeaff")
+			edge = Color(1, 1, 1, 0.95)
+			line = Color("#2b4a6b")
+			# Jagged, like a shard of ice.
+			blade = PackedVector2Array([base - n * 7.0 * sc, base + d * 10.0 * sc - n * 11.0 * sc, base + d * 18.0 * sc - n * 6.0 * sc,
+				base + d * 30.0 * sc - n * 10.0 * sc, tip + d * 4.0 * sc, base + d * 34.0 * sc + n * 8.0 * sc,
+				base + d * 22.0 * sc + n * 5.0 * sc, base + d * 12.0 * sc + n * 10.0 * sc, base + n * 6.0 * sc])
+			UiKit.draw_glow(ci, base.lerp(tip, 0.5), 34.0 * sc, Color(0.6, 0.9, 1.0, 0.35))
+		"brush_ember":
+			shaft = Color("#3a2420")
+			shaft_o = Color(0.08, 0.03, 0.03)
+			fill = Color("#3a0d08")
+			edge = Color(1.0, 0.55 + 0.25 * sin(t * 8.0), 0.15, 1.0)
+			line = Color(0.1, 0.02, 0.02)
+			blade = PackedVector2Array([base - n * 8.0 * sc, base + d * 24.0 * sc - n * 9.0 * sc, tip + d * 2.0 * sc,
+				base + d * 26.0 * sc + n * 5.0 * sc, base + d * 12.0 * sc + n * 8.0 * sc, base + n * 6.0 * sc])
+			UiKit.draw_glow(ci, base.lerp(tip, 0.6), 36.0 * sc, Color(1.0, 0.45, 0.1, 0.4 + 0.1 * sin(t * 6.0)))
+	if glow:
+		UiKit.draw_glow(ci, base.lerp(tip, 0.5), 50.0 * sc, Color(brush_glow(id), 0.8))
+	# Shaft and band.
+	ci.draw_line(grip, band, shaft_o, 9.0 * sc, true)
+	ci.draw_line(grip, band, shaft, 5.0 * sc, true)
+	ci.draw_line(band - n * 6.0 * sc, band + n * 6.0 * sc, shaft_o, 9.0 * sc, true)
+	ci.draw_line(band - n * 5.0 * sc, band + n * 5.0 * sc, ring, 5.0 * sc, true)
+	ci.draw_colored_polygon(blade, fill)
+	match id:
+		"brush_frost":
+			# Facets and a glint running up the edge.
+			ci.draw_colored_polygon(PackedVector2Array([base, base + d * 30.0 * sc - n * 6.0 * sc, tip]), Color("#8fd8ff"))
+			var g := fposmod(t * 0.7, 1.0)
+			ci.draw_circle(base.lerp(tip, g), 3.0 * sc, Color(1, 1, 1, 1.0 - g))
+			var star := tip + d * 2.0 * sc
+			var sl := (5.0 + 3.0 * sin(t * 5.0)) * sc
+			ci.draw_line(star - d * sl, star + d * sl, Color.WHITE, 2.0, true)
+			ci.draw_line(star - n * sl, star + n * sl, Color.WHITE, 2.0, true)
+		"brush_ember":
+			# A molten edge and a flame dancing off the tip.
+			ci.draw_line(blade[1], blade[2], edge, 3.5 * sc, true)
+			ci.draw_line(blade[2], blade[3], edge, 3.0 * sc, true)
+			var fl := tip + d * 2.0 * sc
+			var up := Vector2.UP.lerp(d, 0.3).normalized()
+			var fh := (16.0 + 5.0 * sin(t * 13.0)) * sc
+			ci.draw_colored_polygon(PackedVector2Array([fl - up.orthogonal() * 5.0 * sc, fl + up * fh, fl + up.orthogonal() * 5.0 * sc]),
+				Color(1.0, 0.45, 0.1, 0.9))
+			ci.draw_colored_polygon(PackedVector2Array([fl - up.orthogonal() * 2.5 * sc, fl + up * fh * 0.6, fl + up.orthogonal() * 2.5 * sc]),
+				Color(1.0, 0.85, 0.35))
+		_:
+			ci.draw_line(base + d * 4.0 * sc, tip - d * 6.0 * sc, edge, 2.5 * sc, true)
+	var o := blade.duplicate()
+	o.append(blade[0])
+	ci.draw_polyline(o, line, 2.0, true)
 
 
 ## Outline / shadow shade of a color (light colors get a stronger darkening).

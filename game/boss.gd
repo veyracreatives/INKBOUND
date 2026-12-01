@@ -292,6 +292,51 @@ func _draw_projectile(at: Vector2, spin: float, col: Color, s: float) -> void:
 			draw_circle(at, 30.0 * s, Color(1.0, 0.45, 0.1, 0.25))
 			draw_circle(at, 20.0 * s, Color(1.0, 0.55, 0.15))
 			draw_circle(at, 11.0 * s, Color(1.0, 0.92, 0.5))
+		"gumball":
+			draw_circle(at, 22.0 * s, Color("#2a2350"))
+			draw_circle(at, 18.0 * s, col)
+			draw_arc(at, 11.0 * s, spin, spin + PI, 12, Color.WHITE, 5.0 * s, true)
+			draw_circle(at + Vector2(-6, -6) * s, 4.5 * s, Color(1, 1, 1, 0.8))
+		"pumpkin":
+			draw_circle(at, 22.0 * s, Color("#2a2350"))
+			draw_set_transform(at, spin * 0.3, Vector2(1.15 * s, 0.95 * s))
+			draw_circle(Vector2.ZERO, 18.0, col)
+			draw_arc(Vector2(-6, 0), 13.0, -1.2, 1.2, 8, Color("#c9561a"), 2.5, true)
+			draw_arc(Vector2(6, 0), 13.0, PI - 1.2, PI + 1.2, 8, Color("#c9561a"), 2.5, true)
+			draw_colored_polygon(PackedVector2Array([Vector2(-9, -4), Vector2(-3, -4), Vector2(-6, -10)]), Color("#2a2350"))
+			draw_colored_polygon(PackedVector2Array([Vector2(3, -4), Vector2(9, -4), Vector2(6, -10)]), Color("#2a2350"))
+			draw_line(Vector2(-8, 6), Vector2(8, 6), Color("#2a2350"), 3.0)
+			draw_rect(Rect2(-2, -24, 4, 7), Color("#4a7a2a"))
+			draw_set_transform(Vector2.ZERO)
+		"cog":
+			var cpts := PackedVector2Array()
+			for k in 32:
+				var ca := spin * 2.0 + TAU * k / 32.0
+				cpts.append(at + Vector2.from_angle(ca) * (22.0 if (k % 4) < 2 else 16.0) * s)
+			draw_colored_polygon(cpts, Color("#2a2350"))
+			draw_circle(at, 15.0 * s, col)
+			draw_circle(at, 6.0 * s, Color("#2a2350"))
+		"bolt":
+			draw_set_transform(at, spin * 0.2, Vector2(s, s))
+			var bz := PackedVector2Array([Vector2(4, -28), Vector2(-12, 2), Vector2(0, 2), Vector2(-6, 28), Vector2(14, -6),
+				Vector2(2, -6), Vector2(10, -28)])
+			draw_colored_polygon(bz, Color("#2a2350"))
+			var bz2 := PackedVector2Array()
+			for q in bz:
+				bz2.append(q * 0.78)
+			draw_colored_polygon(bz2, col)
+			draw_set_transform(Vector2.ZERO)
+		"star":
+			var sp := PackedVector2Array()
+			for k in 10:
+				var sa := spin + TAU * k / 10.0 - PI * 0.5
+				sp.append(at + Vector2.from_angle(sa) * (24.0 if k % 2 == 0 else 11.0) * s)
+			draw_circle(at, 30.0 * s, Color(1.0, 0.9, 0.4, 0.25))
+			draw_colored_polygon(sp, Color("#2a2350"))
+			var sp2 := PackedVector2Array()
+			for q in sp:
+				sp2.append(at + (q - at) * 0.8)
+			draw_colored_polygon(sp2, col)
 		_:
 			var pts := PackedVector2Array()
 			for k in 7:

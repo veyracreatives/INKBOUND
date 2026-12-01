@@ -71,7 +71,23 @@ static func daily_id() -> String:
 
 
 static func daily_seed() -> int:
-	return int(daily_id()) * 7919 + 13
+	return (int(daily_id()) * 7919 + 13) & 0x7FFFFFFF
+
+
+## Each day's run has a twist (index into TWISTS, never 0 for the daily).
+const TWISTS := [
+	{"id": "", "name": "CLASSIC", "text": "A regular endless run."},
+	{"id": "forks", "name": "FORK FRENZY", "text": "Paths split all the time. Pick wisely!"},
+	{"id": "bridges", "name": "TILE TIME", "text": "Piano-tile bridges everywhere!"},
+	{"id": "critters", "name": "CRITTER DAY", "text": "Lots of lost critters to rescue!"},
+	{"id": "rivals", "name": "RIVAL RUSH", "text": "A rival boss every 500 m!"},
+	{"id": "wobbly", "name": "WOBBLY ISLANDS", "text": "Crumbling and sliding islands galore!"},
+	{"id": "mix", "name": "HAZARD MIX", "text": "Every world's hazards, right from the start!"},
+]
+
+
+static func daily_twist() -> int:
+	return 1 + (daily_seed() / 7) % (TWISTS.size() - 1)
 
 
 ## Seconds until the next local midnight (missions and the daily reward reset then).

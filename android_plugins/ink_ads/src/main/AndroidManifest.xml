@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Registers the plugin with Godot; the game reaches it as Engine.get_singleton("InkAds"). -->
+        <meta-data
+            android:name="org.godotengine.plugin.v2.InkAds"
+            android:value="com.veyra.inkbound.ads.InkAds" />
+        <!-- The AdMob app ID. This is GOOGLE'S TEST app ID: replace it with the game's own ID
+             from the AdMob console (and the ad unit in InkAds.java) before release. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
+    </application>
+</manifest>

@@ -28,6 +28,7 @@ CAST = {
     "ice": ("N2lVS1w4EtoT3dr4eOWO", 0.0),        # Callum: husky trickster (made icy in game)
     "blots": ("IKne3meq5aSn9XLyUdCD", 0.0),      # Charlie: loud bullies
     "announcer": ("pNInz6obpgDQGcFmaJgB", 0.0),  # Adam: big fight announcer
+    "fire": ("pFZP5JQG7iQjIQuC4Bku", 0.0),       # Lily: velvety - a wicked witch (fiery echo in game)
 }
 
 LINES = {
@@ -86,9 +87,47 @@ LINES = {
     "ice_sword_back_1": ("ice", "[furious] You DARE?!"),
     "ice_rage_0": ("ice", "[roaring, furious] ENOUGH! [shouting] Now you face my FURY!"),
     "ice_absolute_0": ("ice", "[slowly, booming] ABSOLUTE... [shouting] ZERO!"),
+    "ice_revive_0": ("ice", "[mocking laugh] An ad won't save you twice!"),
+    "ice_revive_1": ("ice", "[sneering] Back from your little break? [cold laugh] How brave."),
+    "ice_revive_2": ("ice", "[menacing] Even a second chance freezes, little drop!"),
     "ice_stunned_0": ("ice", "[gasping, weak] Impossible... my power...!"),
     "ice_won_nightmare_0": ("ice", "[triumphant, booming] Kneel before the eternal WINTER!"),
     "ice_lost_nightmare_0": ("ice", "[desperate, fading] No... the ice... is cracking...!"),
+    # ---- Pyra, the Ember Witch
+    "fire_start_0": ("fire", "[cackles wickedly] Well, well... a little drop of ink! [sly] Come closer, dearie... and BURN!"),
+    "fire_start_1": ("fire", "[purring, amused] Ooh, a visitor! [cackles] Let's turn up the heat!"),
+    "fire_hit_0": ("fire", "[cackles] Too hot to handle?"),
+    "fire_hit_1": ("fire", "[mocking] Sizzle sizzle, little drop!"),
+    "fire_hit_2": ("fire", "[delighted laugh] Toasty!"),
+    "fire_hit_3": ("fire", "[sly] Careful... you're steaming!"),
+    "fire_parried_0": ("fire", "[shocked gasp] How DARE you!"),
+    "fire_parried_1": ("fire", "[annoyed hiss] Insolent drip!"),
+    "fire_parried_2": ("fire", "[irritated] Lucky splash..."),
+    "fire_sword_0": ("fire", "[menacing whisper] Come here, dearie..."),
+    "fire_sword_1": ("fire", "[shouting with glee] Taste my blade!"),
+    "fire_sword_back_0": ("fire", "[outraged shriek] Ahh! My beautiful blade!"),
+    "fire_sword_back_1": ("fire", "[furious] You... little... BLOT!"),
+    "fire_airstrike_0": ("fire", "[shouting, gleeful] Fire from the sky!"),
+    "fire_firestorm_0": ("fire", "[cackling wildly] FIRESTORM!"),
+    "fire_phase_0": ("fire", "[furious, booming] ENOUGH! [shouting] Let it all BURN! INFERNO!"),
+    "fire_low_0": ("fire", "[desperate] No... my flames... are fading!"),
+    "fire_revive_0": ("fire", "[cackles] Back for another roasting?"),
+    "fire_revive_1": ("fire", "[sly] An ad won't put out MY fire, dearie!"),
+    "fire_revive_2": ("fire", "[mocking laugh] Oh, you came back! How deliciously foolish."),
+    "fire_won_0": ("fire", "[triumphant cackle] Another drop... gone up in smoke!"),
+    "fire_lost_0": ("fire", "[weakly, fading] My fire... burnt... out..."),
+    # Pyra on Nightmare
+    "fire_start_nightmare_0": ("fire", "[sing-song, menacing] Tick... tock... little drop. [cackles] Your time is UP!"),
+    "fire_clock_0": ("fire", "[whispering, sly] Tick... tock..."),
+    "fire_clock_1": ("fire", "[gleeful] The clock strikes YOU!"),
+    "fire_midnight_0": ("fire", "[shouting, triumphant] MIDNIGHT!"),
+    "fire_wall_0": ("fire", "[cackling] Walls of fire, dearie! Find the gap!"),
+    "fire_dragon_0": ("fire", "[furious, booming] ENOUGH! [shouting] Rise, my pet... IGNIS! BURN THEM ALL!"),
+    "fire_pet_0": ("fire", "[delighted] Isn't he ADORABLE?"),
+    "fire_pet_1": ("fire", "[gleeful cackle] Get them, Ignis!"),
+    "fire_revive_nightmare_0": ("fire", "[mocking] Back again? [sly] The clock is still ticking, dearie!"),
+    "fire_won_nightmare_0": ("fire", "[slow, triumphant] Midnight... has come for you."),
+    "fire_lost_nightmare_0": ("fire", "[weak, fading] No... my pet... my flame... gone..."),
     # ---- The announcer
     "ann_fight": ("announcer", "[shouting] FIGHT!"),
     "ann_victory": ("announcer", "[shouting] VICTORY!"),

@@ -46,6 +46,7 @@ func _run_all() -> void:
 	_test_levels()
 	_test_no_drawing_after_finish()
 	_test_power_ups()
+	_test_continue()
 	if failures.is_empty():
 		print("RESULT: PASS")
 		quit(0)
@@ -74,6 +75,36 @@ func _test_no_input() -> void:
 		failures.append("doing nothing should fall off the first island after 3-6 s")
 
 
+## Endless continues: falling offers a continue; after one Inky flies on, shielded, and
+## survives a few seconds with no input; after the third, no more are offered.
+func _test_continue() -> void:
+	_start(1)
+	var t := 0.0
+	while main.state != main.State.OFFER and t < 30.0:
+		main.tick(DT)
+		t += DT
+	var offered: bool = main.state == main.State.OFFER
+	main.continue_run()
+	var alive := 0.0
+	while main.is_playing() and alive < 4.0:
+		main.tick(DT)
+		alive += DT
+	print("continue: offered %s, then alive %.1fs (flying %s, shield %.1fs left)" % [
+		"yes" if offered else "no", alive, "yes" if main.flying else "no", main.revive_t])
+	if not offered or alive < 4.0:
+		failures.append("a fall in endless should offer a continue, and the continue should keep Inky safe")
+	main.continues_used = main.MAX_CONTINUES
+	main.revive_t = 0.0
+	main.invuln = 0.0
+	t = 0.0
+	while main.is_active() and main.state != main.State.OFFER and t < 40.0:
+		main.tick(DT)
+		t += DT
+	if main.state == main.State.OFFER:
+		failures.append("no continue should be offered after the last one")
+	print("after 3 continues: %s" % ("offered again (wrong)" if main.state == main.State.OFFER else "no offer"))
+
+
 func _test_connect_and_redraw() -> void:
 	_start(2)
 	var track: Track = main.track
@@ -88,7 +119,7 @@ func _test_connect_and_redraw() -> void:
 	main.end_stroke()
 	var len_after_draw := track.length()
 	var ink_after_draw: float = main.ink
-	if ink_after_draw > Tuning.INK_MAX - 100.0:
+	if ink_after_draw > main.ink_max() - 100.0:
 		failures.append("drawing should spend ink")
 	# Touch the middle of that ink: it is cut there and the rest refunded.
 	main.begin_stroke(end + Vector2(-60, 0))
@@ -108,7 +139,9 @@ func _test_connect_and_redraw() -> void:
 
 
 func _test_levels() -> void:
-	for lvl in [1, 5, 9]:
+	# 1/5/9: the first world. 51-99: the later worlds with their own hazards (candy, haunted,
+	# clockwork, storm, galaxy), early and late in each.
+	for lvl in [1, 5, 9, 51, 58, 61, 68, 71, 78, 81, 88, 91, 98]:
 		var wins := 0
 		for s in [101, 202, 303]:
 			if _bot_run(s + lvl, true, lvl)["won"]:
@@ -230,6 +263,19 @@ func _bot_run(seed_value: int, use_drops: bool, lvl: int = 0) -> Dictionary:
 	var last_plan := PackedVector2Array()
 	while main.is_active() and t < 300.0:
 		var track: Track = main.track
+		# Tile bridges: tap the lit tile of the next row when Inky gets near it.
+		var br: Dictionary = main.current_bridge()
+		if not br.is_empty():
+			var bi := int(br.next)
+			if bi < br.rows.size():
+				var row: Dictionary = br.rows[bi]
+				if main.inky.position.y - float(row.pos.y) < 360.0:
+					main.begin_stroke(Vector2(WorldGen.TILE_X[int(row.lane)], float(row.pos.y)))
+					main.end_stroke()
+			plan = PackedVector2Array()
+			main.tick(DT)
+			t += DT
+			continue
 		if plan.is_empty() and not main.drawing:
 			var remaining: float = track.length() - main.inky_d
 			if remaining < 560.0:
@@ -295,13 +341,13 @@ func _plan(use_drops: bool) -> PackedVector2Array:
 	var way: Array[Vector2] = []
 	var gen: WorldGen = main.gen
 	for hz in gen.hazards:
-		if hz.pos.y > a.y or hz.pos.y < b.y:
+		if hz.center().y > a.y or hz.center().y < b.y:
 			continue
 		if hz.type == Hazard.Type.PLANE:
 			continue
-		if hz.type == Hazard.Type.BLOT or hz.type == Hazard.Type.SPINNER:
-			# Drifting blots and spinners: keep clear of everywhere they can reach.
-			var c := hz.home if hz.move != Vector2.ZERO or hz.type == Hazard.Type.SPINNER else hz.pos
+		if hz.type != Hazard.Type.ERASER:
+			# Blots, spinners and the world hazards: keep clear of everywhere they can reach.
+			var c := hz.center()
 			var rad := hz.danger_radius()
 			var q := Geometry2D.get_closest_point_to_segment(c, a, b)
 			if q.distance_to(c) < rad * 1.35 + 45.0:

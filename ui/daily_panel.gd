@@ -6,6 +6,7 @@ extends Control
 signal closed
 signal play_daily
 signal open_board
+signal admin_changed
 
 var card: PanelContainer
 var wallet: ShopPanel.WalletPill
@@ -14,6 +15,10 @@ var claim_btn: Button
 var mission_box: VBoxContainer
 var best_label: Label
 var reset_label: Label
+var code_edit: LineEdit
+var code_note: Label
+var redeem_edit: LineEdit
+var redeem_note: Label
 
 
 func _ready() -> void:
@@ -98,7 +103,9 @@ func _ready() -> void:
 	var rv := VBoxContainer.new()
 	rv.add_theme_constant_override("separation", 10)
 	run.add_child(rv)
-	var about := _label("One endless world, the same for everyone today. How far can you get?", 26, UiKit.INK_DARK)
+	var tw: Dictionary = Goals.TWISTS[Goals.daily_twist()]
+	var about := _label("Today: %s! %s The same run for everyone. How far can you get?" % [String(tw.name), String(tw.text)],
+		26, UiKit.INK_DARK)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rv.add_child(about)
 	best_label = _label("", 30, UiKit.INK_DARK)
@@ -115,9 +122,87 @@ func _ready() -> void:
 	board.custom_minimum_size = Vector2(230, 96)
 	board.pressed.connect(func() -> void: open_board.emit())
 	row.add_child(board)
+	# A friend's challenge code.
+	var ch := PanelContainer.new()
+	ch.add_theme_stylebox_override("panel", rs.duplicate())
+	v.add_child(ch)
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 10)
+	ch.add_child(cv)
+	cv.add_child(_label("FRIEND CHALLENGE", 32, UiKit.INK_DARK))
+	var cabout := _label("Got a code from a friend? Play their exact run and beat their distance!", 24, UiKit.MUTED)
+	cabout.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cv.add_child(cabout)
+	var crow := HBoxContainer.new()
+	crow.add_theme_constant_override("separation", 12)
+	cv.add_child(crow)
+	code_edit = LineEdit.new()
+	code_edit.placeholder_text = "XXXX-XXXX-XXXX"
+	code_edit.max_length = 16
+	code_edit.custom_minimum_size = Vector2(0, 86)
+	code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code_edit.add_theme_font_override("font", UiKit.font(900))
+	code_edit.add_theme_font_size_override("font_size", 34)
+	code_edit.text_submitted.connect(func(_t: String) -> void: _try_code())
+	crow.add_child(code_edit)
+	var go := UiKit.primary_button("PLAY", 36)
+	go.custom_minimum_size = Vector2(170, 86)
+	go.pressed.connect(_try_code)
+	crow.add_child(go)
+	code_note = _label("", 24, Color("#c0392b"))
+	cv.add_child(code_note)
+	# Redeem a code (the tester code turns on admin mode).
+	var rd := PanelContainer.new()
+	rd.add_theme_stylebox_override("panel", rs.duplicate())
+	v.add_child(rd)
+	var rv2 := VBoxContainer.new()
+	rv2.add_theme_constant_override("separation", 10)
+	rd.add_child(rv2)
+	rv2.add_child(_label("REDEEM CODE", 32, UiKit.INK_DARK))
+	var rrow := HBoxContainer.new()
+	rrow.add_theme_constant_override("separation", 12)
+	rv2.add_child(rrow)
+	redeem_edit = LineEdit.new()
+	redeem_edit.placeholder_text = "Paste a code"
+	redeem_edit.custom_minimum_size = Vector2(0, 86)
+	redeem_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	redeem_edit.add_theme_font_override("font", UiKit.font(800))
+	redeem_edit.add_theme_font_size_override("font_size", 26)
+	redeem_edit.text_submitted.connect(func(_t: String) -> void: _try_redeem())
+	rrow.add_child(redeem_edit)
+	var rgo := UiKit.primary_button("REDEEM", 32)
+	rgo.custom_minimum_size = Vector2(190, 86)
+	rgo.pressed.connect(_try_redeem)
+	rrow.add_child(rgo)
+	redeem_note = _label("", 24, Color("#c0392b"))
+	redeem_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rv2.add_child(redeem_note)
 	Goals.changed.connect(func() -> void:
 		if visible:
 			_refresh())
+
+
+func _try_redeem() -> void:
+	if Admin.redeem(redeem_edit.text):
+		redeem_edit.text = ""
+		redeem_note.text = "Admin mode is ON! Turn it off any time from the home screen."
+		redeem_note.add_theme_color_override("font_color", Color("#2e9e5b"))
+		Music.sfx("unlock_fanfare", 1.0, -3.0)
+		Save.vibrate(60)
+		admin_changed.emit()
+	else:
+		redeem_note.text = "That code didn't work."
+		redeem_note.add_theme_color_override("font_color", Color("#c0392b"))
+		Music.sfx("ink_empty", 0.9)
+
+
+func _try_code() -> void:
+	var c := Challenge.decode(code_edit.text)
+	if c.is_empty():
+		code_note.text = "That code doesn't look right. Check it and try again!"
+		return
+	code_note.text = ""
+	Session.play_challenge(c)
 
 
 func open(safe_top := 0.0) -> void:
@@ -156,6 +241,7 @@ func _refresh() -> void:
 	var list := Goals.missions()
 	for i in list.size():
 		mission_box.add_child(_mission_row(i, list[i]))
+	UiKit.pass_touches(card)
 	var best := Goals.daily_best()
 	best_label.text = ("Your best today: %d m" % best) if best > 0 else "You haven't played today's run yet."
 

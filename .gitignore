@@ -15,3 +15,7 @@ export_credentials.cfg
 *.jks
 firebase-debug.log
 __pycache__/
+
+# Build stamp written by tools/build_apk.py
+build_info.gd
+build_info.gd.uid

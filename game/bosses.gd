@@ -12,6 +12,18 @@ extends RefCounted
 ##                      "laser", "quake" (ice spikes race along the ground), "hail" (icicles fall
 ##                      on the shadowed lanes)
 ##                    "volley" (three quick throws across the lanes)
+##                    fire: "fireball", "slash" (a fast low crescent of flame), "bats" (fire bats
+##                    that follow your lane, then lock on), "potion" (lobbed; smashes into a
+##                    burning patch), "airstrike" (meteors on the marked lanes; the ground keeps
+##                    burning), "pillar" (fire columns up the lanes), "firestorm" (meteors, then
+##                    pillars), "dash" (she summons a flaming sword, rushes at you down the path
+##                    and swings: parry it - perfect knocks her back staggered),
+##                    "clock" (Nightmare: a giant clock's sword-hand ticks lane to lane - stay out of
+##                    the lane it lands on next - then strikes MIDNIGHT: one sweep across the whole
+##                    screen to parry), "wall" (walls of fire rolling down the path with one gap)
+##   dragon       - in rage she summons Ignis, a dragon that attacks alongside her (fire breath
+##                  down a lane; fireballs - a perfect parry sends one back and makes him flinch)
+##   gusts        - false: no rage gusts;  music / rage_music - the tracks for the fight and its rage
 ##                    "snowball" (a giant snowball rolling down a lane), "barrage" (three of them)
 ##                    "sword" (a giant ice sword sweeping across EVERY lane: parry it - a perfect
 ##                    parry knocks it back into the boss), "double_sword" (one each way)
@@ -30,7 +42,10 @@ extends RefCounted
 ##                  combos, and gusts of wind shove Inky a lane (an arrow shows first)
 ##   ultimate     - at 15% health: ABSOLUTE ZERO - every lane freezes but one; survive it and
 ##                  the boss is stunned for a while, taking double damage
+##   revives      - times a fight can be continued after the last heart (a rewarded ad each)
 ##   heart_drop   - every this many seconds an ink heart floats down a lane (catch it: +1 heart)
+##   needs / needs_mode - the boss (and difficulty) that must be beaten first; until then the
+##                  card is wrapped in chains (they break, once, when it opens)
 ##   tutorial     - teaches the moves first (see LESSONS) and can't be lost
 ##   reward       - ink for the first win (per difficulty)
 ## Bosses with "modes" are played on a difficulty; each mode's values override the base.
@@ -45,7 +60,7 @@ extends RefCounted
 const CRIT_DAMAGE := 34
 const PARRY_DAMAGE := 6
 
-const ORDER := ["monk", "ice", "boss_3", "boss_4", "boss_5"]
+const ORDER := ["monk", "ice", "fire", "boss_4", "boss_5"]
 const MODES := ["easy", "medium", "nightmare"]
 const MODE_NAMES := {"easy": "EASY", "medium": "MEDIUM", "nightmare": "NIGHTMARE"}
 const MODE_COLORS := {"easy": Color("#3ccf7a"), "medium": Color("#ff9f2e"), "nightmare": Color("#c0263f")}
@@ -56,6 +71,7 @@ const MODE_COLORS := {"easy": Color("#3ccf7a"), "medium": Color("#ff9f2e"), "nig
 const ARENAS := {
 	"meadow": {"stage": Vector2(360, 412), "path": [Vector2(275, 440), Vector2(445, 440), Vector2(690, 1280), Vector2(30, 1280)]},
 	"ice": {"stage": Vector2(360, 404), "path": [Vector2(292, 432), Vector2(428, 432), Vector2(735, 1280), Vector2(-15, 1280)]},
+	"fire": {"stage": Vector2(360, 456), "path": [Vector2(258, 492), Vector2(468, 492), Vector2(760, 1280), Vector2(-40, 1280)]},
 }
 
 const LIST := {
@@ -89,6 +105,8 @@ const LIST := {
 			"rage": "ENOUGH! Now you face my FURY!",
 			"absolute": "ABSOLUTE... ZERO!",
 			"stunned": "Impossible... my power...!",
+			"revive": ["An ad won't save you twice!", "Back from your little break? How brave.",
+				"Even a second chance freezes, little drop!"],
 			"won_nightmare": "Kneel before the eternal WINTER!",
 			"lost_nightmare": "No... the ice... is cracking...!",
 			"phase": "ENOUGH! Feel the BLIZZARD!",
@@ -98,14 +116,14 @@ const LIST := {
 		},
 		"modes": {
 			"easy": {
-				"hp": 120, "hearts": 4, "reward": 200,
+				"hp": 120, "hearts": 4, "reward": 200, "revives": 1,
 				"attacks": {"shard": 5, "knives": 3, "quake": 2, "hail": 2, "spear": 1},
 				"phase2_attacks": {"shard": 3, "knives": 3, "quake": 3, "hail": 3, "spear": 2},
 				"red_chance": 0.15, "interval": [1.5, 2.2], "stone_time": 1.35, "laser_warn": 1.2,
 				"zone_time": 1.3, "knives": 2, "quake_lanes": 1, "hail_lanes": 1, "seeker": 0.0, "freeze": 0.0,
 			},
 			"medium": {
-				"hp": 160, "hearts": 3, "reward": 350,
+				"hp": 160, "hearts": 3, "reward": 350, "revives": 1,
 				"attacks": {"shard": 4, "knives": 3, "quake": 3, "hail": 3, "spear": 2},
 				"phase2_attacks": {"shard": 3, "knives": 3, "quake": 3, "hail": 3, "spear": 2, "avalanche": 2},
 				"red_chance": 0.25, "interval": [1.1, 1.7], "stone_time": 1.12, "laser_warn": 0.95,
@@ -114,13 +132,77 @@ const LIST := {
 			"nightmare": {
 				# 5 lanes, a long hard fight, the giant sword and snowballs, RAGE below half
 				# health (gusts, double slashes, barrages) and Absolute Zero at 15%.
-				"hp": 1400, "hearts": 3, "reward": 1000, "lanes": 5, "rage": true, "ultimate": true, "heart_drop": 32.0,
+				"hp": 1400, "hearts": 3, "reward": 1000, "revives": 1, "lanes": 5, "rage": true, "ultimate": true, "heart_drop": 32.0,
 				"attacks": {"shard": 4, "knives": 3, "snowball": 3, "sword": 2, "quake": 3, "hail": 3, "spear": 2, "avalanche": 1},
 				"phase2_attacks": {"shard": 3, "knives": 3, "snowball": 2, "barrage": 2, "sword": 2, "double_sword": 2, "quake": 3,
 					"hail": 3, "spear": 2, "avalanche": 2},
 				"red_chance": 0.3, "interval": [0.95, 1.45], "stone_time": 1.0, "laser_warn": 0.9, "zone_time": 1.25,
 				"knives": 4, "quake_lanes": 2, "hail_lanes": 2, "seeker": 0.5, "freeze": 0.6, "sword_warn": 1.0,
 			},
+		},
+	},
+}
+
+## Pyra, the Ember Witch: boss 2 (after Glacius).
+const FIRE := {
+	"name": "PYRA", "title": "The Ember Witch", "sprite": "fire", "needs": "ice", "needs_mode": "medium",
+	"blurb": "Fire slashes, meteors and a blazing sword", "color": Color("#e0482a"), "arena": "fire",
+	"music": "boss_fire", "scale": 1.15, "phase2": true, "phase_name": "INFERNO!",
+	"anchors": {"idle": Vector2(419, 295), "cast": Vector2(339, 237), "raise": Vector2(376, 63), "slam": Vector2(400, 711),
+		"summon": Vector2(388, 158), "strike": Vector2(146, 589), "hurt": Vector2(339, 321)},
+	"face": Rect2(215, 285, 200, 200), "card": Rect2(120, 110, 400, 560),
+	"finisher": {"easy": "Time to cool down, Pyra!", "medium": "Ink doesn't burn... ink writes the ending.",
+		"nightmare": "Time's up, Pyra."},
+	"lines": {
+		"start": ["Well, well... a little drop of ink! Come closer, dearie... and BURN!", "Ooh, a visitor! Let's turn up the heat!"],
+		"hit": ["Too hot to handle?", "Sizzle sizzle, little drop!", "Toasty!", "Careful... you're steaming!"],
+		"parried": ["How DARE you!", "Insolent drip!", "Lucky splash..."],
+		"sword": ["Come here, dearie...", "Taste my blade!"],
+		"sword_back": ["Ahh! My beautiful blade!", "You... little... BLOT!"],
+		"airstrike": "Fire from the sky!",
+		"firestorm": "FIRESTORM!",
+		"phase": "ENOUGH! Let it all BURN! INFERNO!",
+		"low": "No... my flames... are fading!",
+		"revive": ["Back for another roasting?", "An ad won't put out MY fire, dearie!", "Oh, you came back! How deliciously foolish."],
+		"won": "Another drop... gone up in smoke!",
+		"lost": "My fire... burnt... out...",
+		"start_nightmare": "Tick... tock... little drop. Your time is UP!",
+		"clock": ["Tick... tock...", "The clock strikes YOU!"],
+		"midnight": "MIDNIGHT!",
+		"wall": "Walls of fire, dearie! Find the gap!",
+		"dragon": "ENOUGH! Rise, my pet... IGNIS! BURN THEM ALL!",
+		"pet": ["Isn't he ADORABLE?", "Get them, Ignis!"],
+		"revive_nightmare": "Back again? The clock is still ticking, dearie!",
+		"won_nightmare": "Midnight... has come for you.",
+		"lost_nightmare": "No... my pet... my flame... gone...",
+	},
+	"modes": {
+		"easy": {
+			"hp": 130, "hearts": 4, "reward": 300, "revives": 1,
+			"attacks": {"fireball": 5, "slash": 3, "bats": 2, "potion": 2, "airstrike": 2, "pillar": 2, "dash": 2},
+			"phase2_attacks": {"fireball": 3, "slash": 3, "bats": 2, "potion": 2, "airstrike": 3, "pillar": 3, "dash": 3},
+			"red_chance": 0.15, "interval": [1.5, 2.2], "stone_time": 1.35, "laser_warn": 1.2, "zone_time": 1.35,
+			"meteor_lanes": 1, "pillar_lanes": 1, "bats": 2, "dash_rush": 0.85, "dash_lock": 0.6,
+		},
+		"medium": {
+			"hp": 180, "hearts": 3, "reward": 450, "revives": 1,
+			"attacks": {"fireball": 4, "slash": 3, "bats": 3, "potion": 3, "airstrike": 3, "pillar": 3, "dash": 2},
+			"phase2_attacks": {"fireball": 3, "slash": 3, "bats": 3, "potion": 2, "airstrike": 3, "pillar": 3, "dash": 3,
+				"firestorm": 3},
+			"red_chance": 0.25, "interval": [1.1, 1.7], "stone_time": 1.12, "laser_warn": 0.95, "zone_time": 1.1,
+			"meteor_lanes": 2, "pillar_lanes": 2, "bats": 3, "dash_rush": 0.7, "dash_lock": 0.48,
+		},
+		"nightmare": {
+			# 5 lanes, her own music, the Clockwork Slash and Flame Walls; at half health she
+			# summons Ignis the dragon and they attack together.
+			"hp": 1300, "hearts": 3, "reward": 1200, "revives": 1, "lanes": 5, "heart_drop": 30.0,
+			"rage": true, "gusts": false, "dragon": true, "music": "boss_fire_nightmare", "rage_music": "boss_fire_dragon",
+			"attacks": {"fireball": 4, "slash": 3, "bats": 2, "potion": 2, "airstrike": 2, "pillar": 2, "dash": 2, "clock": 2,
+				"wall": 2},
+			"phase2_attacks": {"fireball": 3, "slash": 3, "bats": 2, "potion": 2, "airstrike": 2, "pillar": 2, "dash": 2,
+				"clock": 2, "wall": 2, "firestorm": 1},
+			"red_chance": 0.3, "interval": [1.0, 1.5], "stone_time": 1.0, "laser_warn": 0.95, "zone_time": 1.2,
+			"meteor_lanes": 2, "pillar_lanes": 2, "bats": 4, "dash_rush": 0.62, "dash_lock": 0.44, "clock_tick": 0.55,
 		},
 	},
 }
@@ -146,9 +228,20 @@ const TASK_TEXT := {"dodge": "Dodge the stones", "parry": "Parry the attacks", "
 	"red": "Dodge the RED attacks"}
 
 
+## Every boss by id (the LIST plus the bosses kept in their own constants).
+static func all() -> Dictionary:
+	if _all.is_empty():
+		_all = LIST.duplicate()
+		_all["fire"] = FIRE
+	return _all
+
+
+static var _all := {}
+
+
 ## A boss's settings, with the chosen difficulty's values on top (no mode: its first one).
 static func info(id: String, mode := "") -> Dictionary:
-	var base: Dictionary = LIST.get(id, {})
+	var base: Dictionary = all().get(id, {})
 	if not base.has("modes"):
 		return base
 	var modes: Dictionary = base.modes
@@ -161,27 +254,56 @@ static func info(id: String, mode := "") -> Dictionary:
 
 
 static func exists(id: String) -> bool:
-	return LIST.has(id)
+	return all().has(id)
 
 
 static func has_modes(id: String) -> bool:
-	return LIST.get(id, {}).has("modes")
+	return all().get(id, {}).has("modes")
 
 
 ## Can this difficulty be played yet? Locked modes are coming later; the next mode
 ## opens once the one before it is beaten.
 static func mode_open(id: String, mode: String, done: Dictionary) -> bool:
-	var modes: Dictionary = LIST.get(id, {}).get("modes", {})
+	var modes: Dictionary = all().get(id, {}).get("modes", {})
 	if not modes.has(mode) or modes[mode].get("locked", false):
 		return false
+	if Admin.on():
+		return true
 	var i := MODES.find(mode)
 	return i <= 0 or done.get(done_key(id, MODES[i - 1]), false)
 
 
 ## The boss can be fought once the duel it needs has been won.
 static func boss_open(id: String, done: Dictionary) -> bool:
-	var need := String(LIST.get(id, {}).get("needs", ""))
-	return exists(id) and (need == "" or done.get(need, false) or _any_mode_done(need, done))
+	if Admin.on() and exists(id):
+		return true
+	var b: Dictionary = all().get(id, {})
+	var need := String(b.get("needs", ""))
+	if not exists(id) or need == "":
+		return exists(id)
+	var need_mode := String(b.get("needs_mode", ""))
+	if need_mode != "":
+		# That difficulty (or a harder one) of the boss before must be beaten.
+		for i in range(MODES.find(need_mode), MODES.size()):
+			if done.get(done_key(need, MODES[i]), false):
+				return true
+		return false
+	return done.get(need, false) or _any_mode_done(need, done)
+
+
+## What unlocks a boss, for the chained card: "Beat GLACIUS on MEDIUM".
+static func unlock_text(id: String) -> String:
+	var b: Dictionary = all().get(id, {})
+	var need := String(b.get("needs", ""))
+	if need == "":
+		return ""
+	var nb: Dictionary = all().get(need, {})
+	if nb.get("tutorial", false):
+		return "Finish %s's training" % String(nb.get("name", "")).capitalize()
+	var nm := String(b.get("needs_mode", ""))
+	if nm != "":
+		return "Beat %s on %s" % [String(nb.get("name", "")).capitalize(), String(MODE_NAMES.get(nm, nm)).capitalize()]
+	return "Beat %s" % String(nb.get("name", "")).capitalize()
 
 
 static func _any_mode_done(id: String, done: Dictionary) -> bool:
@@ -204,6 +326,13 @@ static func arena_texture(arena: String) -> Texture2D:
 	return _textures[path]
 
 
+## Any picture by path, loaded once and kept (null if it's missing).
+static func texture_file(path: String) -> Texture2D:
+	if not _textures.has(path):
+		_textures[path] = load(path) if ResourceLoader.exists(path) else null
+	return _textures[path]
+
+
 ## Loaded once and kept: a texture loaded inside a draw call and then let go is freed
 ## straight away and shows up blank white.
 static var _textures := {}
@@ -211,7 +340,7 @@ static var _textures := {}
 
 ## A boss picture. A pose the boss has no picture for falls back to "cast", then "idle".
 static func texture(id: String, pose: String) -> Texture2D:
-	var sprite := String(LIST.get(id, {}).get("sprite", id))
+	var sprite := String(all().get(id, {}).get("sprite", id))
 	for p in [pose, "cast", "idle"]:
 		var path := "res://assets/boss/%s_%s.png" % [sprite, p]
 		if not _textures.has(path):

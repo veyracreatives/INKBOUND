@@ -47,6 +47,20 @@ func is_daily() -> bool:
 	return mode == "daily"
 
 
+## A friend's challenge: {"seed", "meters", "twist"} from Challenge.decode().
+var challenge := {}
+
+
+func play_challenge(c: Dictionary) -> void:
+	mode = "challenge"
+	challenge = c
+	Transition.go_to(GAME)
+
+
+func is_challenge() -> bool:
+	return mode == "challenge"
+
+
 func play_level(n: int) -> void:
 	mode = "level"
 	last_result = {}

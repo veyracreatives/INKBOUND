@@ -43,6 +43,7 @@ var settings_btn: RoundIconButton
 var daily_btn: RoundIconButton
 var sticker_btn: RoundIconButton
 var daily_run_btn: Button
+var _preview_id := 0
 var admin_bar: PanelContainer
 var sticker_panel: StickerPanel
 var daily_panel: DailyPanel
@@ -290,6 +291,8 @@ func _build_ui() -> void:
 	root.add_child(shop_panel)
 	shop_panel.closed.connect(func() -> void:
 		inky.set_look(Save.equipped_id("inky"), Save.equipped_id("ribbon"))
+		if inky.hat_id != Save.equipped_id("hat"):
+			inky.set_hat(Save.equipped_id("hat"))
 		inky.poke())
 	_build_admin_bar(root)
 	sticker_panel = StickerPanel.new()
@@ -484,6 +487,9 @@ func _build_settings_sheet(root: Control) -> void:
 		Save.set_vibration(on)
 		Save.vibrate(30))
 	narr_toggle = _setting_row(v, "Narrator jokes", Save.narrator, func(on: bool) -> void: Save.set_narrator(on))
+	_setting_row(v, "Musical roads", Save.road_music, func(on: bool) -> void: Save.set_road_music(on))
+	_song_row(v)
+	_setting_row(v, "Race your ghost", Save.ghost_race, func(on: bool) -> void: Save.set_ghost_race(on))
 	_setting_row(v, "Colour-blind marks", Save.colorblind, func(on: bool) -> void: Save.set_colorblind(on))
 	v.add_child(_small_note("Puts a ✕ on red attacks (the ones you must dodge)."))
 	var row := HBoxContainer.new()
@@ -655,6 +661,47 @@ func open_credits() -> void:
 	_open(credits_sheet)
 
 
+## The road song picker: "each world's own" or one song; tapping plays its first notes.
+func _song_row(parent: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	parent.add_child(row)
+	var l := _label("Road song", 34, UiKit.INK_DARK, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(l)
+	var b := UiKit.secondary_button("", 26)
+	b.custom_minimum_size = Vector2(0, 84)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_text = true
+	b.text = "♪ " + RoadSongs.song_name(Save.road_song)
+	b.pressed.connect(func() -> void:
+		var list := RoadSongs.choices()
+		var next := String(list[(list.find(Save.road_song) + 1) % list.size()])
+		Save.set_road_song(next)
+		b.text = "♪ " + RoadSongs.song_name(next)
+		_preview_song(next))
+	row.add_child(b)
+
+
+## Plays the first few notes of a song, one after another.
+func _preview_song(id: String) -> void:
+	var song := "inky" if id == "auto" else id
+	var inst := "music_box"
+	for w in RoadSongs.WORLDS:
+		if song in w.songs:
+			inst = String(w.instrument)
+			break
+	_preview_id += 1
+	var me := _preview_id
+	var ns := RoadSongs.notes(song)
+	for i in mini(8, ns.size()):
+		if me != _preview_id:
+			return
+		if ns[i] != null:
+			Music.note(inst, int(ns[i]))
+		await get_tree().create_timer(0.22).timeout
+
+
 func _setting_row(parent: VBoxContainer, text: String, value: bool, on_change: Callable) -> Button:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 20)
@@ -770,6 +817,8 @@ func _refresh_admin() -> void:
 		best_label.visible = not Admin.on()
 	if inky != null:
 		inky.set_look(Save.equipped_id("inky"), Save.equipped_id("ribbon"))
+		if inky.is_node_ready():
+			inky.set_hat(Save.equipped_id("hat"))
 
 
 func open_stickers() -> void:

@@ -8,6 +8,7 @@ extends Control
 signal closed
 
 const NOTES := {"inky": "Inky's color", "ribbon": "Ribbon color", "track": "Color of the road you draw",
+	"hat": "What Inky wears on his head",
 	"brush": "Inky's blade in boss fights"}
 
 var mode := "shop"
@@ -77,11 +78,19 @@ func _ready() -> void:
 
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	tabs.add_theme_constant_override("separation", 12)
+	tabs.add_theme_constant_override("separation", 8)
 	v.add_child(tabs)
 	for key in Shop.CATEGORIES:
-		var b := UiKit.secondary_button(String(Shop.TITLES[key]), 28)
-		b.custom_minimum_size = Vector2(152, 76)
+		var b := UiKit.secondary_button(String(Shop.TITLES[key]), 23)
+		b.custom_minimum_size = Vector2(0, 72)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for k in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			var st := b.get_theme_stylebox(k)
+			if st != null:
+				st = st.duplicate()
+				st.content_margin_left = 8
+				st.content_margin_right = 8
+				b.add_theme_stylebox_override(k, st)
 		b.pressed.connect(func() -> void:
 			cat = key
 			selected = Save.equipped_id(cat)
@@ -181,6 +190,7 @@ func _refresh() -> void:
 
 func _update_info() -> void:
 	var it := Shop.item(selected)
+	preview.panel_hat = _preview_id("hat")
 	preview.set_look(_preview_id("inky"), _preview_id("ribbon"), _preview_id("track"))
 	preview.brush_id = _preview_id("brush") if cat == "brush" else ""
 	if it.is_empty():
@@ -320,6 +330,11 @@ class ItemTile:
 				Shop.draw_track(self, pts, id, t, 0.85)
 			"brush":
 				Shop.draw_brush(self, c + Vector2(-30, 44), -0.95, 1.35, id, t, false)
+			"hat":
+				draw_set_transform(c + Vector2(0, 30), 0.0, Vector2(1.35, 1.35))
+				draw_colored_polygon(Shapes.drop(Vector2(0, 4), 25.0), Color("#3a7bf0", 0.25))
+				Shop.draw_hat(self, id, t)
+				draw_set_transform_matrix(Transform2D.IDENTITY)
 		var f := UiKit.font(900)
 		UiKit.draw_text(self, String(it.name), size.x * 0.5, 162, 24 if String(it.name).length() < 11 else 21, UiKit.INK_DARK)
 		if on:
@@ -428,6 +443,7 @@ class ShopPreview:
 	var track_id := ""
 	## A blade to show in Inky's hand (only on the blade tab).
 	var brush_id := ""
+	var panel_hat := ""
 	var t := 0.0
 	var _cheer := 0.0
 
@@ -442,6 +458,7 @@ class ShopPreview:
 	func set_look(inky_id: String, ribbon_id: String, track: String) -> void:
 		inky.inky_id = inky_id
 		inky.ribbon_id = ribbon_id
+		inky.hat_id = panel_hat
 		track_id = track
 		queue_redraw()
 

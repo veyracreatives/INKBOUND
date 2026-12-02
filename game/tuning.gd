@@ -83,6 +83,8 @@ const CRUMBLE_TIME := 6.0
 const MINIBOSS_EVERY_M := 1000
 const MINIBOSS_ISLANDS := 5
 const MINIBOSS_REWARD := 25
+## Musical roads: a note for every this much ink drawn.
+const NOTE_SPACING := 58.0
 ## Lost critters for the sticker book: the chance an island has one, and how close Inky
 ## has to pass to rescue it.
 const CRITTER_CHANCE := 0.07

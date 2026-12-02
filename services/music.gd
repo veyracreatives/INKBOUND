@@ -42,6 +42,10 @@ var _paused := false
 var _tempo := 1.0
 
 
+var _notes: Array[AudioStreamPlayer] = []
+var _note_next := 0
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in 2:
@@ -66,6 +70,29 @@ func _ready() -> void:
 		v.volume_db = 1.0
 		add_child(v)
 		_voices.append(v)
+	for i in 5:
+		var n := AudioStreamPlayer.new()
+		add_child(n)
+		_notes.append(n)
+
+
+## Musical roads: one note of an instrument (assets/notes), semitones from its C5.
+func note(instrument: String, semitone: int, volume_db := 0.0) -> void:
+	if not Save.sound or Save.sfx_volume <= 0.0:
+		return
+	var key := "note/" + instrument
+	if not _streams.has(key):
+		var path := "res://assets/notes/%s.wav" % instrument
+		_streams[key] = load(path) if ResourceLoader.exists(path) else null
+	var st: AudioStream = _streams[key]
+	if st == null:
+		return
+	var p := _notes[_note_next]
+	_note_next = (_note_next + 1) % _notes.size()
+	p.stream = st
+	p.pitch_scale = pow(2.0, semitone / 12.0)
+	p.volume_db = SFX_DB - 7.0 + volume_db + _vol_db(Save.sfx_volume)
+	p.play()
 
 
 ## Plays a short sound effect once, over the music. pitch varies it a little.

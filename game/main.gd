@@ -22,6 +22,10 @@ var persist := true
 ## Admin mode (see Admin): can't die, endless ink, and nothing is saved or ranked.
 var admin := false
 var admin_note_t := 0.0
+## Special inks: springs left (bouncy), and time left on rainbow and ice ink.
+var bounce_charges := 0
+var rainbow_t := 0.0
+var ice_t := 0.0
 ## Level being played (0 = endless).
 var level := 0
 
@@ -63,6 +67,20 @@ var mb_next_m := 0
 var rivals_beaten := 0
 var mb_every := 1000
 var critters_found := 0
+## Musical roads: the song being played as you draw, the next note, ink since the last one.
+var song_id := ""
+var song_pos := 0
+var song_world := -1
+var song_turn := 0
+var note_px := 0.0
+## Ghost race: this run's recording [t, x, y-from-start...], the ghost being raced, and
+## whether you've passed it yet.
+const GHOST_STEP := 0.2
+var ghost_rec := PackedFloat32Array()
+var ghost_rec_t := 0.0
+var ghost := PackedFloat32Array()
+var ghost_label := ""
+var ghost_passed := false
 var boss_damaged_upto := 0
 var finisher_t := 0.0
 var finisher_from := Vector2.ZERO
@@ -161,6 +179,9 @@ func _seed() -> int:
 func new_run(seed_value: int) -> void:
 	drawn_px = 0.0
 	shield_t = 0.0
+	bounce_charges = 0
+	rainbow_t = 0.0
+	ice_t = 0.0
 	continues_used = 0
 	revive_t = 0.0
 	magnet_t = 0.0
@@ -211,6 +232,15 @@ func new_run(seed_value: int) -> void:
 	mb_next_m = mb_every
 	rivals_beaten = 0
 	critters_found = 0
+	song_id = ""
+	song_pos = 0
+	song_world = -1
+	song_turn = randi() % 3
+	note_px = 0.0
+	ghost_rec = PackedFloat32Array()
+	ghost_rec_t = 0.0
+	ghost_passed = false
+	_load_ghost()
 	shake = 0.0
 	boss.visible = gen.boss_level
 	if gen.boss_level:
@@ -374,6 +404,8 @@ func sim_step(delta: float) -> void:
 	magnet_t = maxf(0.0, magnet_t - delta)
 	golden_t = maxf(0.0, golden_t - delta)
 	admin_note_t = maxf(0.0, admin_note_t - delta)
+	rainbow_t = maxf(0.0, rainbow_t - delta)
+	ice_t = maxf(0.0, ice_t - delta)
 	if golden_t > 0.0 or admin:
 		ink = ink_max()
 	for hz in gen.hazards:
@@ -388,6 +420,7 @@ func sim_step(delta: float) -> void:
 	_update_miniboss(delta)
 	if state != State.PLAYING:
 		return
+	_update_ghost(delta)
 	if drawing:
 		_advance_pen(delta)
 
@@ -407,6 +440,8 @@ func sim_step(delta: float) -> void:
 			_start_flight()
 			if not flying:
 				_kill("fell")
+		elif bounce_charges > 0 and _bounce():
+			pass
 		else:
 			_kill("fell")
 		return
@@ -423,6 +458,8 @@ func sim_step(delta: float) -> void:
 	if not current_bridge().is_empty() or (not flying and track.kinds[track.index_at(inky_d)] == Track.Kind.FLY):
 		# Tile bridges go a little slower, so there's a beat to tap to.
 		speed *= 0.8
+	elif ice_t > 0.0:
+		speed *= 1.35
 	for br in gen.bridges:
 		for row in br.rows:
 			if int(row.crack) >= 0:
@@ -610,8 +647,12 @@ func _advance_pen(delta: float) -> void:
 			var np := end.move_toward(goal, minf(Tuning.POINT_SPACING, ink))
 			var cost := track.add(np, Track.Kind.INK)
 			drawn_px += cost
+			note_px += cost
+			if note_px >= Tuning.NOTE_SPACING:
+				note_px -= Tuning.NOTE_SPACING
+				_road_note()
 			if golden_t <= 0.0:
-				ink = maxf(0.0, ink - cost)
+				ink = maxf(0.0, ink - cost * (0.5 if ice_t > 0.0 else 1.0))
 			end = np
 			if _try_connect(np):
 				finger_queue.clear()
@@ -690,6 +731,149 @@ func _cut_track(keep_i: int, refund: bool) -> void:
 	for isl in gen.islands:
 		if isl.id >= target_id:
 			isl.connected = false
+
+
+# ---------------------------------------------------------------- special inks
+
+## Bouncy ink: instead of falling, Inky springs up onto the next island (one spring used).
+func _bounce() -> bool:
+	if not _hop_to_island(gen.get_island(target_id), 190.0):
+		return false
+	bounce_charges -= 1
+	invuln = maxf(invuln, 0.8)
+	fx.popup(inky.position + Vector2(0, -80), "BOING!" if bounce_charges > 0 else "BOING!  (last one)", PowerUp.COLORS["bouncy"])
+	fx.burst(inky.position, PowerUp.COLORS["bouncy"], 16, 240.0)
+	Music.sfx("boing", randf_range(0.95, 1.08))
+	Save.vibrate(35)
+	return true
+
+
+## Inky's road leaps in an arc from where he is onto an island's road (not ink: it can't be
+## cut and costs nothing). False if there's no island to land on.
+func _hop_to_island(isl: Island, height: float) -> bool:
+	if isl == null or isl.dropped:
+		return false
+	_cut_track(track.index_at(inky_d), true)
+	var from := track.end_point()
+	var to := isl.road[0]
+	var steps := maxi(10, int(from.distance_to(to) / 20.0))
+	for s in range(1, steps + 1):
+		var k := float(s) / steps
+		track.add(from.lerp(to, k) + Vector2(0, -sin(k * PI) * height), Track.Kind.FLY)
+	for idx in range(1, isl.road.size()):
+		track.add(isl.road[idx], Track.Kind.ROAD, isl.id)
+	gen.choose(isl)
+	isl.connected = true
+	for br in gen.bridges:
+		if int(br.to) <= isl.id:
+			br.done = true
+	target_id = isl.id + 1
+	drawing = false
+	finger_queue.clear()
+	return true
+
+
+# ---------------------------------------------------------------- ghost race
+
+## The ghost to race: today's best daily run (same islands, so it runs your old road), or
+## your best endless run. None for levels, challenges or with the setting off.
+func _load_ghost() -> void:
+	ghost = PackedFloat32Array()
+	ghost_label = ""
+	if level != 0 or not challenge.is_empty() or not Save.ghost_race:
+		return
+	var d := Save.load_ghost("daily" if daily else "endless")
+	if d.is_empty() or (daily and String(d.get("id", "")) != Goals.daily_id()):
+		return
+	ghost = PackedFloat32Array(d.get("samples", []))
+	ghost_label = "TODAY'S BEST" if daily else "BEST RUN"
+
+
+func _save_ghost(new_best: bool, meters: int) -> void:
+	if level != 0 or not challenge.is_empty() or ghost_rec.size() < 6:
+		return
+	if daily:
+		var old := Save.load_ghost("daily")
+		if String(old.get("id", "")) == Goals.daily_id() and int(old.get("meters", 0)) >= meters:
+			return
+		Save.save_ghost("daily", {"id": Goals.daily_id(), "meters": meters, "samples": Array(ghost_rec)})
+	elif new_best:
+		Save.save_ghost("endless", {"meters": meters, "samples": Array(ghost_rec)})
+
+
+func _update_ghost(delta: float) -> void:
+	if level != 0:
+		return
+	ghost_rec_t -= delta
+	if ghost_rec_t <= 0.0 and ghost_rec.size() < 6000:
+		ghost_rec_t = GHOST_STEP
+		ghost_rec.append_array([run_time, inky.position.x, inky.position.y - start_y])
+	if ghost.is_empty() or ghost_passed or run_time < 4.0:
+		return
+	var g := ghost_pos()
+	if inky.position.y < g.y - 40.0:
+		ghost_passed = true
+		fx.popup(inky.position + Vector2(0, -130), "YOU PASSED YOUR GHOST!", Color("#c9b8ff"))
+		fx.burst(g, Color("#c9b8ff"), 18, 220.0)
+		Music.sfx("magic_glow", 1.1, -4.0)
+		Save.vibrate(30)
+
+
+## Where the ghost is now (it stays where its run ended once it runs out).
+func ghost_pos() -> Vector2:
+	var n := ghost.size() / 3
+	if n == 0:
+		return Vector2.INF
+	var i := 0
+	while i < n - 1 and ghost[(i + 1) * 3] <= run_time:
+		i += 1
+	if i >= n - 1:
+		return Vector2(ghost[i * 3 + 1], ghost[i * 3 + 2] + start_y)
+	var t0 := ghost[i * 3]
+	var t1 := ghost[(i + 1) * 3]
+	var k := clampf((run_time - t0) / maxf(0.001, t1 - t0), 0.0, 1.0)
+	var a := Vector2(ghost[i * 3 + 1], ghost[i * 3 + 2])
+	var b := Vector2(ghost[(i + 1) * 3 + 1], ghost[(i + 1) * 3 + 2])
+	return a.lerp(b, k) + Vector2(0, start_y)
+
+
+## True once the ghost's run has ended (it fell there).
+func ghost_done() -> bool:
+	return not ghost.is_empty() and run_time > ghost[ghost.size() - 3]
+
+
+# ---------------------------------------------------------------- musical roads
+
+## The next note of the road's song (each world has its instrument and songs, or the one
+## picked in Settings). A new world starts its own song; a finished song moves on to the next.
+func _road_note() -> void:
+	if not Save.road_music:
+		return
+	var isl := gen.get_island(target_id)
+	var w := (isl.world if isl != null else 0) % RoadSongs.WORLDS.size()
+	var info: Dictionary = RoadSongs.WORLDS[w]
+	if Save.road_song != "auto":
+		if song_id != Save.road_song:
+			song_id = Save.road_song
+			song_pos = 0
+	elif w != song_world or song_id == "":
+		song_world = w
+		var list: Array = info.songs
+		song_id = String(list[song_turn % list.size()])
+		song_pos = 0
+	var ns := RoadSongs.notes(song_id)
+	if song_pos == 0 and run_time > 1.0:
+		fx.popup(inky.position + Vector2(0, -150), "♪ " + RoadSongs.song_name(song_id), Color("#ffffff"))
+	var n: Variant = ns[song_pos]
+	song_pos += 1
+	if song_pos >= ns.size():
+		song_pos = 0
+		if Save.road_song == "auto":
+			song_turn += 1
+			var list2: Array = info.songs
+			song_id = String(list2[song_turn % list2.size()])
+	if n != null:
+		Music.note(String(info.instrument), int(n))
 
 
 # ---------------------------------------------------------------- friend challenges
@@ -898,7 +1082,7 @@ func _collect(pos: Vector2) -> void:
 		if dp.pos.distance_to(pos) < Tuning.DROPLET_PICKUP:
 			gen.droplets.remove_at(i)
 			ink = minf(ink_max(), ink + Tuning.DROPLET_INK)
-			drops += 1
+			drops += 2 if rainbow_t > 0.0 else 1
 			Music.sfx("pickup", 0.95 + minf(0.35, drops * 0.02))
 			fx.burst(dp.pos, Color("#49c6ff"), 14, 180.0)
 			fx.popup(dp.pos + Vector2(0, -36), "+ink", Color("#49c6ff"))
@@ -958,6 +1142,13 @@ func activate_power(kind: String, at: Vector2) -> void:
 			golden_t = PowerUp.DURATION["golden"]
 		"heli":
 			_start_flight()
+		"bouncy":
+			bounce_charges = PowerUp.BOUNCES
+		"rainbow":
+			rainbow_t = PowerUp.DURATION["rainbow"]
+		"ice":
+			ice_t = PowerUp.DURATION["ice"]
+			Music.sfx("ice_whoosh", 1.0, -3.0)
 
 
 func _pop_shield(pos: Vector2) -> void:
@@ -1058,6 +1249,12 @@ func active_powers() -> Dictionary:
 		d["magnet"] = magnet_t / PowerUp.DURATION["magnet"]
 	if golden_t > 0.0:
 		d["golden"] = golden_t / PowerUp.DURATION["golden"]
+	if rainbow_t > 0.0:
+		d["rainbow"] = rainbow_t / PowerUp.DURATION["rainbow"]
+	if ice_t > 0.0:
+		d["ice"] = ice_t / PowerUp.DURATION["ice"]
+	if bounce_charges > 0:
+		d["bouncy"] = float(bounce_charges) / PowerUp.BOUNCES
 	if flying:
 		d["heli"] = clampf((fly_end_d - inky_d) / maxf(1.0, fly_end_d - fly_start_d), 0.0, 1.0)
 	return d
@@ -1307,14 +1504,7 @@ func _admin_save(reason: String) -> void:
 		_start_flight()
 		if not flying:
 			# No island far enough ahead to fly to: hop straight to the next one.
-			var isl := gen.get_island(target_id)
-			if isl != null:
-				_cut_track(track.index_at(inky_d), true)
-				_hop_to(isl.road[0])
-				for idx in range(1, isl.road.size()):
-					track.add(isl.road[idx], Track.Kind.ROAD, isl.id)
-				isl.connected = true
-				target_id = isl.id + 1
+			_hop_to_island(gen.get_island(target_id), 120.0)
 	if admin_note_t <= 0.0:
 		admin_note_t = 1.5
 		fx.popup(inky.position + Vector2(0, -90), "ADMIN SAVE!", Color("#b07cff"))
@@ -1385,6 +1575,7 @@ func _finish_run() -> void:
 	elif persist:
 		new_best = Save.submit_run(meters, drops)
 		xp_parts.append(["Run", Profile.XP_PER_RUN])
+		_save_ghost(new_best, meters)
 	_set_state(State.OVER)
 	Music.jingle("lose")
 	var line := Narrator.game_over_line(death_reason, meters, new_best, Save.session_fails, run_time) if Save.narrator else ""

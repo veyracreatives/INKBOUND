@@ -6,8 +6,8 @@ extends RefCounted
 ## An item's look is either one color, or a flowing palette ("rainbow", "lava", "galaxy")
 ## that moves over time and along the track.
 
-const CATEGORIES := ["inky", "ribbon", "track", "brush"]
-const TITLES := {"inky": "INKY", "ribbon": "RIBBON", "track": "TRACK", "brush": "BLADE"}
+const CATEGORIES := ["inky", "ribbon", "track", "hat", "brush"]
+const TITLES := {"inky": "INKY", "ribbon": "RIBBON", "track": "TRACK", "hat": "HATS", "brush": "BLADE"}
 
 const PALETTES := {
 	"rainbow": [Color("#ff4d4d"), Color("#ffa53d"), Color("#ffe14d"), Color("#4dd96b"), Color("#4da6ff"), Color("#9b5cff")],
@@ -74,6 +74,19 @@ const ITEMS := {
 		{"id": "track_clover", "name": "Clover", "look": "#3fae5a", "price": -1, "sticker": 0},
 		{"id": "track_coral", "name": "Coral", "look": "#ff7f6e", "price": -1, "sticker": 3},
 		{"id": "track_brass", "name": "Brass", "look": "#c9a23a", "price": -1, "sticker": 7},
+	],
+	# Hats and glasses Inky wears (drawn by draw_hat, built in 3D by Inky3D).
+	"hat": [
+		{"id": "hat_none", "name": "No Hat", "look": "#d8d0c4", "price": 0},
+		{"id": "hat_party", "name": "Party Hat", "look": "#ff5fa8", "price": 200},
+		{"id": "hat_beanie", "name": "Cozy Beanie", "look": "#4da6ff", "price": 250},
+		{"id": "hat_bow", "name": "Big Bow", "look": "#ff6fae", "price": 250},
+		{"id": "glasses_cool", "name": "Cool Shades", "look": "#2a2148", "price": 300},
+		{"id": "hat_santa", "name": "Santa Hat", "look": "#e8364f", "price": 350},
+		{"id": "hat_top", "name": "Top Hat", "look": "#2b2940", "price": 400},
+		{"id": "glasses_star", "name": "Star Glasses", "look": "#ffd23f", "price": 450},
+		{"id": "hat_wizard", "name": "Wizard Hat", "look": "#6a3fd6", "price": 600},
+		{"id": "hat_crown", "name": "Royal Crown", "look": "#f2b51c", "price": 1200},
 	],
 	# Inky's blade in boss fights. Not for sale: each is earned by beating a boss on
 	# Nightmare ("earn" is the boss; price -1 means it can't be bought).
@@ -248,6 +261,109 @@ static func draw_brush(ci: CanvasItem, pivot: Vector2, ang: float, sc: float, id
 
 
 ## Outline / shadow shade of a color (light colors get a stronger darkening).
+## Draws a hat (or glasses) on a 2D Inky, in his own coordinates (body radius 25, the
+## top of his head around y = -28, eyes at (+-9, -2)). "hat_none" draws nothing.
+static func draw_hat(ci: CanvasItem, id: String, t: float, alpha := 1.0) -> void:
+	var ink := Color("#2a2148", alpha)
+	var col := Color(color(id), alpha)
+	var white := Color(1, 1, 1, alpha)
+	var gold := Color("#ffd23f", alpha)
+	match id:
+		"hat_party":
+			var tri := PackedVector2Array([Vector2(-16, -24), Vector2(4, -66), Vector2(16, -24)])
+			ci.draw_colored_polygon(_hat_grow(tri, 3.0), ink)
+			ci.draw_colored_polygon(tri, col)
+			for k in [0.35, 0.65]:
+				ci.draw_line(Vector2(-16, -24).lerp(Vector2(4, -66), k), Vector2(16, -24).lerp(Vector2(4, -66), k), gold, 4.0, true)
+			ci.draw_circle(Vector2(4, -68), 6.0, ink)
+			ci.draw_circle(Vector2(4, -68), 4.5, gold)
+		"hat_beanie":
+			ci.draw_circle(Vector2(0, -27), 21.0, ink)
+			ci.draw_circle(Vector2(0, -27), 18.5, col)
+			ci.draw_rect(Rect2(-23, -27, 46, 30), Color(0, 0, 0, 0))
+			ci.draw_rect(Rect2(-22, -28, 44, 9), ink)
+			ci.draw_rect(Rect2(-20, -27, 40, 7), col.lightened(0.35))
+			ci.draw_circle(Vector2(0, -50), 7.5, ink)
+			ci.draw_circle(Vector2(0, -50), 6.0, white)
+		"hat_top":
+			ci.draw_rect(Rect2(-26, -32, 52, 8), ink)
+			ci.draw_rect(Rect2(-16, -68, 32, 38), ink)
+			ci.draw_rect(Rect2(-14, -66, 28, 34), col)
+			ci.draw_rect(Rect2(-14, -42, 28, 7), Color("#e8364f", alpha))
+			ci.draw_rect(Rect2(-24, -30, 48, 4), col)
+		"hat_crown":
+			var pts := PackedVector2Array([Vector2(-19, -24), Vector2(-19, -46), Vector2(-10, -36), Vector2(0, -52),
+				Vector2(10, -36), Vector2(19, -46), Vector2(19, -24)])
+			ci.draw_colored_polygon(_hat_grow(pts, 3.0), ink)
+			ci.draw_colored_polygon(pts, col)
+			ci.draw_circle(Vector2(0, -31), 4.0, Color("#e8364f", alpha))
+			ci.draw_circle(Vector2(-11, -30), 3.0, Color("#4da6ff", alpha))
+			ci.draw_circle(Vector2(11, -30), 3.0, Color("#4dd96b", alpha))
+			ci.draw_circle(Vector2(-5, -44), 2.0, Color(1, 1, 1, 0.6 * alpha))
+		"hat_wizard":
+			var cone := PackedVector2Array([Vector2(-17, -30), Vector2(10, -86), Vector2(17, -30)])
+			ci.draw_colored_polygon(_hat_grow(cone, 3.0), ink)
+			ci.draw_colored_polygon(cone, col)
+			ci.draw_colored_polygon(_ellipse(Vector2(0, -29), 30.0, 8.5), ink)
+			ci.draw_colored_polygon(_ellipse(Vector2(0, -29), 27.0, 6.5), col)
+			_hat_star(ci, Vector2(2, -54), 6.0 + sin(t * 4.0), gold)
+			ci.draw_circle(Vector2(-5, -42), 2.0, gold)
+		"hat_santa":
+			var flop := sin(t * 3.0) * 3.0
+			var cone2 := PackedVector2Array([Vector2(-18, -26), Vector2(-2, -58), Vector2(22 + flop, -48), Vector2(18, -26)])
+			ci.draw_colored_polygon(_hat_grow(cone2, 3.0), ink)
+			ci.draw_colored_polygon(cone2, col)
+			ci.draw_rect(Rect2(-22, -31, 44, 10), ink)
+			ci.draw_rect(Rect2(-20, -30, 40, 8), white)
+			ci.draw_circle(Vector2(24 + flop, -48), 7.0, ink)
+			ci.draw_circle(Vector2(24 + flop, -48), 5.5, white)
+		"hat_bow":
+			var c := Vector2(10, -28)
+			for s in [-1.0, 1.0]:
+				var wing := PackedVector2Array([c, c + Vector2(s * 17.0, -11.0), c + Vector2(s * 17.0, 9.0)])
+				ci.draw_colored_polygon(_hat_grow(wing, 2.5), ink)
+				ci.draw_colored_polygon(wing, col)
+			ci.draw_circle(c, 5.5, ink)
+			ci.draw_circle(c, 4.0, col.lightened(0.3))
+		"glasses_cool":
+			for x in [-9.0, 9.0]:
+				ci.draw_rect(Rect2(x - 8.5, -8, 17, 11), ink)
+				ci.draw_line(Vector2(x - 5, -6), Vector2(x - 1, -6), Color(1, 1, 1, 0.5 * alpha), 2.0)
+			ci.draw_line(Vector2(-1, -5), Vector2(1, -5), ink, 2.5)
+		"glasses_star":
+			for x in [-10.0, 10.0]:
+				_hat_star(ci, Vector2(x, -3), 11.0, ink)
+				_hat_star(ci, Vector2(x, -3), 8.5, col)
+				ci.draw_circle(Vector2(x, -3), 3.5, Color("#2a2148", 0.35 * alpha))
+			ci.draw_line(Vector2(-2, -4), Vector2(2, -4), ink, 2.5)
+
+
+static func _ellipse(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 24:
+		var a := TAU * i / 24.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
+
+
+static func _hat_grow(pts: PackedVector2Array, by: float) -> PackedVector2Array:
+	var c := Vector2.ZERO
+	for p in pts:
+		c += p
+	c /= pts.size()
+	var out := PackedVector2Array()
+	for p in pts:
+		out.append(p + (p - c).normalized() * by)
+	return out
+
+
+static func _hat_star(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		pts.append(c + Vector2.from_angle(-PI * 0.5 + TAU * i / 10.0) * (r if i % 2 == 0 else r * 0.45))
+	ci.draw_colored_polygon(pts, col)
+
+
 static func dark(c: Color) -> Color:
 	return c.darkened(0.62 if c.get_luminance() > 0.7 else 0.5)
 

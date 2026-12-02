@@ -23,6 +23,8 @@ var scarf_dark := Color("#d9442a")
 ## The looks in use (shop item ids). The shop preview sets these directly.
 var inky_id := ""
 var ribbon_id := ""
+## Hat or glasses (Shop "hat" item); "" = the equipped one.
+var hat_id := ""
 var body := BODY
 var body_dark := BODY_DARK
 ## Power-ups: wearing the propeller cap (flying) / inside a shield bubble.
@@ -39,6 +41,8 @@ func _ready() -> void:
 		inky_id = Save.equipped_id("inky")
 	if ribbon_id == "":
 		ribbon_id = Save.equipped_id("ribbon")
+	if hat_id == "":
+		hat_id = Save.equipped_id("hat")
 	_refresh_colors()
 
 
@@ -164,6 +168,8 @@ func _draw() -> void:
 		_draw_face(alpha)
 	if cap:
 		_draw_cap()
+	elif mode != Mode.SPLAT:
+		Shop.draw_hat(self, hat_id, t, alpha)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if battered and mode == Mode.RUN:
 		# Ink dripping off him.

@@ -30,6 +30,11 @@ var sfx_volume := 1.0
 var voice_volume := 1.0
 ## Colour-blind help: a ✕ on red attacks.
 var colorblind := false
+## Musical roads: drawing plays a tune ("auto" = each world's songs, or a song id).
+var road_music := true
+var road_song := "auto"
+## Race a see-through replay of your best run (endless) / today's best (daily).
+var ghost_race := true
 ## Best stars per finished level (level number -> 1..3).
 var level_stars := {}
 ## Default name: two word indexes into Profile.ADJECTIVES / Profile.NOUNS ("Brave Otter").
@@ -47,7 +52,7 @@ var avatar := 0
 ## spent. The spendable balance is total_drops - spent, so spending never lowers the
 ## lifetime total the leaderboards use.
 var owned: Array = []
-var equipped := {"inky": "", "ribbon": "", "track": "", "brush": ""}
+var equipped := {"inky": "", "ribbon": "", "track": "", "hat": "", "brush": ""}
 var spent := 0
 ## VIP (the Google Play subscription, kept up to date by Store): double ink to spend and
 ## a golden profile. bonus_drops is the extra ink VIP has earned (wallet only; the
@@ -81,6 +86,9 @@ func _ready() -> void:
 		sfx_volume = float(_cfg.get_value("settings", "sfx_volume", 1.0 if sound else 0.0))
 		voice_volume = float(_cfg.get_value("settings", "voice_volume", 1.0 if sound else 0.0))
 		colorblind = bool(_cfg.get_value("settings", "colorblind", false))
+		road_music = bool(_cfg.get_value("settings", "road_music", true))
+		road_song = String(_cfg.get_value("settings", "road_song", "auto"))
+		ghost_race = bool(_cfg.get_value("settings", "ghost_race", true))
 		name_a = int(_cfg.get_value("profile", "name_a", -1))
 		name_b = int(_cfg.get_value("profile", "name_b", -1))
 		avatar = int(_cfg.get_value("profile", "avatar", 0))
@@ -309,6 +317,36 @@ func set_volume(which: String, v: float) -> void:
 	_write()
 
 
+func set_road_music(on: bool) -> void:
+	road_music = on
+	_write()
+
+
+func set_ghost_race(on: bool) -> void:
+	ghost_race = on
+	_write()
+
+
+## Ghost runs live in their own small files (on this device only).
+func save_ghost(kind: String, data: Dictionary) -> void:
+	var f := FileAccess.open("user://ghost_%s.json" % kind, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(data))
+
+
+func load_ghost(kind: String) -> Dictionary:
+	var path := "user://ghost_%s.json" % kind
+	if not FileAccess.file_exists(path):
+		return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return d if d is Dictionary else {}
+
+
+func set_road_song(id: String) -> void:
+	road_song = id
+	_write()
+
+
 func set_colorblind(on: bool) -> void:
 	colorblind = on
 	_write()
@@ -525,6 +563,9 @@ func _write() -> void:
 	_cfg.set_value("settings", "sfx_volume", sfx_volume)
 	_cfg.set_value("settings", "voice_volume", voice_volume)
 	_cfg.set_value("settings", "colorblind", colorblind)
+	_cfg.set_value("settings", "road_music", road_music)
+	_cfg.set_value("settings", "road_song", road_song)
+	_cfg.set_value("settings", "ghost_race", ghost_race)
 	_cfg.set_value("levels", "stars", level_stars)
 	_cfg.set_value("profile", "name_a", name_a)
 	_cfg.set_value("profile", "name_b", name_b)

@@ -81,6 +81,7 @@ func _draw() -> void:
 	for c in gen.critters:
 		if c.pos.y > top - 80.0 and c.pos.y < bottom + 80.0:
 			_draw_critter(c)
+	_draw_ghost_race(top, bottom)
 	var inky_pos: Vector2 = main.inky.position
 	for hz in gen.hazards:
 		if hz.pos.y > top - 200.0 and hz.pos.y < bottom + 200.0:
@@ -221,7 +222,14 @@ func _draw_ink(track: Track) -> void:
 
 func _ink_stroke(run: PackedVector2Array) -> void:
 	# Golden ink power-up: the road shines gold while drawing is free.
-	Shop.draw_track(self, run, "track_gold" if main.golden_t > 0.0 else track_id, time)
+	var look: String = track_id
+	if main.golden_t > 0.0:
+		look = "track_gold"
+	elif main.rainbow_t > 0.0:
+		look = "track_rainbow"
+	elif main.ice_t > 0.0:
+		look = "ribbon_icicle"
+	Shop.draw_track(self, run, look, time)
 
 
 func _draw_droplet(dp: Droplet) -> void:
@@ -408,6 +416,27 @@ func _draw_dropped(isl: Island) -> void:
 		draw_set_transform(Vector2.ZERO)
 	else:
 		draw_texture_rect(isl.texture, Rect2(r.position + off, r.size), false, Color(1, 1, 1, a))
+
+
+## The ghost race: a see-through Inky replaying your best run, with a label.
+func _draw_ghost_race(top: float, bottom: float) -> void:
+	if main.ghost.is_empty() or main.state != main.State.PLAYING:
+		return
+	var p: Vector2 = main.ghost_pos()
+	if not p.is_finite() or p.y < top - 100.0 or p.y > bottom + 100.0:
+		return
+	var done: bool = main.ghost_done()
+	var a := 0.22 if done else 0.42
+	var bob := sin(time * 6.0) * 4.0
+	var c := p + Vector2(0, -14.0 + bob)
+	var body := Color("#c9b8ff")
+	draw_colored_polygon(Shapes.drop(c + Vector2(0, 4), Inky.R + 3.5), Color("#6a5aa8", a))
+	draw_colored_polygon(Shapes.drop(c + Vector2(0, 4), Inky.R), Color(body, a))
+	for sx in [-1.0, 1.0]:
+		draw_circle(c + Vector2(sx * 9.0, -2.0), 5.0, Color(1, 1, 1, a + 0.2))
+		draw_circle(c + Vector2(sx * 9.0, -1.0), 2.6, Color("#2a2148", a + 0.2))
+	var tag: String = "GHOST FELL HERE" if done else String(main.ghost_label)
+	UiKit.draw_text(self, tag, c.x, c.y - Inky.R - 22.0, 20, Color(1, 1, 1, 0.85 if not done else 0.6), 5)
 
 
 ## A lost critter waving for help, or (once rescued) hopping off happily.

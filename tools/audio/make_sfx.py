@@ -128,6 +128,8 @@ SOUNDS = {
                            "punchy, not too long."),
     "tile_note": (0.8, "A single bright, clean piano note (middle C, C4), soft attack and a short ringing tail, "
                        "no other sounds, isolated."),
+    "boing": (0.8, "A bouncy cartoon spring boing, springy and playful, short and clean."),
+    "ice_whoosh": (1.0, "A frosty magical whoosh with sparkling ice chimes, cartoon power-up, short."),
     "ghost_boo": (1.0, "A cute cartoon ghost going 'wooOOoo', airy and spooky but friendly, short."),
     # The story book
     "page_turn": (0.9, "A single thick storybook page being turned, a crisp papery flip and soft whoosh, close up."),

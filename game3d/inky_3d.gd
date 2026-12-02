@@ -42,11 +42,110 @@ static func toon(col: Color, gloss: float = 0.45, outline: float = 0.0) -> Shade
 	return m
 
 
+var hat_node: Node3D
+var hat_id := ""
+
+
 func _ready() -> void:
 	model = MODEL.instantiate()
 	add_child(model)
 	_collect(model)
 	_apply_materials()
+	set_hat(Save.equipped_id("hat"))
+
+
+## Builds the hat (or glasses) out of simple shapes on Inky's head.
+func set_hat(id: String) -> void:
+	hat_id = id
+	if hat_node != null:
+		hat_node.queue_free()
+	hat_node = Node3D.new()
+	var head: Node3D = parts.get("Inky", model)
+	head.add_child(hat_node)
+	var col := Shop.color(id)
+	var ink := Color("#2a2148")
+	var gold := Color("#ffd23f")
+	var white := Color("#fffaf0")
+	match id:
+		"hat_party":
+			_hat_part(_cone(0.26, 0.0, 0.5), col, Vector3(0.03, 1.25, 0), Vector3(0, 0, -0.15))
+			_hat_part(_ball(0.07), gold, Vector3(0.07, 1.52, 0))
+		"hat_beanie":
+			var dome := SphereMesh.new()
+			dome.radius = 0.36
+			dome.height = 0.48
+			dome.is_hemisphere = true
+			_hat_part(dome, col, Vector3(0, 1.02, 0))
+			_hat_part(_cone(0.37, 0.37, 0.1), col.lightened(0.35), Vector3(0, 1.04, 0))
+			_hat_part(_ball(0.09), white, Vector3(0, 1.31, 0))
+		"hat_top":
+			_hat_part(_cone(0.42, 0.42, 0.035), ink, Vector3(0, 1.08, 0))
+			_hat_part(_cone(0.25, 0.25, 0.42), col, Vector3(0, 1.3, 0))
+			_hat_part(_cone(0.255, 0.255, 0.08), Color("#e8364f"), Vector3(0, 1.14, 0))
+		"hat_crown":
+			_hat_part(_cone(0.3, 0.3, 0.16), col, Vector3(0, 1.12, 0))
+			for i in 5:
+				var a := TAU * i / 5.0
+				_hat_part(_cone(0.07, 0.0, 0.16), col, Vector3(cos(a) * 0.26, 1.27, sin(a) * 0.26))
+			_hat_part(_ball(0.05), Color("#e8364f"), Vector3(0, 1.13, 0.3))
+		"hat_wizard":
+			_hat_part(_cone(0.5, 0.5, 0.03), col, Vector3(0, 1.08, 0))
+			_hat_part(_cone(0.3, 0.0, 0.75), col, Vector3(0.05, 1.45, 0), Vector3(0, 0, -0.18))
+			_hat_part(_ball(0.06), gold, Vector3(0.0, 1.35, 0.27))
+		"hat_santa":
+			_hat_part(_cone(0.32, 0.0, 0.55), col, Vector3(0.08, 1.3, 0), Vector3(0, 0, -0.55))
+			var rim := TorusMesh.new()
+			rim.inner_radius = 0.26
+			rim.outer_radius = 0.38
+			_hat_part(rim, white, Vector3(0, 1.06, 0))
+			_hat_part(_ball(0.09), white, Vector3(0.33, 1.42, 0))
+		"hat_bow":
+			for s in [-1.0, 1.0]:
+				var w := _hat_part(_ball(0.13), col, Vector3(0.18 + s * 0.14, 1.12, 0.1))
+				w.scale = Vector3(1.0, 0.7, 0.45)
+			_hat_part(_ball(0.07), col.lightened(0.3), Vector3(0.18, 1.12, 0.12))
+		"glasses_cool":
+			for s in [-1.0, 1.0]:
+				var lens := BoxMesh.new()
+				lens.size = Vector3(0.26, 0.16, 0.04)
+				_hat_part(lens, ink, Vector3(s * 0.2, 0.68, 0.56))
+			var bridge := BoxMesh.new()
+			bridge.size = Vector3(0.16, 0.03, 0.03)
+			_hat_part(bridge, ink, Vector3(0, 0.72, 0.58))
+		"glasses_star":
+			for s in [-1.0, 1.0]:
+				var star := CylinderMesh.new()
+				star.top_radius = 0.16
+				star.bottom_radius = 0.16
+				star.height = 0.04
+				star.radial_segments = 5
+				_hat_part(star, col, Vector3(s * 0.21, 0.67, 0.57), Vector3(PI * 0.5, 0, 0))
+
+
+func _hat_part(mesh: Mesh, col: Color, pos: Vector3, rot := Vector3.ZERO) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = toon(col, 0.4, 0.014)
+	mi.position = pos
+	mi.rotation = rot
+	hat_node.add_child(mi)
+	return mi
+
+
+func _cone(bottom: float, top: float, h: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.bottom_radius = bottom
+	c.top_radius = top
+	c.height = h
+	c.radial_segments = 24
+	return c
+
+
+func _ball(r: float) -> SphereMesh:
+	var s := SphereMesh.new()
+	s.radius = r
+	s.height = r * 2.0
+	return s
 
 
 func _collect(n: Node) -> void:

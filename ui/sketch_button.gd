@@ -58,8 +58,19 @@ func _draw() -> void:
 		_bag(ic, 21.0)
 	elif icon_kind == "box":
 		_box(ic, 21.0)
+	elif icon_kind == "hero":
+		_hero(ic, 21.0)
 	else:
 		_brush(ic, 22.0)
+
+
+## A little character face (the heroes button).
+func _hero(c: Vector2, s: float) -> void:
+	draw_colored_polygon(Shapes.drop(c + Vector2(0, s * 0.15), s * 0.85), UiKit.INK_DARK)
+	draw_colored_polygon(Shapes.drop(c + Vector2(0, s * 0.15), s * 0.68), Color("#ff6a2a"))
+	for sx in [-1.0, 1.0]:
+		draw_circle(c + Vector2(sx * s * 0.27, s * 0.1), s * 0.17, Color.WHITE)
+		draw_circle(c + Vector2(sx * s * 0.27, s * 0.13), s * 0.09, UiKit.INK_DARK)
 
 
 func _pill_point(r: Rect2, rad: float, u: float) -> Vector2:

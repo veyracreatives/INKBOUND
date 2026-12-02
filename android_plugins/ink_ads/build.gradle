@@ -8,6 +8,8 @@ plugins {
 ext.deps = [
     godot: 'org.godotengine:godot:4.7.2.stable',
     ads  : 'com.google.android.gms:play-services-ads:24.4.0',
+    review: 'com.google.android.play:review:2.0.2',
+    analytics: 'com.google.firebase:firebase-analytics:22.1.2',
 ]
 
 android {
@@ -25,6 +27,8 @@ android {
 dependencies {
     compileOnly deps.godot
     implementation deps.ads
+    implementation deps.review
+    implementation deps.analytics
 }
 
 def binDir = file('../../addons/ink_ads/bin')

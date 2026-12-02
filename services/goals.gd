@@ -159,7 +159,7 @@ func _ensure_missions() -> void:
 
 
 static func mission_text(m: Dictionary) -> String:
-	var t := String(MISSIONS[m.kind].text)
+	var t := UiKit.t(String(MISSIONS[m.kind].text))
 	return t % int(m.target) if t.contains("%d") else t
 
 

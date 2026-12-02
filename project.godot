@@ -31,6 +31,7 @@ Store="*res://services/store.gd"
 Goals="*res://services/goals.gd"
 Crash="*res://services/crash.gd"
 Ads="*res://services/ads.gd"
+Engage="*res://services/engage.gd"
 
 [display]
 
@@ -41,6 +42,10 @@ window/size/window_height_override=880
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=1
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://translations/strings.es.translation", "res://translations/strings.pt.translation", "res://translations/strings.fr.translation", "res://translations/strings.de.translation", "res://translations/strings.id.translation", "res://translations/strings.hi.translation")
 
 [rendering]
 

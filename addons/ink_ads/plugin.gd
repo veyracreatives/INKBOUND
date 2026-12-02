@@ -19,7 +19,8 @@ func _exit_tree() -> void:
 class ExportPlugin extends EditorExportPlugin:
 	const NAME := "InkAds"
 	# Keep in step with android_plugins/ink_ads/build.gradle.
-	const DEPS := ["com.google.android.gms:play-services-ads:24.4.0"]
+	const DEPS := ["com.google.android.gms:play-services-ads:24.4.0", "com.google.android.play:review:2.0.2",
+		"com.google.firebase:firebase-analytics:22.1.2"]
 
 	func _get_name() -> String:
 		return NAME

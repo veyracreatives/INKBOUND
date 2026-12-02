@@ -35,6 +35,10 @@ var road_music := true
 var road_song := "auto"
 ## Race a see-through replay of your best run (endless) / today's best (daily).
 var ghost_race := true
+## Daily reminder notification, anonymous usage stats, and the language ("" = the phone's).
+var reminder := true
+var share_stats := true
+var language := ""
 ## Best stars per finished level (level number -> 1..3).
 var level_stars := {}
 ## Default name: two word indexes into Profile.ADJECTIVES / Profile.NOUNS ("Brave Otter").
@@ -52,7 +56,7 @@ var avatar := 0
 ## spent. The spendable balance is total_drops - spent, so spending never lowers the
 ## lifetime total the leaderboards use.
 var owned: Array = []
-var equipped := {"inky": "", "ribbon": "", "track": "", "hat": "", "brush": ""}
+var equipped := {"inky": "", "ribbon": "", "track": "", "hat": "", "brush": "", "character": ""}
 var spent := 0
 ## VIP (the Google Play subscription, kept up to date by Store): double ink to spend and
 ## a golden profile. bonus_drops is the extra ink VIP has earned (wallet only; the
@@ -89,6 +93,9 @@ func _ready() -> void:
 		road_music = bool(_cfg.get_value("settings", "road_music", true))
 		road_song = String(_cfg.get_value("settings", "road_song", "auto"))
 		ghost_race = bool(_cfg.get_value("settings", "ghost_race", true))
+		reminder = bool(_cfg.get_value("settings", "reminder", true))
+		share_stats = bool(_cfg.get_value("settings", "share_stats", true))
+		language = String(_cfg.get_value("settings", "language", ""))
 		name_a = int(_cfg.get_value("profile", "name_a", -1))
 		name_b = int(_cfg.get_value("profile", "name_b", -1))
 		avatar = int(_cfg.get_value("profile", "avatar", 0))
@@ -113,6 +120,7 @@ func _ready() -> void:
 		equipped.ribbon = Shop.OLD_SCARVES[clampi(scarf, 0, Shop.OLD_SCARVES.size() - 1)]
 	if name_a < 0 or name_b < 0:
 		reroll_name()
+	apply_language()
 
 
 func show_tutorial() -> bool:
@@ -231,6 +239,13 @@ func owns(id: String) -> bool:
 	var page := Shop.sticker_page(id)
 	if page >= 0:
 		return Stickers.page_done(page)
+	var boss := Shop.boss_unlock(id)
+	if boss != "":
+		var done: Dictionary = goals.get("duels", {})
+		for m in Bosses.MODES:
+			if done.get(Bosses.done_key(boss, m), false):
+				return true
+		return bool(done.get(boss, false))
 	var earn := Shop.earned_by(id)
 	if earn != "":
 		# Earned by beating that boss on Nightmare.
@@ -320,6 +335,37 @@ func set_volume(which: String, v: float) -> void:
 func set_road_music(on: bool) -> void:
 	road_music = on
 	_write()
+
+
+func set_reminder(on: bool) -> void:
+	reminder = on
+	_write()
+
+
+func set_share_stats(on: bool) -> void:
+	share_stats = on
+	_write()
+
+
+## Languages the game is translated into (locale code -> its own name). "" = the phone's.
+const LANGUAGES := {"": "Auto", "en": "English", "es": "Español", "pt": "Português", "fr": "Français",
+	"de": "Deutsch", "id": "Bahasa Indonesia", "hi": "हिन्दी"}
+
+
+func set_language(code: String) -> void:
+	language = code
+	_write()
+	apply_language()
+
+
+## Uses the chosen language, or the phone's when it's one we have (else English).
+func apply_language() -> void:
+	var code := language
+	if code == "":
+		code = OS.get_locale_language()
+		if not LANGUAGES.has(code):
+			code = "en"
+	TranslationServer.set_locale(code)
 
 
 func set_ghost_race(on: bool) -> void:
@@ -566,6 +612,9 @@ func _write() -> void:
 	_cfg.set_value("settings", "road_music", road_music)
 	_cfg.set_value("settings", "road_song", road_song)
 	_cfg.set_value("settings", "ghost_race", ghost_race)
+	_cfg.set_value("settings", "reminder", reminder)
+	_cfg.set_value("settings", "share_stats", share_stats)
+	_cfg.set_value("settings", "language", language)
 	_cfg.set_value("levels", "stars", level_stars)
 	_cfg.set_value("profile", "name_a", name_a)
 	_cfg.set_value("profile", "name_b", name_b)

@@ -75,6 +75,23 @@ const ITEMS := {
 		{"id": "track_coral", "name": "Coral", "look": "#ff7f6e", "price": -1, "sticker": 3},
 		{"id": "track_brass", "name": "Brass", "look": "#c9a23a", "price": -1, "sticker": 7},
 	],
+	# Playable characters (picked on the character screen, not in the shop's tabs).
+	# "boss": beating that boss (any difficulty) unlocks it instead of a price.
+	"character": [
+		{"id": "char_inky", "name": "Inky", "look": "#3a7bf0", "price": 0},
+		{"id": "char_sprout", "name": "Sprout", "look": "#7ad94f", "price": 600},
+		{"id": "char_splash", "name": "Splash", "look": "#3fc8ff", "price": 900},
+		{"id": "char_volt", "name": "Volt", "look": "#ffd23f", "price": 1200},
+		{"id": "char_frost", "name": "Frost", "look": "#eaf6ff", "price": -1, "boss": "ice"},
+		{"id": "char_blaze", "name": "Blaze", "look": "#ff6a2a", "price": -1, "boss": "fire"},
+		{"id": "char_nova", "name": "Nova", "look": "#8a4fe0", "price": 2000},
+		{"id": "char_rocky", "name": "Rocky", "look": "#b8a48c", "price": 700},
+		{"id": "char_shelly", "name": "Shelly", "look": "#3fbfa8", "price": 1000},
+		{"id": "char_gummy", "name": "Gummy", "look": "#ff6fae", "price": 1100},
+		{"id": "char_cog", "name": "Cog", "look": "#d9a441", "price": 1500},
+		{"id": "char_nimbus", "name": "Nimbus", "look": "#e6ecf5", "price": 1600},
+		{"id": "char_boo", "name": "Boo", "look": "#f4f0ff", "price": -1, "sticker": 6},
+	],
 	# Hats and glasses Inky wears (drawn by draw_hat, built in 3D by Inky3D).
 	"hat": [
 		{"id": "hat_none", "name": "No Hat", "look": "#d8d0c4", "price": 0},
@@ -154,6 +171,11 @@ static func color(id: String, phase := 0.0) -> Color:
 	var f := fposmod(phase, 1.0) * pal.size()
 	var i := int(f)
 	return (pal[i] as Color).lerp(pal[(i + 1) % pal.size()], smoothstep(0.0, 1.0, f - i))
+
+
+## The boss whose defeat (any difficulty) unlocks this character ("" if bought).
+static func boss_unlock(id: String) -> String:
+	return String(item(id).get("boss", ""))
 
 
 ## The sticker-book page (world) whose completion earns this item, or -1.

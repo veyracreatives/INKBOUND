@@ -32,9 +32,9 @@ const LEET := {"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "8": 
 static func problem(name: String) -> String:
 	var n := name.strip_edges()
 	if n.length() < MIN_LEN:
-		return "Names need at least %d characters." % MIN_LEN
+		return UiKit.t("Names need at least %d characters.") % MIN_LEN
 	if n.length() > MAX_LEN:
-		return "Names can be up to %d characters." % MAX_LEN
+		return UiKit.t("Names can be up to %d characters.") % MAX_LEN
 	var re := RegEx.create_from_string("^[A-Za-z0-9][A-Za-z0-9 _]*[A-Za-z0-9]$")
 	if re.search(n) == null:
 		return "Use letters, numbers, spaces or _ only."

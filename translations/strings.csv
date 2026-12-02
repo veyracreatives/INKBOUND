@@ -1,0 +1,500 @@
+keys,es,pt,fr,de,id,hi
+  (+%d VIP),  (+%d VIP),  (+%d VIP),  (+%d VIP),  (+%d VIP),  (+%d VIP),  (+%d VIP)
+  (you),  (tú),  (você),  (toi),  (du),  (kamu),  (आप)
+ Available in the Google Play version., Disponible en la versión de Google Play., Disponível na versão do Google Play., Disponible dans la version Google Play., In der Google-Play-Version verfügbar., Tersedia di versi Google Play., Google Play वर्ज़न में उपलब्ध।
+ Unlocks through Google Play., Se desbloquea con Google Play., Desbloqueia pelo Google Play., Se débloque via Google Play., Wird über Google Play freigeschaltet., Dibuka lewat Google Play., Google Play से अनलॉक होता है।
+ to unlock, para desbloquear, para desbloquear, pour débloquer, zum Freischalten, untuk membuka, अनलॉक करने के लिए
+%d / %d XP to level %d,%d / %d XP para nivel %d,%d / %d XP para o nível %d,%d / %d XP pour le niveau %d,%d / %d XP bis Level %d,%d / %d XP ke level %d,"%d / %d XP, लेवल %d के लिए"
+%d boss%s  •  more on the way,%d jefe%s  •  vienen más,%d chefe%s  •  mais a caminho,%d boss%s  •  d'autres arrivent,%d Boss%s  •  weitere folgen,%d bos%s  •  segera bertambah,%d बॉस%s  •  और आ रहे हैं
+%d of %d continues left this run,%d de %d continuaciones en esta partida,%d de %d continues nesta corrida,%d sur %d reprises pour cette course,%d von %d Fortsetzungen in diesem Lauf,%d dari %d lanjutan tersisa,इस रन में %d / %d कंटिन्यू बाकी
+%d of %d revives left,%d de %d revividas,%d de %d revividas,%d sur %d résurrections,%d von %d Wiederbelebungen,%d dari %d hidup lagi,%d / %d रिवाइव बाकी
+%d of %d unlocked,%d de %d desbloqueados,%d de %d desbloqueados,%d sur %d débloqués,%d von %d freigeschaltet,%d dari %d terbuka,%d / %d अनलॉक
+%d tries this session. Impressive consistency.,%d intentos esta vez. Qué constancia.,%d tentativas nesta sessão. Que constância.,%d essais cette fois. Quelle constance.,%d Versuche diesmal. Beeindruckend beständig.,%d percobaan sesi ini. Konsisten sekali.,इस बार %d कोशिशें। ग़ज़ब की लगन।
+%s is coming soon...,%s llegará pronto...,%s chega em breve...,%s arrive bientôt...,%s kommt bald...,%s segera hadir...,%s जल्द आ रहा है...
+%s says hi!  +%d,¡%s te saluda!  +%d,%s diz oi!  +%d,%s te dit coucou !  +%d,%s sagt hallo!  +%d,%s menyapa!  +%d,%s ने हाय कहा!  +%d
+%s to unlock!,¡%s para desbloquear!,%s para desbloquear!,%s pour débloquer !,%s zum Freischalten!,%s untuk membuka!,अनलॉक करने के लिए %s!
+%s unlocked!,¡%s desbloqueado!,%s desbloqueado!,%s débloqué !,%s freigeschaltet!,%s terbuka!,%s अनलॉक हुआ!
++%d XP,+%d XP,+%d XP,+%d XP,+%d XP,+%d XP,+%d XP
++%d ink,+%d tinta,+%d tinta,+%d encre,+%d Tinte,+%d tinta,+%d स्याही
+1 revive this fight,1 revivida en esta pelea,1 revivida nesta luta,1 résurrection ce combat,1 Wiederbelebung in diesem Kampf,1 hidup lagi di duel ini,इस लड़ाई में 1 रिवाइव
+10 worlds  •  100 levels,10 mundos  •  100 niveles,10 mundos  •  100 fases,10 mondes  •  100 niveaux,10 Welten  •  100 Level,10 dunia  •  100 level,10 दुनिया  •  100 लेवल
+A fire spirit with a hot temper and a warm heart.,Un espíritu de fuego con mal genio y gran corazón.,Um espírito de fogo esquentado e de bom coração.,Un esprit de feu au sang chaud et au cœur tendre.,Ein Feuergeist mit hitzigem Gemüt und warmem Herzen.,Roh api yang mudah panas tapi berhati hangat.,गर्म मिज़ाज और नर्म दिल वाली आग की आत्मा।
+A little seedling who grew up doodling in the meadow.,Un brotecito que creció dibujando en la pradera.,Uma mudinha que cresceu rabiscando no prado.,Une petite pousse qui a grandi en gribouillant dans le pré.,"Ein kleiner Setzling, der kritzelnd auf der Wiese aufwuchs.",Tunas kecil yang besar sambil mencoret di padang.,एक नन्हा पौधा जो घास के मैदान में चित्र बनाते बड़ा हुआ।
+A little storm cloud with a big sunny mood.,Una nubecita de tormenta con muy buen humor.,Uma nuvenzinha de tempestade de ótimo humor.,Un petit nuage d'orage d'humeur ensoleillée.,Eine kleine Gewitterwolke mit sonniger Laune.,Awan badai kecil yang selalu ceria.,"एक छोटा तूफ़ानी बादल, पर मूड धूप जैसा।"
+"A pebble from the Crayon Desert. Tough outside, soft inside.","Una piedrita del Desierto de Crayón. Dura por fuera, tierna por dentro.","Uma pedrinha do Deserto de Giz. Durona por fora, fofa por dentro.","Un caillou du Désert de Craie. Dur dehors, tendre dedans.","Ein Kiesel aus der Kreidewüste. Außen hart, innen weich.","Kerikil dari Gurun Krayon. Keras di luar, lembut di dalam.","क्रेयॉन रेगिस्तान का कंकड़। बाहर से सख़्त, अंदर से नर्म।"
+A regular endless run.,Una partida sin fin normal.,Uma corrida infinita normal.,Une course sans fin classique.,Ein normaler Endlos-Lauf.,Lari tanpa akhir biasa.,एक सामान्य एंडलेस रन।
+A rival boss every 500 m!,¡Un jefe rival cada 500 m!,Um chefe rival a cada 500 m!,Un boss rival tous les 500 m !,Alle 500 m ein Rivalen-Boss!,Bos rival tiap 500 m!,हर 500 मी. पर एक प्रतिद्वंद्वी बॉस!
+ABSOLUTE ZERO,CERO ABSOLUTO,ZERO ABSOLUTO,ZÉRO ABSOLU,ABSOLUTER NULLPUNKT,NOL MUTLAK,परम शून्य
+ABSOLUTE... ZERO!,¡CERO... ABSOLUTO!,ZERO... ABSOLUTO!,ZÉRO... ABSOLU !,ABSOLUTER... NULLPUNKT!,NOL... MUTLAK!,परम... शून्य!
+ACHIEVEMENT!,¡LOGRO!,CONQUISTA!,SUCCÈS !,ERFOLG!,PENCAPAIAN!,उपलब्धि!
+ACHIEVEMENTS,LOGROS,CONQUISTAS,SUCCÈS,ERFOLGE,PENCAPAIAN,उपलब्धियाँ
+ACHIEVEMENTS %d/%d,LOGROS %d/%d,CONQUISTAS %d/%d,SUCCÈS %d/%d,ERFOLGE %d/%d,PENCAPAIAN %d/%d,उपलब्धियाँ %d/%d
+ADMIN MODE ON,MODO ADMIN ACTIVO,MODO ADMIN LIGADO,MODE ADMIN ACTIVÉ,ADMIN-MODUS AN,MODE ADMIN AKTIF,एडमिन मोड चालू
+ADMIN SAVE!,¡SALVADO POR ADMIN!,SALVO PELO ADMIN!,SAUVÉ PAR L'ADMIN !,ADMIN-RETTUNG!,DISELAMATKAN ADMIN!,एडमिन ने बचाया!
+ADVENTURE,AVENTURA,AVENTURA,AVENTURE,ABENTEUER,PETUALANGAN,रोमांच
+AVALANCHE!,¡AVALANCHA!,AVALANCHE!,AVALANCHE !,LAWINE!,LONGSOR!,हिमस्खलन!
+Admin mode is ON! Turn it off any time from the home screen.,¡Modo admin activado! Desactívalo cuando quieras desde el inicio.,Modo admin ligado! Desligue quando quiser na tela inicial.,Mode admin activé ! Désactive-le quand tu veux depuis l'accueil.,Admin-Modus ist an! Du kannst ihn jederzeit auf dem Startbildschirm ausschalten.,Mode admin aktif! Matikan kapan saja dari layar utama.,एडमिन मोड चालू! होम स्क्रीन से कभी भी बंद करें।
+Admin mode is off. Back to your real progress!,Modo admin desactivado. ¡De vuelta a tu progreso real!,Modo admin desligado. De volta ao seu progresso real!,Mode admin désactivé. Retour à ta vraie progression !,Admin-Modus ist aus. Zurück zu deinem echten Fortschritt!,Mode admin mati. Kembali ke progresmu yang asli!,एडमिन मोड बंद। अपनी असली प्रगति पर वापस!
+"And so, Inky's training began.",Y así comenzó el entrenamiento de Inky.,E assim começou o treino de Inky.,Et c'est ainsi que commença l'entraînement d'Inky.,Und so begann Inkys Training.,Maka dimulailah latihan Inky.,और इस तरह इंकी का प्रशिक्षण शुरू हुआ।
+"Anonymous: which levels are hard, so we can make the game better.","Anónimo: qué niveles cuestan, para mejorar el juego.","Anônimo: quais fases são difíceis, para melhorar o jogo.","Anonyme : quels niveaux sont durs, pour améliorer le jeu.","Anonym: welche Level schwer sind, damit wir das Spiel verbessern können.","Anonim: level mana yang sulit, agar game makin baik.","गुमनाम: कौन से लेवल कठिन हैं, ताकि हम गेम बेहतर बना सकें।"
+BACK,VOLVER,VOLTAR,RETOUR,ZURÜCK,KEMBALI,वापस
+BACK IN THE FIGHT!,¡DE VUELTA A LA PELEA!,DE VOLTA À LUTA!,DE RETOUR AU COMBAT !,ZURÜCK IM KAMPF!,KEMBALI BERTARUNG!,फिर से लड़ाई में!
+BACK IN THE RUN!,¡DE VUELTA EN CARRERA!,DE VOLTA À CORRIDA!,DE RETOUR DANS LA COURSE !,ZURÜCK IM LAUF!,KEMBALI BERLARI!,फिर से रन में!
+BECOME VIP,HAZTE VIP,SEJA VIP,DEVIENS VIP,WERDE VIP,JADI VIP,VIP बनें
+BEGIN TRAINING,EMPEZAR ENTRENAMIENTO,COMEÇAR TREINO,COMMENCER L'ENTRAÎNEMENT,TRAINING STARTEN,MULAI LATIHAN,प्रशिक्षण शुरू करें
+BEST %d m,RÉCORD %d m,RECORDE %d m,RECORD %d m,BESTWERT %d m,TERBAIK %d m,बेस्ट %d मी.
+BEST RUN,MEJOR CARRERA,MELHOR CORRIDA,MEILLEURE COURSE,BESTER LAUF,LARI TERBAIK,बेस्ट रन
+BLADE,ESPADA,LÂMINA,LAME,KLINGE,PEDANG,तलवार
+BLIZZARD!,¡VENTISCA!,NEVASCA!,BLIZZARD !,SCHNEESTURM!,BADAI SALJU!,बर्फ़ीला तूफ़ान!
+BLOCKED!,¡BLOQUEADO!,BLOQUEADO!,BLOQUÉ !,GEBLOCKT!,DITANGKIS!,रोका!
+BOARD,TABLA,RANKING,CLASSEMENT,RANGLISTE,PAPAN,बोर्ड
+BOING!,¡BOING!,BOING!,BOING !,BOING!,BOING!,बोइंग!
+BOING!  (last one),¡BOING!  (el último),BOING!  (o último),BOING !  (le dernier),BOING!  (der letzte),BOING!  (terakhir),बोइंग!  (आख़िरी)
+BONUS,BONUS,BÔNUS,BONUS,BONUS,BONUS,बोनस
+BONUS PATH!,¡CAMINO BONUS!,CAMINHO BÔNUS!,CHEMIN BONUS !,BONUSWEG!,JALUR BONUS!,बोनस रास्ता!
+BOSS,JEFE,CHEFE,BOSS,BOSS,BOS,बॉस
+BOSS DEFEATED!,¡JEFE DERROTADO!,CHEFE DERROTADO!,BOSS VAINCU !,BOSS BESIEGT!,BOS KALAH!,बॉस हारा!
+BOSS FIGHT!,¡PELEA DE JEFE!,LUTA CONTRA O CHEFE!,COMBAT DE BOSS !,BOSSKAMPF!,LAWAN BOS!,बॉस की लड़ाई!
+BOSS FIGHTS,PELEAS DE JEFES,LUTAS DE CHEFES,COMBATS DE BOSS,BOSSKÄMPFE,LAWAN BOS,बॉस लड़ाइयाँ
+BOUNCY INK!,¡TINTA SALTARINA!,TINTA SALTITANTE!,ENCRE REBONDISSANTE !,HÜPFTINTE!,TINTA MEMANTUL!,उछलती स्याही!
+BRIDGE CROSSED!  +%d,¡PUENTE CRUZADO!  +%d,PONTE ATRAVESSADA!  +%d,PONT TRAVERSÉ !  +%d,BRÜCKE GESCHAFFT!  +%d,JEMBATAN DILEWATI!  +%d,पुल पार!  +%d
+BUY,COMPRAR,COMPRAR,ACHETER,KAUFEN,BELI,ख़रीदें
+BUY  ,COMPRAR  ,COMPRAR  ,ACHETER  ,KAUFEN  ,BELI  ,ख़रीदें  
+BUY  %d,COMPRAR  %d,COMPRAR  %d,ACHETER  %d,KAUFEN  %d,BELI  %d,ख़रीदें  %d
+BUY  %s,COMPRAR  %s,COMPRAR  %s,ACHETER  %s,KAUFEN  %s,BELI  %s,ख़रीदें  %s
+Beat %s,Vence a %s,Vença %s,Bats %s,Besiege %s,Kalahkan %s,%s को हराएँ
+Beat %s first!,¡Vence a %s primero!,Vença %s primeiro!,Bats %s d'abord !,Besiege zuerst %s!,Kalahkan %s dulu!,पहले %s को हराएँ!
+Beat %s in Boss Fights to unlock!,¡Vence a %s en Peleas de jefes para desbloquear!,Vença %s nas Lutas de chefes para desbloquear!,Bats %s dans les Combats de boss pour débloquer !,Besiege %s in den Bosskämpfen zum Freischalten!,Kalahkan %s di Lawan Bos untuk membuka!,अनलॉक करने के लिए बॉस लड़ाइयों में %s को हराएँ!
+Beat %s on %s,Vence a %s en %s,Vença %s no %s,Bats %s en %s,Besiege %s auf %s,Kalahkan %s di %s,%s को %s पर हराएँ
+Beat %s on Nightmare to earn it.,Vence a %s en Pesadilla para ganarlo.,Vença %s no Pesadelo para ganhar.,Bats %s en Cauchemar pour l'obtenir.,"Besiege %s auf Albtraum, um es zu verdienen.",Kalahkan %s di Mimpi Buruk untuk mendapatkannya.,पाने के लिए %s को नाइटमेयर पर हराएँ।
+Beat %s to open,Vence a %s para abrir,Vença %s para abrir,Bats %s pour ouvrir,Besiege %s zum Öffnen,Kalahkan %s untuk membuka,खोलने के लिए %s को हराएँ
+Best: %d m,Récord: %d m,Recorde: %d m,Record : %d m,Bestwert: %d m,Terbaik: %d m,बेस्ट: %d मी.
+Big Bow,Gran lazo,Laçarote,Gros nœud,Große Schleife,Pita Besar,बड़ा रिबन
+Bonk!,¡Bonk!,Bonk!,Bonk !,Bonk!,Bonk!,धड़ाम!
+"Born in a blizzard. Cool head, warm smile.","Nacido en una ventisca. Cabeza fría, sonrisa cálida.","Nasceu numa nevasca. Cabeça fria, sorriso quente.","Né dans un blizzard. Tête froide, sourire chaleureux.","Im Schneesturm geboren. Kühler Kopf, warmes Lächeln.","Lahir di badai salju. Kepala dingin, senyum hangat.","बर्फ़ीले तूफ़ान में जन्मा। ठंडा दिमाग़, गर्म मुस्कान।"
+Boss Fights,Peleas de jefes,Lutas de chefes,Combats de boss,Bosskämpfe,Lawan Bos,बॉस लड़ाइयाँ
+"Bosses won't sit still for your roads. To reach them, you must dodge and parry!","Los jefes no se quedan quietos. ¡Para alcanzarlos, esquiva y bloquea!","Os chefes não ficam parados. Para alcançá-los, desvie e apare!","Les boss ne restent pas en place. Pour les atteindre, esquive et pare !","Bosse halten nicht still. Um sie zu erreichen, musst du ausweichen und parieren!","Bos tidak mau diam. Untuk mencapainya, kamu harus menghindar dan menangkis!",बॉस एक जगह नहीं रुकते। उन तक पहुँचने के लिए बचना और रोकना होगा!
+Brass,Latón,Latão,Laiton,Messing,Kuningan,पीतल
+Bubblegum,Chicle,Chiclete,Chewing-gum,Kaugummi,Permen Karet,बबलगम
+Built in Clockwork Town. Runs on oil and optimism.,Hecho en Ciudad Engranaje. Funciona con aceite y optimismo.,Feito na Cidade das Engrenagens. Movido a óleo e otimismo.,Construit à Ville-Rouage. Carbure à l'huile et à l'optimisme.,Gebaut in Uhrwerkstadt. Läuft mit Öl und Optimismus.,Dibuat di Kota Jam. Berjalan dengan oli dan optimisme.,क्लॉकवर्क टाउन में बना। तेल और उम्मीद से चलता है।
+"But the big Blots laughed at Inky. ""Too small! Too runny! You'll never be part of a real story!""","Pero las grandes Manchas se rieron de Inky. ""¡Muy pequeño! ¡Muy aguado! ¡Nunca serás parte de una historia de verdad!""","Mas os grandes Borrões riram de Inky. ""Pequeno demais! Aguado demais! Você nunca fará parte de uma história de verdade!""",Mais les grosses Taches se moquèrent d'Inky. « Trop petit ! Trop coulant ! Tu ne feras jamais partie d'une vraie histoire ! »,Doch die großen Kleckse lachten Inky aus. „Zu klein! Zu flüssig! Du wirst nie Teil einer echten Geschichte!“,"Tapi para Noda besar menertawakan Inky. ""Terlalu kecil! Terlalu encer! Kamu tak akan pernah jadi bagian cerita sungguhan!""","पर बड़े धब्बे इंकी पर हँसे। ""बहुत छोटा! बहुत पतला! तुम कभी असली कहानी का हिस्सा नहीं बनोगे!"""
+CAN'T PARRY RED!,¡NO SE PUEDE BLOQUEAR EL ROJO!,NÃO DÁ PRA APARAR O VERMELHO!,IMPOSSIBLE DE PARER LE ROUGE !,ROT KANN MAN NICHT PARIEREN!,MERAH TAK BISA DITANGKIS!,लाल को रोक नहीं सकते!
+CANCEL,CANCELAR,CANCELAR,ANNULER,ABBRECHEN,BATAL,रद्द करें
+CHALLENGE A FRIEND,RETA A UN AMIGO,DESAFIE UM AMIGO,DÉFIE UN AMI,FORDERE EINEN FREUND,TANTANG TEMAN,दोस्त को चुनौती दें
+CHALLENGE BEATEN!,¡RETO SUPERADO!,DESAFIO VENCIDO!,DÉFI RELEVÉ !,HERAUSFORDERUNG GESCHAFFT!,TANTANGAN TERLEWATI!,चुनौती पूरी!
+CHANGE NAME,CAMBIAR NOMBRE,MUDAR NOME,CHANGER DE NOM,NAMEN ÄNDERN,GANTI NAMA,नाम बदलें
+CHARACTERS,PERSONAJES,PERSONAGENS,PERSONNAGES,FIGUREN,KARAKTER,किरदार
+CLAIM,RECLAMAR,PEGAR,RÉCUPÉRER,ABHOLEN,AMBIL,लें
+CLAIM  +%d,RECLAMAR  +%d,PEGAR  +%d,RÉCUPÉRER  +%d,ABHOLEN  +%d,AMBIL  +%d,लें  +%d
+CLASSIC,CLÁSICO,CLÁSSICO,CLASSIQUE,KLASSISCH,KLASIK,क्लासिक
+CLOSE  ✕,CERRAR  ✕,FECHAR  ✕,FERMER  ✕,SCHLIESSEN  ✕,TUTUP  ✕,बंद करें  ✕
+CLOSE ONE!,¡POR POCO!,ESSA FOI POR POUCO!,"OUF, DE PEU !",KNAPP!,NYARIS!,बाल-बाल बचे!
+CLOSER,MÁS CERCA,MAIS PERTO,PLUS PRÈS,NÄHER,LEBIH DEKAT,और पास
+COME BACK TOMORROW,VUELVE MAÑANA,VOLTE AMANHÃ,REVIENS DEMAIN,KOMM MORGEN WIEDER,KEMBALI BESOK,कल फिर आएँ
+CONTINUE,CONTINUAR,CONTINUAR,CONTINUER,WEITER,LANJUT,जारी रखें
+CONTINUE WITH GOOGLE,CONTINUAR CON GOOGLE,CONTINUAR COM O GOOGLE,CONTINUER AVEC GOOGLE,MIT GOOGLE FORTFAHREN,LANJUT DENGAN GOOGLE,Google से जारी रखें
+CONTINUE?,¿CONTINUAR?,CONTINUAR?,CONTINUER ?,WEITER?,LANJUT?,जारी रखें?
+CREATE ACCOUNT,CREAR CUENTA,CRIAR CONTA,CRÉER UN COMPTE,KONTO ERSTELLEN,BUAT AKUN,खाता बनाएँ
+CREDITS,CRÉDITOS,CRÉDITOS,CRÉDITS,MITWIRKENDE,KREDIT,क्रेडिट्स
+CRITICAL!,¡CRÍTICO!,CRÍTICO!,CRITIQUE !,KRITISCH!,KRITIS!,क्रिटिकल!
+CRITTER DAY,DÍA DE BICHITOS,DIA DOS BICHINHOS,JOUR DES BESTIOLES,TIERCHEN-TAG,HARI MAKHLUK,जीव दिवस
+CRUMBLED!,¡SE DESMORONÓ!,DESMORONOU!,EFFONDRÉ !,ZERBRÖSELT!,RUNTUH!,ढह गया!
+Carries her house on her back and a pearl on her head.,Lleva su casa en la espalda y una perla en la cabeza.,Leva a casa nas costas e uma pérola na cabeça.,Porte sa maison sur le dos et une perle sur la tête.,Trägt ihr Haus auf dem Rücken und eine Perle auf dem Kopf.,Membawa rumah di punggung dan mutiara di kepala.,पीठ पर घर और सिर पर मोती लिए घूमती है।
+Celesta,Celesta,Celesta,Célesta,Celesta,Celesta,सेलेस्टा
+Chalk,Tiza,Giz,Craie,Kreide,Kapur,चॉक
+Charcoal,Carbón,Carvão,Charbon,Kohle,Arang,कोयला
+Cherry,Cereza,Cereja,Cerise,Kirsche,Ceri,चेरी
+Classic Blue,Azul clásico,Azul clássico,Bleu classique,Klassisch Blau,Biru Klasik,क्लासिक नीला
+Classic Ink,Tinta clásica,Tinta clássica,Encre classique,Klassische Tinte,Tinta Klasik,क्लासिक स्याही
+Clover,Trébol,Trevo,Trèfle,Klee,Semanggi,तिपतिया
+Collect %d ink drops,Junta %d gotas de tinta,Colete %d gotas de tinta,Ramasse %d gouttes d'encre,Sammle %d Tintentropfen,Kumpulkan %d tetes tinta,%d स्याही बूँदें जमा करें
+Collect %d more ink drops to unlock.,Junta %d gotas más para desbloquear.,Colete mais %d gotas para desbloquear.,Ramasse encore %d gouttes pour débloquer.,Sammle noch %d Tropfen zum Freischalten.,Kumpulkan %d tetes lagi untuk membuka.,अनलॉक के लिए %d और बूँदें जमा करें।
+Collect more ink drops to unlock this.,Junta más gotas para desbloquearlo.,Colete mais gotas para desbloquear.,Ramasse plus de gouttes pour le débloquer.,"Sammle mehr Tropfen, um das freizuschalten.",Kumpulkan lebih banyak tetes untuk membukanya.,इसे अनलॉक करने के लिए और बूँदें जमा करें।
+Color of the road you draw,Color del camino que dibujas,Cor do caminho que você desenha,Couleur de la route que tu dessines,"Farbe der Straße, die du malst",Warna jalan yang kamu gambar,आपकी बनाई सड़क का रंग
+Colour-blind marks,Marcas para daltónicos,Marcas para daltônicos,Repères daltoniens,Farbenblind-Markierungen,Tanda buta warna,कलर-ब्लाइंड निशान
+Coming soon,Muy pronto,Em breve,Bientôt,Bald verfügbar,Segera hadir,जल्द आ रहा है
+Connect %d islands,Conecta %d islas,Conecte %d ilhas,Relie %d îles,Verbinde %d Inseln,Hubungkan %d pulau,%d द्वीप जोड़ें
+Cool Shades,Gafas guays,Óculos estilosos,Lunettes cool,Coole Brille,Kacamata Keren,कूल चश्मा
+Coral,Coral,Coral,Corail,Koralle,Koral,मूँगा
+Cotton Candy,Algodón de azúcar,Algodão-doce,Barbe à papa,Zuckerwatte,Gulali,बुढ़िया के बाल
+Couldn't load the leaderboard. Check your internet and try again.,No se pudo cargar la clasificación. Revisa tu internet y prueba otra vez.,Não deu para carregar o ranking. Verifique a internet e tente de novo.,Impossible de charger le classement. Vérifie ta connexion et réessaie.,Rangliste konnte nicht geladen werden. Prüfe dein Internet und versuche es erneut.,Gagal memuat papan peringkat. Cek internet dan coba lagi.,लीडरबोर्ड लोड नहीं हुआ। इंटरनेट जाँचें और फिर कोशिश करें।
+Couldn't reach the server. Check your internet and try again.,No se pudo conectar. Revisa tu internet y prueba otra vez.,Não foi possível conectar. Verifique a internet e tente de novo.,Serveur injoignable. Vérifie ta connexion et réessaie.,Server nicht erreichbar. Prüfe dein Internet und versuche es erneut.,Server tidak terjangkau. Cek internet dan coba lagi.,सर्वर तक नहीं पहुँच सके। इंटरनेट जाँचें और फिर कोशिश करें।
+Cozy Beanie,Gorro calentito,Gorro quentinho,Bonnet douillet,Kuschelmütze,Kupluk Hangat,गर्म टोपी
+Crimson,Carmesí,Carmesim,Cramoisi,Karmesin,Merah Tua,गहरा लाल
+Crumbling and sliding islands galore!,¡Islas que se desmoronan y se deslizan por todas partes!,Ilhas que desmoronam e deslizam por todo lado!,Des îles qui s'effondrent et glissent partout !,Bröckelnde und rutschende Inseln überall!,Banyak pulau runtuh dan bergeser!,ढहते और खिसकते द्वीप ही द्वीप!
+DAILY,DIARIO,DIÁRIO,QUOTIDIEN,TÄGLICH,HARIAN,रोज़ाना
+DAILY REWARD,PREMIO DIARIO,PRÊMIO DIÁRIO,RÉCOMPENSE DU JOUR,TÄGLICHE BELOHNUNG,HADIAH HARIAN,रोज़ का इनाम
+DAILY RUN,CARRERA DIARIA,CORRIDA DIÁRIA,COURSE DU JOUR,TAGESLAUF,LARI HARIAN,रोज़ का रन
+DAY,DÍA,DIA,JOUR,TAG,HARI,दिन
+DAY %d,DÍA %d,DIA %d,JOUR %d,TAG %d,HARI %d,दिन %d
+DEFEATED,DERROTADO,DERROTADO,VAINCU,BESIEGT,KALAH,हारा
+DELETE,BORRAR,APAGAR,SUPPRIMER,LÖSCHEN,HAPUS,हटाएँ
+DESCENDING,BAJANDO,DESCENDO,DESCENTE,ABSTIEG,TURUN,नीचे आ रहा
+DISABLE,DESACTIVAR,DESLIGAR,DÉSACTIVER,AUSSCHALTEN,MATIKAN,बंद करें
+DODGE!,¡ESQUIVA!,DESVIE!,ESQUIVE !,AUSWEICHEN!,HINDARI!,बचो!
+DONE,HECHO,FEITO,TERMINÉ,FERTIG,SELESAI,हो गया
+DOUBLE SLASH!,¡DOBLE TAJO!,CORTE DUPLO!,DOUBLE ENTAILLE !,DOPPELHIEB!,TEBASAN GANDA!,डबल वार!
+Daily reminder,Recordatorio diario,Lembrete diário,Rappel quotidien,Tägliche Erinnerung,Pengingat harian,रोज़ का रिमाइंडर
+Delete my account,Borrar mi cuenta,Apagar minha conta,Supprimer mon compte,Mein Konto löschen,Hapus akun saya,मेरा खाता हटाएँ
+Dodge the red circles!,¡Esquiva los círculos rojos!,Desvie dos círculos vermelhos!,Esquive les cercles rouges !,Weiche den roten Kreisen aus!,Hindari lingkaran merah!,लाल घेरों से बचो!
+Draw a road to the next island!,¡Dibuja un camino hasta la siguiente isla!,Desenhe um caminho até a próxima ilha!,Dessine une route jusqu'à la prochaine île !,Male eine Straße zur nächsten Insel!,Gambar jalan ke pulau berikutnya!,अगले द्वीप तक सड़क बनाओ!
+EARNED,GANADO,CONQUISTADO,GAGNÉ,VERDIENT,DIDAPAT,हासिल
+EASY,FÁCIL,FÁCIL,FACILE,LEICHT,MUDAH,आसान
+ENDLESS,SIN FIN,INFINITO,SANS FIN,ENDLOS,TANPA AKHIR,एंडलेस
+ENDLESS BEST,RÉCORD SIN FIN,RECORDE INFINITO,RECORD SANS FIN,ENDLOS-BESTWERT,TERBAIK TANPA AKHIR,एंडलेस बेस्ट
+ENTER,ENTRAR,ENTRAR,ENTRER,BETRETEN,MASUK,अंदर जाएँ
+EQUIP,EQUIPAR,EQUIPAR,ÉQUIPER,ANLEGEN,PAKAI,पहनें
+EQUIPPED,EQUIPADO,EQUIPADO,ÉQUIPÉ,ANGELEGT,DIPAKAI,पहना हुआ
+ERASE! ERASE!,¡BORRAR! ¡BORRAR!,APAGAR! APAGAR!,EFFACE ! EFFACE !,RADIEREN! RADIEREN!,HAPUS! HAPUS!,मिटाओ! मिटाओ!
+Each world's own,El de cada mundo,O de cada mundo,Celle de chaque monde,Je nach Welt,Sesuai dunia,हर दुनिया का अपना
+Earn %d stars in levels,Consigue %d estrellas en niveles,Ganhe %d estrelas nas fases,Gagne %d étoiles dans les niveaux,Hol dir %d Sterne in Levels,Raih %d bintang di level,लेवल में %d सितारे पाएँ
+Email or password doesn't match.,El correo o la contraseña no coinciden.,E-mail ou senha não conferem.,E-mail ou mot de passe incorrect.,E-Mail oder Passwort stimmt nicht.,Email atau kata sandi salah.,ईमेल या पासवर्ड मेल नहीं खाता।
+Ember,Brasa,Brasa,Braise,Glut,Bara,अंगारा
+Ember Blade,Espada de brasa,Lâmina de brasa,Lame de braise,Glutklinge,Pedang Bara,अंगारा तलवार
+Erased!,¡Borrado!,Apagado!,Effacé !,Wegradiert!,Terhapus!,मिट गए!
+Every dodge and parry brings you closer. Fill the bar and you'll land a CRITICAL HIT!,Cada esquive y bloqueo te acerca. ¡Llena la barra y darás un GOLPE CRÍTICO!,Cada desvio e aparada te aproxima. Encha a barra e acerte um GOLPE CRÍTICO!,Chaque esquive et parade te rapproche. Remplis la barre pour un COUP CRITIQUE !,Jedes Ausweichen und Parieren bringt dich näher. Füll die Leiste für einen KRITISCHEN TREFFER!,Setiap hindaran dan tangkisan mendekatkanmu. Penuhi bar untuk SERANGAN KRITIS!,हर बचाव और रोक आपको पास लाता है। बार भरो और क्रिटिकल वार करो!
+"Every world's hazards, right from the start!",¡Los peligros de todos los mundos desde el principio!,Os perigos de todos os mundos logo de cara!,Les dangers de tous les mondes dès le départ !,Die Gefahren aller Welten von Anfang an!,Bahaya semua dunia sejak awal!,शुरुआत से ही हर दुनिया के ख़तरे!
+FIGHT!,¡A PELEAR!,LUTE!,COMBAT !,KAMPF!,BERTARUNG!,लड़ो!
+FINISH!,¡META!,CHEGADA!,ARRIVÉE !,ZIEL!,FINIS!,फ़िनिश!
+FIRESTORM!,¡TORMENTA DE FUEGO!,TEMPESTADE DE FOGO!,TEMPÊTE DE FEU !,FEUERSTURM!,BADAI API!,आग का तूफ़ान!
+FLINCH!,¡TE ENCOGISTE!,RECUOU!,SURSAUT !,ZUCKEN!,TERSENTAK!,चौंका!
+FLY!,¡A VOLAR!,VOE!,VOLE !,FLIEG!,TERBANG!,उड़ो!
+FORK FRENZY,LOCURA DE CAMINOS,FEBRE DE CAMINHOS,FOLIE DES CHEMINS,GABELCHAOS,JALUR BERCABANG,रास्तों की भरमार
+FREE,GRATIS,GRÁTIS,GRATUIT,GRATIS,GRATIS,मुफ़्त
+FRIEND CHALLENGE,RETO DE AMIGO,DESAFIO DE AMIGO,DÉFI D'AMI,FREUNDES-HERAUSFORDERUNG,TANTANGAN TEMAN,दोस्त की चुनौती
+FROZEN!,¡CONGELADO!,CONGELADO!,GELÉ !,EINGEFROREN!,BEKU!,जम गए!
+"Fast, fizzy and slightly shocking.","Rápido, burbujeante y un poco eléctrico.","Rápido, borbulhante e meio chocante.","Rapide, pétillant et un peu électrique.","Schnell, sprudelnd und leicht elektrisierend.","Cepat, berdesis, dan sedikit menyetrum.","तेज़, चुलबुला और थोड़ा करंट वाला।"
+Fell from the Starlight Galaxy and decided to stay.,Cayó de la Galaxia Estelar y decidió quedarse.,Caiu da Galáxia Estelar e resolveu ficar.,"Tombée de la Galaxie Étoilée, elle a décidé de rester.",Fiel aus der Sternengalaxie und blieb einfach hier.,Jatuh dari Galaksi Bintang dan memutuskan tinggal.,तारों की आकाशगंगा से गिरी और यहीं रह गई।
+Fight,Pelear,Lutar,Combattre,Kämpfen,Bertarung,लड़ें
+Fill the %s page of your sticker book to earn it.,Completa la página %s de tu álbum para ganarlo.,Complete a página %s do seu álbum para ganhar.,Complète la page %s de ton album pour l'obtenir.,"Fülle die Seite %s in deinem Stickerbuch, um es zu verdienen.",Lengkapi halaman %s di buku stikermu untuk mendapatkannya.,पाने के लिए स्टिकर बुक का %s पेज भरें।
+Fill the %s sticker page to unlock!,¡Completa la página de pegatinas %s para desbloquear!,Complete a página de adesivos %s para desbloquear!,Complète la page d'autocollants %s pour débloquer !,Fülle die Stickerseite %s zum Freischalten!,Lengkapi halaman stiker %s untuk membuka!,अनलॉक के लिए %s स्टिकर पेज भरें!
+Finish %d levels,Completa %d niveles,Complete %d fases,Termine %d niveaux,Schaffe %d Level,Selesaikan %d level,%d लेवल पूरे करें
+Finish %s's training,Termina el entrenamiento de %s,Termine o treino de %s,Termine l'entraînement de %s,Beende das Training von %s,Selesaikan latihan %s,%s का प्रशिक्षण पूरा करें
+"First, DODGE. Swipe left or right to hop lanes. Dodge my stones!","Primero, ESQUIVA. Desliza a izquierda o derecha para cambiar de carril. ¡Esquiva mis piedras!","Primeiro, DESVIE. Deslize para os lados para trocar de faixa. Desvie das minhas pedras!","D'abord, ESQUIVE. Glisse à gauche ou à droite pour changer de voie. Évite mes pierres !","Zuerst AUSWEICHEN. Wische nach links oder rechts, um die Spur zu wechseln. Weich meinen Steinen aus!","Pertama, HINDARI. Geser kiri atau kanan untuk pindah jalur. Hindari batuku!","पहले, बचो। लेन बदलने के लिए बाएँ या दाएँ स्वाइप करो। मेरे पत्थरों से बचो!"
+Friend,Amigo,Amigo,Ami,Freund,Teman,दोस्त
+Friend's challenge: beat %d m!,Reto de amigo: ¡supera %d m!,Desafio de amigo: passe de %d m!,Défi d'ami : bats %d m !,Freundes-Herausforderung: schlag %d m!,Tantangan teman: kalahkan %d m!,दोस्त की चुनौती: %d मी. से आगे जाओ!
+Frost Blade,Espada de escarcha,Lâmina de gelo,Lame de givre,Frostklinge,Pedang Es,बर्फ़ तलवार
+GEARS,ENGRANAJES,ENGRENAGENS,ENGRENAGES,ZAHNRÄDER,RODA GIGI,गियर
+GET IT!,¡VAMOS!,PEGA!,VAS-Y !,SCHNAPP IHN!,AMBIL!,पकड़ो!
+GET TO THE WARM LIGHT!,¡LLEGA A LA LUZ CÁLIDA!,CHEGUE À LUZ QUENTINHA!,REJOINS LA LUMIÈRE CHAUDE !,LAUF ZUM WARMEN LICHT!,MENUJU CAHAYA HANGAT!,गर्म रोशनी तक पहुँचो!
+GHOST FELL HERE,EL FANTASMA CAYÓ AQUÍ,O FANTASMA CAIU AQUI,LE FANTÔME EST TOMBÉ ICI,GEIST FIEL HIER,HANTU JATUH DI SINI,भूत यहाँ गिरा
+GHOSTS,FANTASMAS,FANTASMAS,FANTÔMES,GEISTER,HANTU,भूत
+GOLDEN INK!,¡TINTA DORADA!,TINTA DOURADA!,ENCRE DORÉE !,GOLDTINTE!,TINTA EMAS!,सुनहरी स्याही!
+GUMDROPS,GOMINOLAS,BALAS DE GOMA,BONBONS,GUMMIDROPS,PERMEN JELI,जेली टॉफ़ी
+GUST!,¡RÁFAGA!,RAJADA!,RAFALE !,BÖE!,HEMBUSAN!,झोंका!
+Galaxy,Galaxia,Galáxia,Galaxie,Galaxie,Galaksi,आकाशगंगा
+Gears chew up your ink - draw around their teeth!,Los engranajes mastican tu tinta: ¡dibuja alrededor de sus dientes!,Engrenagens mastigam sua tinta: desenhe em volta dos dentes!,Les engrenages mâchent ton encre : dessine autour de leurs dents !,Zahnräder fressen deine Tinte - mal um ihre Zähne herum!,Roda gigi mengunyah tintamu - gambar di sekitar giginya!,गियर स्याही चबा जाते हैं - उनके दाँतों के चारों ओर बनाओ!
+Ghostly,Fantasmal,Fantasmagórico,Fantomatique,Geisterhaft,Hantu,भूतिया
+Ghosts only hurt while you can see them - wait for them to fade!,Los fantasmas solo dañan cuando los ves: ¡espera a que se desvanezcan!,Fantasmas só machucam quando aparecem: espere sumirem!,Les fantômes ne blessent que visibles : attends qu'ils s'effacent !,"Geister tun nur weh, wenn du sie siehst - warte, bis sie verblassen!",Hantu hanya melukai saat terlihat - tunggu sampai memudar!,भूत तभी चोट देते हैं जब दिखें - उनके ग़ायब होने का इंतज़ार करो!
+Gold,Oro,Ouro,Or,Gold,Emas,सोना
+Gold Leaf,Pan de oro,Folha de ouro,Feuille d'or,Blattgold,Daun Emas,सोने का वर्क
+Golden,Dorado,Dourado,Doré,Golden,Keemasan,सुनहरा
+Google account,Cuenta de Google,Conta Google,Compte Google,Google-Konto,Akun Google,Google खाता
+Google sign-in isn't available on this device yet.,El inicio con Google aún no está disponible en este dispositivo.,O login com Google ainda não está disponível neste aparelho.,La connexion Google n'est pas encore dispo sur cet appareil.,Google-Anmeldung ist auf diesem Gerät noch nicht verfügbar.,Masuk dengan Google belum tersedia di perangkat ini.,इस डिवाइस पर अभी Google साइन-इन उपलब्ध नहीं है।
+Got a code from a friend? Play their exact run and beat their distance!,¿Tienes un código de un amigo? ¡Juega su misma carrera y supera su distancia!,Recebeu um código de um amigo? Jogue a mesma corrida e supere a distância!,Un ami t'a envoyé un code ? Joue sa course exacte et bats sa distance !,Code von einem Freund? Spiel genau seinen Lauf und schlag seine Distanz!,Dapat kode dari teman? Mainkan lari yang sama dan kalahkan jaraknya!,दोस्त से कोड मिला? वही रन खेलो और उसकी दूरी से आगे जाओ!
+Grape,Uva,Uva,Raisin,Traube,Anggur,अंगूर
+Gravity says hello.,La gravedad te saluda.,A gravidade manda um oi.,La gravité te salue.,Die Schwerkraft sagt hallo.,Gravitasi menyapa.,गुरुत्वाकर्षण ने हैलो कहा।
+Guest (saved online),Invitado (guardado en línea),Convidado (salvo online),Invité (sauvegardé en ligne),Gast (online gespeichert),Tamu (tersimpan online),मेहमान (ऑनलाइन सेव)
+Guest (this device),Invitado (este dispositivo),Convidado (este aparelho),Invité (cet appareil),Gast (dieses Gerät),Tamu (perangkat ini),मेहमान (यह डिवाइस)
+Gumdrops swell and shrink - slip past when they're small!,Las gominolas crecen y encogen: ¡pasa cuando estén pequeñas!,As balas incham e encolhem: passe quando estiverem pequenas!,Les bonbons gonflent et rétrécissent : passe quand ils sont petits !,"Gummidrops wachsen und schrumpfen - huschen vorbei, wenn sie klein sind!",Permen jeli membesar dan mengecil - lewat saat kecil!,जेली टॉफ़ी फूलती-सिकुड़ती है - छोटी हो तब निकल जाओ!
+HA HA!,¡JA JA!,HA HA!,HA HA !,HA HA!,HA HA!,हा हा!
+HATS,GORROS,CHAPÉUS,CHAPEAUX,HÜTE,TOPI,टोपियाँ
+HAZARD MIX,MEZCLA DE PELIGROS,MISTURA DE PERIGOS,MÉLANGE DE DANGERS,GEFAHRENMIX,CAMPURAN BAHAYA,ख़तरों का मेल
+HEROES,HÉROES,HERÓIS,HÉROS,HELDEN,PAHLAWAN,हीरो
+"Half water, half jelly, all bounce.","Mitad agua, mitad gelatina, todo rebote.","Metade água, metade gelatina, todo pulo.","Moitié eau, moitié gelée, plein de rebond.","Halb Wasser, halb Gelee, ganz viel Hüpfen.","Setengah air, setengah jeli, penuh pantulan.","आधा पानी, आधी जेली, पूरा उछाल।"
+"Haunted Hollow's friendliest ghost. Says boo, means hello.","El fantasma más simpático del Hueco Embrujado. Dice bu, quiere decir hola.","O fantasma mais simpático do Vale Assombrado. Diz bu, quer dizer oi.","Le fantôme le plus gentil du Creux Hanté. Dit bouh, veut dire bonjour.","Der freundlichste Geist der Spukmulde. Sagt buh, meint hallo.","Hantu paling ramah di Lembah Angker. Bilang bu, artinya halo.","भूतिया घाटी का सबसे प्यारा भूत। 'बू' कहता है, मतलब 'हैलो'।"
+"He took Inky far away, to his temple above the clouds.","Se llevó a Inky muy lejos, a su templo sobre las nubes.","Ele levou Inky para longe, ao seu templo acima das nuvens.","Il emmena Inky très loin, dans son temple au-dessus des nuages.","Er brachte Inky weit fort, zu seinem Tempel über den Wolken.","Ia membawa Inky jauh, ke kuilnya di atas awan.","वह इंकी को दूर, बादलों के ऊपर अपने मंदिर ले गया।"
+Hearts left: %d   -   New world unlocked!,Corazones: %d   -   ¡Nuevo mundo desbloqueado!,Corações: %d   -   Novo mundo desbloqueado!,Cœurs : %d   -   Nouveau monde débloqué !,Herzen übrig: %d   -   Neue Welt freigeschaltet!,Sisa hati: %d   -   Dunia baru terbuka!,बचे दिल: %d   -   नई दुनिया अनलॉक!
+"Ho ho, little one. You came! Your training starts now.","Jo jo, pequeño. ¡Viniste! Tu entrenamiento empieza ahora.","Ho ho, pequenino. Você veio! Seu treino começa agora.","Ho ho, petit. Tu es venu ! Ton entraînement commence maintenant.","Ho ho, Kleiner. Du bist gekommen! Dein Training beginnt jetzt.","Ho ho, si kecil. Kamu datang! Latihanmu dimulai sekarang.","हो हो, नन्हे। तुम आ गए! तुम्हारा प्रशिक्षण अभी शुरू होता है।"
+Hold STILL!,¡QUIETO!,FIQUE PARADO!,BOUGE PAS !,HALT STILL!,DIAM!,रुको!
+Hurry! That island is crumbling!,¡Rápido! ¡Esa isla se está desmoronando!,Rápido! Essa ilha está desmoronando!,Vite ! Cette île s'effondre !,Schnell! Die Insel zerbröckelt!,Cepat! Pulau itu runtuh!,जल्दी! वह द्वीप ढह रहा है!
+I reached %d m in INKBOUND! Can you beat me? Tap the gift button on the main menu ,¡Llegué a %d m en INKBOUND! ¿Me superas? Toca el botón del regalo en el menú ,Cheguei a %d m no INKBOUND! Consegue me vencer? Toque no botão de presente no menu ,J'ai atteint %d m dans INKBOUND ! Tu peux me battre ? Touche le bouton cadeau du menu ,Ich habe %d m in INKBOUND geschafft! Schlägst du mich? Tipp im Hauptmenü auf das Geschenk ,Aku mencapai %d m di INKBOUND! Bisa kalahkan aku? Ketuk tombol hadiah di menu utama ,मैं INKBOUND में %d मी. तक पहुँचा! मुझसे आगे जा सकते हो? मेन मेनू में गिफ़्ट बटन दबाओ 
+I... need... a nap...,Necesito... una... siesta...,Preciso... de... um cochilo...,J'ai... besoin... d'une sieste...,Ich... brauche... ein Nickerchen...,Aku... butuh... tidur siang...,मुझे... एक... झपकी... चाहिए...
+ICE INK!  ZOOM!,¡TINTA DE HIELO!  ¡ZUM!,TINTA DE GELO!  ZUM!,ENCRE DE GLACE !  ZOOM !,EISTINTE!  ZOOM!,TINTA ES!  WUSH!,बर्फ़ की स्याही!  ज़ूम!
+IGNIS AWAKENS!,¡IGNIS DESPIERTA!,IGNIS DESPERTA!,IGNIS S'ÉVEILLE !,IGNIS ERWACHT!,IGNIS BANGKIT!,इग्निस जागा!
+INFERNO!,¡INFIERNO!,INFERNO!,INFERNO !,INFERNO!,NERAKA API!,महाअग्नि!
+INKS,TINTAS,TINTAS,ENCRES,TINTE,TINTA,स्याही
+INKS COLLECTED,TINTAS RECOGIDAS,TINTAS COLETADAS,ENCRES RAMASSÉES,TINTE GESAMMELT,TINTA TERKUMPUL,जमा स्याही
+INVENTORY,INVENTARIO,INVENTÁRIO,INVENTAIRE,INVENTAR,INVENTARIS,सामान
+Icicle,Carámbano,Pingente,Glaçon,Eiszapfen,Es Runcing,हिमलट
+Ink Blade,Espada de tinta,Lâmina de tinta,Lame d'encre,Tintenklinge,Pedang Tinta,स्याही तलवार
+Ink drops collected: %d,Gotas recogidas: %d,Gotas coletadas: %d,Gouttes ramassées : %d,Gesammelte Tropfen: %d,Tetes terkumpul: %d,जमा बूँदें: %d
+Ink drops: %d / %d,Gotas: %d / %d,Gotas: %d / %d,Gouttes : %d / %d,Tropfen: %d / %d,Tetes: %d / %d,बूँदें: %d / %d
+Inky's color,Color de Inky,Cor do Inky,Couleur d'Inky,Inkys Farbe,Warna Inky,इंकी का रंग
+It's dizzy! Draw a road to the boss!,¡Está mareado! ¡Dibuja un camino hasta el jefe!,Está tonto! Desenhe um caminho até o chefe!,Il est étourdi ! Dessine une route jusqu'au boss !,Er ist benommen! Male eine Straße zum Boss!,Ia pusing! Gambar jalan ke bos!,उसे चक्कर आ रहा है! बॉस तक सड़क बनाओ!
+JOIN,UNIRSE,ENTRAR,REJOINDRE,BEITRETEN,GABUNG,जुड़ें
+JOIN  %s,UNIRSE  %s,ENTRAR  %s,REJOINDRE  %s,BEITRETEN  %s,GABUNG  %s,जुड़ें  %s
+JOIN VIP,HAZTE VIP,SEJA VIP,DEVENIR VIP,VIP WERDEN,GABUNG VIP,VIP बनें
+KEEP RUNNING?,¿SEGUIR CORRIENDO?,CONTINUAR CORRENDO?,CONTINUER À COURIR ?,WEITERLAUFEN?,TERUS BERLARI?,दौड़ते रहें?
+LEADERBOARD,CLASIFICACIÓN,RANKING,CLASSEMENT,RANGLISTE,PAPAN PERINGKAT,लीडरबोर्ड
+LESSON TIME!,¡HORA DE APRENDER!,HORA DA LIÇÃO!,C'EST L'HEURE DU COURS !,UNTERRICHTSZEIT!,WAKTUNYA BELAJAR!,सबक का समय!
+LET'S PLAY!,¡A JUGAR!,VAMOS JOGAR!,ON JOUE !,LOS GEHT'S!,AYO MAIN!,चलो खेलें!
+LEVEL %d,NIVEL %d,FASE %d,NIVEAU %d,LEVEL %d,LEVEL %d,लेवल %d
+LEVEL %d  -  %s,NIVEL %d  -  %s,FASE %d  -  %s,NIVEAU %d  -  %s,LEVEL %d  -  %s,LEVEL %d  -  %s,लेवल %d  -  %s
+LEVEL 1,NIVEL 1,FASE 1,NIVEAU 1,LEVEL 1,LEVEL 1,लेवल 1
+LEVEL COMPLETE!,¡NIVEL COMPLETADO!,FASE CONCLUÍDA!,NIVEAU TERMINÉ !,LEVEL GESCHAFFT!,LEVEL SELESAI!,लेवल पूरा!
+LEVEL UP!,¡SUBES DE NIVEL!,SUBIU DE NÍVEL!,NIVEAU SUPÉRIEUR !,LEVEL AUFGESTIEGEN!,NAIK LEVEL!,लेवल अप!
+LEVELS,NIVELES,FASES,NIVEAUX,LEVEL,LEVEL,लेवल
+LEVELS DONE,NIVELES HECHOS,FASES FEITAS,NIVEAUX FINIS,LEVEL GESCHAFFT,LEVEL SELESAI,पूरे लेवल
+LIGHTNING,RAYOS,RAIOS,ÉCLAIRS,BLITZE,PETIR,बिजली
+LOCKED,BLOQUEADO,BLOQUEADO,VERROUILLÉ,GESPERRT,TERKUNCI,लॉक
+Lagoon,Laguna,Lagoa,Lagon,Lagune,Laguna,लैगून
+Language,Idioma,Idioma,Langue,Sprache,Bahasa,भाषा
+Lava,Lava,Lava,Lave,Lava,Lahar,लावा
+Leaderboards are coming soon.,Las clasificaciones llegarán pronto.,Os rankings chegam em breve.,Les classements arrivent bientôt.,Ranglisten kommen bald.,Papan peringkat segera hadir.,लीडरबोर्ड जल्द आ रहे हैं।
+Leaf,Hoja,Folha,Feuille,Blatt,Daun,पत्ता
+Lemon,Limón,Limão,Citron,Zitrone,Lemon,नींबू
+Lime,Lima,Lima,Citron vert,Limette,Jeruk Nipis,हरा नींबू
+Little critters are lost on the islands! Walk Inky past one to rescue it. ,¡Hay bichitos perdidos en las islas! Pasa con Inky junto a uno para rescatarlo. ,Bichinhos estão perdidos nas ilhas! Passe com o Inky perto de um para resgatá-lo. ,De petites bestioles sont perdues sur les îles ! Fais passer Inky près d'une pour la sauver. ,"Kleine Tierchen haben sich auf den Inseln verirrt! Lauf mit Inky vorbei, um sie zu retten. ",Makhluk kecil tersesat di pulau! Lewati satu dengan Inky untuk menyelamatkannya. ,नन्हे जीव द्वीपों पर खो गए हैं! बचाने के लिए इंकी को उनके पास से गुज़ारो। 
+Loading...,Cargando...,Carregando...,Chargement...,Lädt...,Memuat...,लोड हो रहा है...
+Lots of lost critters to rescue!,¡Muchos bichitos perdidos que rescatar!,Muitos bichinhos perdidos para resgatar!,Plein de bestioles perdues à sauver !,Viele verirrte Tierchen zu retten!,Banyak makhluk tersesat untuk diselamatkan!,बचाने को बहुत से खोए जीव!
+Low ink! Run through ink drops.,¡Poca tinta! Pasa por las gotas.,Pouca tinta! Passe pelas gotas.,Peu d'encre ! Passe sur des gouttes.,Wenig Tinte! Lauf durch Tintentropfen.,Tinta menipis! Lewati tetes tinta.,स्याही कम! बूँदों से होकर निकलो।
+MAGNET!,¡IMÁN!,ÍMÃ!,AIMANT !,MAGNET!,MAGNET!,चुंबक!
+MAIN MENU,MENÚ PRINCIPAL,MENU PRINCIPAL,MENU PRINCIPAL,HAUPTMENÜ,MENU UTAMA,मेन मेनू
+MANAGE,GESTIONAR,GERENCIAR,GÉRER,VERWALTEN,KELOLA,प्रबंधित करें
+MEDIUM,MEDIO,MÉDIO,MOYEN,MITTEL,SEDANG,मध्यम
+MIDNIGHT!,¡MEDIANOCHE!,MEIA-NOITE!,MINUIT !,MITTERNACHT!,TENGAH MALAM!,आधी रात!
+MISS,FALLO,ERROU,RATÉ,DANEBEN,MELESET,चूक
+MISSION DONE!,¡MISIÓN CUMPLIDA!,MISSÃO CUMPRIDA!,MISSION ACCOMPLIE !,MISSION ERFÜLLT!,MISI SELESAI!,मिशन पूरा!
+Marimba,Marimba,Marimba,Marimba,Marimba,Marimba,मरिम्बा
+Midnight,Medianoche,Meia-noite,Minuit,Mitternacht,Tengah Malam,आधी रात
+Mint,Menta,Menta,Menthe,Minze,Mint,पुदीना
+Moons circle each planet - time your road between them!,Las lunas giran alrededor de cada planeta: ¡pasa entre ellas a tiempo!,Luas giram em volta de cada planeta: passe entre elas na hora certa!,Des lunes tournent autour de chaque planète : passe entre elles au bon moment !,Monde kreisen um jeden Planeten - plane deine Straße zwischen ihnen!,Bulan mengitari tiap planet - atur jalanmu di antaranya!,हर ग्रह के चारों ओर चाँद घूमते हैं - उनके बीच सही समय पर सड़क बनाओ!
+More bosses are on their way!,¡Vienen más jefes!,Mais chefes estão chegando!,D'autres boss arrivent !,Weitere Bosse sind unterwegs!,Bos lain sedang menuju!,और बॉस आ रहे हैं!
+Music,Música,Música,Musique,Musik,Musik,संगीत
+Music box,Caja de música,Caixinha de música,Boîte à musique,Spieluhr,Kotak musik,म्यूज़िक बॉक्स
+Musical roads,Caminos musicales,Caminhos musicais,Routes musicales,Musikalische Straßen,Jalan bermusik,संगीत वाली सड़कें
+My ink orbs are fast... but they can be parried too. Show me!,Mis orbes de tinta son rápidos... pero también se pueden bloquear. ¡Demuéstramelo!,Minhas esferas de tinta são rápidas... mas também podem ser aparadas. Mostre!,Mes orbes d'encre sont rapides... mais on peut les parer aussi. Montre-moi !,Meine Tintenkugeln sind schnell... aber man kann sie auch parieren. Zeig's mir!,Bola tintaku cepat... tapi bisa ditangkis juga. Tunjukkan!,मेरे स्याही के गोले तेज़ हैं... पर उन्हें भी रोका जा सकता है। दिखाओ!
+NEED %s,NECESITAS %s,PRECISA DE %s,IL FAUT %s,BRAUCHT %s,BUTUH %s,%s चाहिए
+NEW BEST!,¡NUEVO RÉCORD!,NOVO RECORDE!,NOUVEAU RECORD !,NEUER BESTWERT!,REKOR BARU!,नया रिकॉर्ड!
+NEW BLADE!,¡NUEVA ESPADA!,NOVA LÂMINA!,NOUVELLE LAME !,NEUE KLINGE!,PEDANG BARU!,नई तलवार!
+NEW BOSS UNLOCKED!,¡NUEVO JEFE DESBLOQUEADO!,NOVO CHEFE DESBLOQUEADO!,NOUVEAU BOSS DÉBLOQUÉ !,NEUER BOSS FREIGESCHALTET!,BOS BARU TERBUKA!,नया बॉस अनलॉक!
+NEW DAILY BEST!,¡NUEVO RÉCORD DIARIO!,NOVO RECORDE DIÁRIO!,NOUVEAU RECORD DU JOUR !,NEUER TAGESBESTWERT!,REKOR HARIAN BARU!,आज का नया रिकॉर्ड!
+NEW HERE?  TAP PLAY!,¿ERES NUEVO?  ¡TOCA JUGAR!,NOVO AQUI?  TOQUE EM JOGAR!,NOUVEAU ?  APPUIE SUR JOUER !,NEU HIER?  TIPP AUF SPIELEN!,BARU DI SINI?  KETUK MAIN!,नए हो?  खेलें दबाओ!
+NEW STICKER: %s!,¡NUEVA PEGATINA: %s!,NOVO ADESIVO: %s!,NOUVEL AUTOCOLLANT : %s !,NEUER STICKER: %s!,STIKER BARU: %s!,नया स्टिकर: %s!
+NEW WORLD!,¡NUEVO MUNDO!,NOVO MUNDO!,NOUVEAU MONDE !,NEUE WELT!,DUNIA BARU!,नई दुनिया!
+NEXT LEVEL,SIGUIENTE NIVEL,PRÓXIMA FASE,NIVEAU SUIVANT,NÄCHSTES LEVEL,LEVEL BERIKUTNYA,अगला लेवल
+NIGHT,NOCHE,NOITE,NUIT,NACHT,MALAM,रात
+NIGHTMARE,PESADILLA,PESADELO,CAUCHEMAR,ALBTRAUM,MIMPI BURUK,नाइटमेयर
+NOOOO! My beautiful eraser!,¡NOOOO! ¡Mi precioso borrador!,NÃOOO! Minha linda borracha!,NOOOON ! Ma belle gomme !,NEIIIN! Mein schöner Radiergummi!,TIDAAAK! Penghapusku yang cantik!,नहींईं! मेरा प्यारा रबड़!
+NOT DONE YET?,¿AÚN NO TERMINAS?,AINDA NÃO ACABOU?,PAS ENCORE FINI ?,NOCH NICHT FERTIG?,BELUM SELESAI?,अभी ख़त्म नहीं?
+"Names are unique. After this change, you can change it again in a week.","Los nombres son únicos. Tras este cambio, podrás cambiarlo otra vez en una semana.","Os nomes são únicos. Depois desta troca, você pode mudar de novo em uma semana.","Les noms sont uniques. Après ce changement, tu pourras le refaire dans une semaine.",Namen sind einzigartig. Danach kannst du ihn in einer Woche wieder ändern.,"Nama itu unik. Setelah ini, kamu bisa menggantinya lagi dalam seminggu.",नाम अनोखे होते हैं। इस बदलाव के बाद एक हफ़्ते में फिर बदल सकते हो।
+"Names are unique. Your first change is free, then once a week.","Los nombres son únicos. El primer cambio es gratis, luego una vez por semana.","Os nomes são únicos. A primeira troca é grátis, depois uma vez por semana.","Les noms sont uniques. Le premier changement est gratuit, puis une fois par semaine.","Namen sind einzigartig. Die erste Änderung ist gratis, danach einmal pro Woche.","Nama itu unik. Ganti pertama gratis, lalu seminggu sekali.","नाम अनोखे होते हैं। पहला बदलाव मुफ़्त, फिर हफ़्ते में एक बार।"
+Names can be up to %d characters.,Los nombres pueden tener hasta %d caracteres.,Os nomes podem ter até %d caracteres.,Les noms font %d caractères maximum.,Namen dürfen bis zu %d Zeichen haben.,Nama maksimal %d karakter.,नाम में अधिकतम %d अक्षर हो सकते हैं।
+Names need at least %d characters.,Los nombres necesitan al menos %d caracteres.,Os nomes precisam de pelo menos %d caracteres.,Les noms font au moins %d caractères.,Namen brauchen mindestens %d Zeichen.,Nama minimal %d karakter.,नाम में कम से कम %d अक्षर चाहिए।
+Narrator jokes,Chistes del narrador,Piadas do narrador,Blagues du narrateur,Erzählerwitze,Lelucon narator,सूत्रधार के चुटकुले
+New missions in %dh %02dm,Nuevas misiones en %dh %02dm,Novas missões em %dh %02dm,Nouvelles missions dans %dh %02dm,Neue Missionen in %dh %02dm,Misi baru dalam %dj %02dm,नए मिशन %d घं. %02d मि. में
+Next change in %d day(s),Próximo cambio en %d día(s),Próxima troca em %d dia(s),Prochain changement dans %d jour(s),Nächste Änderung in %d Tag(en),Ganti berikutnya dalam %d hari,अगला बदलाव %d दिन में
+Nice!,¡Bien!,Boa!,Bien !,Super!,Mantap!,बढ़िया!
+Night,Noche,Noite,Nuit,Nacht,Malam,रात
+Night Ink,Tinta nocturna,Tinta noturna,Encre de nuit,Nachttinte,Tinta Malam,रात की स्याही
+Nimble! Now PARRY. Tap the screen just before a stone hits you.,¡Ágil! Ahora BLOQUEA. Toca la pantalla justo antes de que te dé una piedra.,Ágil! Agora APARE. Toque na tela logo antes da pedra te acertar.,Agile ! Maintenant PARE. Touche l'écran juste avant qu'une pierre te touche.,Flink! Jetzt PARIEREN. Tippe kurz bevor dich ein Stein trifft.,Lincah! Sekarang TANGKIS. Ketuk layar tepat sebelum batu mengenaimu.,फुर्तीले! अब रोको। पत्थर लगने से ठीक पहले स्क्रीन टैप करो।
+No Hat,Sin gorro,Sem chapéu,Sans chapeau,Kein Hut,Tanpa Topi,कोई टोपी नहीं
+No internet connection. Your progress is still saved on this phone.,Sin conexión. Tu progreso sigue guardado en este teléfono.,Sem internet. Seu progresso continua salvo neste celular.,Pas de connexion. Ta progression reste sauvegardée sur ce téléphone.,Keine Internetverbindung. Dein Fortschritt ist trotzdem auf diesem Handy gespeichert.,Tidak ada internet. Progresmu tetap tersimpan di ponsel ini.,इंटरनेट नहीं है। आपकी प्रगति इस फ़ोन पर सेव है।
+No thanks,"No, gracias","Não, obrigado",Non merci,Nein danke,"Tidak, terima kasih","नहीं, धन्यवाद"
+Nobody has played today's run yet. Be the first!,Nadie ha jugado la carrera de hoy. ¡Sé el primero!,Ninguém jogou a corrida de hoje. Seja o primeiro!,Personne n'a joué la course du jour. Sois le premier !,Noch niemand hat den heutigen Lauf gespielt. Sei der Erste!,Belum ada yang main lari hari ini. Jadilah yang pertama!,आज का रन अभी किसी ने नहीं खेला। पहले बनो!
+Nobody's here yet. Be the first!,Aún no hay nadie. ¡Sé el primero!,Ainda não há ninguém. Seja o primeiro!,Personne pour l'instant. Sois le premier !,Noch niemand da. Sei der Erste!,Belum ada siapa pun. Jadilah yang pertama!,अभी कोई नहीं। पहले बनो!
+Nope! Catch!,¡Nop! ¡Atrapa!,Nada disso! Pega!,Non ! Attrape !,Nö! Fang!,Tidak! Tangkap!,ना! पकड़ो!
+Now the most important rule. Anything that glows RED can never be parried. Red means DODGE!,Ahora la regla más importante. Lo que brilla en ROJO nunca se puede bloquear. ¡Rojo significa ESQUIVA!,Agora a regra mais importante. Tudo que brilha VERMELHO nunca pode ser aparado. Vermelho quer dizer DESVIE!,Maintenant la règle la plus importante. Ce qui brille en ROUGE ne se pare jamais. Rouge veut dire ESQUIVE !,"Jetzt die wichtigste Regel. Was ROT leuchtet, kann man nie parieren. Rot heißt AUSWEICHEN!",Sekarang aturan terpenting. Apa pun yang menyala MERAH tak bisa ditangkis. Merah artinya HINDARI!,"अब सबसे ज़रूरी नियम। जो भी लाल चमके, उसे कभी रोका नहीं जा सकता। लाल मतलब बचो!"
+"Now, show me everything you've learned. Spar with me!","Ahora, muéstrame todo lo que aprendiste. ¡Entrena conmigo!",Agora me mostre tudo o que aprendeu. Treine comigo!,"Maintenant, montre-moi tout ce que tu as appris. Affronte-moi !","Und jetzt zeig mir alles, was du gelernt hast. Kämpf mit mir!","Sekarang, tunjukkan semua yang kamu pelajari. Lawan aku!",अब जो सीखा वह सब दिखाओ। मुझसे अभ्यास करो!
+OFF,NO,NÃO,NON,AUS,MATI,बंद
+ON,SÍ,SIM,OUI,AN,NYALA,चालू
+OUCH!,¡AY!,AI!,AÏE !,AUTSCH!,ADUH!,आउच!
+OWNED,TUYO,SEU,POSSÉDÉ,BESESSEN,DIMILIKI,आपका
+Ocean,Océano,Oceano,Océan,Ozean,Samudra,समुद्र
+Off,No,Não,Non,Aus,Mati,बंद
+"Once upon a page, there lived a little ink drop named Inky.","Había una vez, en una página, una gotita de tinta llamada Inky.","Era uma vez, numa página, uma gotinha de tinta chamada Inky.","Il était une page, une petite goutte d'encre nommée Inky.",Es war einmal auf einer Seite ein kleiner Tintentropfen namens Inky.,"Pada suatu halaman, hiduplah setetes tinta kecil bernama Inky.",एक पन्ने पर इंकी नाम की एक नन्ही स्याही की बूँद रहती थी।
+"One day, they splashed Inky right off the page... into the cold, empty margins.","Un día, salpicaron a Inky fuera de la página... a los márgenes fríos y vacíos.","Um dia, jogaram Inky para fora da página... para as margens frias e vazias.","Un jour, ils éclaboussèrent Inky hors de la page... dans les marges froides et vides.","Eines Tages spritzten sie Inky von der Seite... in die kalten, leeren Ränder.","Suatu hari, mereka mencipratkan Inky keluar halaman... ke tepian yang dingin dan kosong.","एक दिन उन्होंने इंकी को पन्ने से बाहर उछाल दिया... ठंडे, ख़ाली हाशियों में।"
+One moment...,Un momento...,Um momento...,Un instant...,Einen Moment...,Sebentar...,एक पल...
+Online sign-in is coming soon. Your progress is saved on this phone.,El inicio de sesión en línea llegará pronto. Tu progreso se guarda en este teléfono.,O login online chega em breve. Seu progresso fica salvo neste celular.,La connexion en ligne arrive bientôt. Ta progression est sauvegardée sur ce téléphone.,Online-Anmeldung kommt bald. Dein Fortschritt ist auf diesem Handy gespeichert.,Masuk online segera hadir. Progresmu tersimpan di ponsel ini.,ऑनलाइन साइन-इन जल्द आ रहा है। आपकी प्रगति इस फ़ोन पर सेव है।
+Only one space or _ in a row.,Solo un espacio o _ seguido.,Só um espaço ou _ seguido.,Un seul espace ou _ d'affilée.,Nur ein Leerzeichen oder _ hintereinander.,Hanya satu spasi atau _ berturut-turut.,लगातार सिर्फ़ एक स्पेस या _।
+Orange Pop,Naranja pop,Laranja pop,Orange pop,Orange Pop,Oranye Pop,ऑरेंज पॉप
+PAGE COMPLETE!,¡PÁGINA COMPLETA!,PÁGINA COMPLETA!,PAGE COMPLÈTE !,SEITE VOLL!,HALAMAN LENGKAP!,पेज पूरा!
+PARRY!,¡BLOQUEA!,APARE!,PARE !,PARIEREN!,TANGKIS!,रोको!
+PAUSED,PAUSA,PAUSADO,PAUSE,PAUSE,JEDA,रुका
+PERFECT!,¡PERFECTO!,PERFEITO!,PARFAIT !,PERFEKT!,SEMPURNA!,परफ़ेक्ट!
+PICK A BOOK,ELIGE UN LIBRO,ESCOLHA UM LIVRO,CHOISIS UN LIVRE,WÄHLE EIN BUCH,PILIH BUKU,एक किताब चुनो
+PLANETS,PLANETAS,PLANETAS,PLANÈTES,PLANETEN,PLANET,ग्रह
+PLAY,JUGAR,JOGAR,JOUER,SPIELEN,MAIN,खेलें
+PLAY AS GUEST,JUGAR COMO INVITADO,JOGAR COMO CONVIDADO,JOUER EN INVITÉ,ALS GAST SPIELEN,MAIN SEBAGAI TAMU,मेहमान बनकर खेलें
+POW!,¡PUM!,POW!,POW !,PENG!,DUAR!,धम!
+PREMIUM,PREMIUM,PREMIUM,PREMIUM,PREMIUM,PREMIUM,प्रीमियम
+Party Hat,Gorro de fiesta,Chapéu de festa,Chapeau de fête,Partyhut,Topi Pesta,पार्टी टोपी
+Paste a code,Pega un código,Cole um código,Colle un code,Code einfügen,Tempel kode,कोड चिपकाएँ
+Paths split all the time. Pick wisely!,Los caminos se dividen todo el rato. ¡Elige bien!,Os caminhos se dividem o tempo todo. Escolha bem!,Les chemins se séparent sans arrêt. Choisis bien !,Die Wege teilen sich ständig. Wähle klug!,Jalan sering bercabang. Pilih dengan bijak!,रास्ते बार-बार बँटते हैं। समझदारी से चुनो!
+Paused,En pausa,Pausado,En pause,Pausiert,Dijeda,रुका हुआ
+Perfect parries: %d   •   Best combo: %d,Bloqueos perfectos: %d   •   Mejor combo: %d,Aparadas perfeitas: %d   •   Melhor combo: %d,Parades parfaites : %d   •   Meilleur combo : %d,Perfekte Paraden: %d   •   Bester Combo: %d,Tangkisan sempurna: %d   •   Kombo terbaik: %d,परफ़ेक्ट रोक: %d   •   बेस्ट कॉम्बो: %d
+Piano,Piano,Piano,Piano,Klavier,Piano,पियानो
+Piano-tile bridges everywhere!,¡Puentes de teclas de piano por todas partes!,Pontes de teclas de piano por todo lado!,Des ponts en touches de piano partout !,Überall Klaviertasten-Brücken!,Jembatan tuts piano di mana-mana!,हर जगह पियानो टाइल वाले पुल!
+"Pick a path!  ★ = more ink, more danger","¡Elige un camino!  ★ = más tinta, más peligro","Escolha um caminho!  ★ = mais tinta, mais perigo","Choisis un chemin !  ★ = plus d'encre, plus de danger","Wähle einen Weg!  ★ = mehr Tinte, mehr Gefahr","Pilih jalan!  ★ = lebih banyak tinta, lebih bahaya","रास्ता चुनो!  ★ = ज़्यादा स्याही, ज़्यादा ख़तरा"
+Pink Pop,Rosa pop,Rosa pop,Rose pop,Pink Pop,Merah Muda Pop,पिंक पॉप
+Play %d endless runs,Juega %d carreras sin fin,Jogue %d corridas infinitas,Joue %d courses sans fin,Spiele %d Endlos-Läufe,Mainkan %d lari tanpa akhir,%d एंडलेस रन खेलें
+Play today's daily run,Juega la carrera diaria de hoy,Jogue a corrida diária de hoje,Joue la course du jour,Spiele den heutigen Tageslauf,Mainkan lari harian hari ini,आज का रोज़ाना रन खेलें
+Playing as %s,Jugando con %s,Jogando com %s,Tu joues avec %s,Du spielst als %s,Bermain sebagai %s,%s बनकर खेल रहे हैं
+Please pick a different name.,"Elige otro nombre, por favor.","Escolha outro nome, por favor.","Choisis un autre nom, s'il te plaît.",Bitte wähle einen anderen Namen.,Silakan pilih nama lain.,कृपया कोई और नाम चुनें।
+Please sign in again first.,"Primero inicia sesión otra vez, por favor.","Entre de novo primeiro, por favor.","Reconnecte-toi d'abord, s'il te plaît.",Bitte melde dich zuerst erneut an.,Silakan masuk lagi dulu.,कृपया पहले दोबारा साइन इन करें।
+Press back again to exit,Pulsa atrás otra vez para salir,Toque em voltar de novo para sair,Appuie encore sur retour pour quitter,Nochmal zurück drücken zum Beenden,Tekan kembali sekali lagi untuk keluar,बाहर जाने के लिए फिर से बैक दबाएँ
+Privacy policy,Política de privacidad,Política de privacidade,Politique de confidentialité,Datenschutzerklärung,Kebijakan privasi,गोपनीयता नीति
+Puts a ✕ on red attacks (the ones you must dodge).,Pone una ✕ en los ataques rojos (los que debes esquivar).,Coloca um ✕ nos ataques vermelhos (os que você deve desviar).,Ajoute un ✕ sur les attaques rouges (celles à esquiver).,Setzt ein ✕ auf rote Angriffe (denen du ausweichen musst).,Memberi ✕ pada serangan merah (yang harus dihindari).,लाल हमलों पर ✕ लगाता है (जिनसे बचना है)।
+QUIT TO BOSS LIST,SALIR A LA LISTA DE JEFES,SAIR PARA A LISTA DE CHEFES,QUITTER VERS LES BOSS,ZUR BOSSLISTE,KELUAR KE DAFTAR BOS,बॉस सूची पर जाएँ
+RAGE!,¡FURIA!,FÚRIA!,RAGE !,WUT!,MURKA!,क्रोध!
+RAINBOW INK!  x2 DROPS,¡TINTA ARCOÍRIS!  GOTAS x2,TINTA ARCO-ÍRIS!  GOTAS x2,ENCRE ARC-EN-CIEL !  GOUTTES x2,REGENBOGENTINTE!  TROPFEN x2,TINTA PELANGI!  TETES x2,इंद्रधनुषी स्याही!  बूँदें x2
+REDEEM,CANJEAR,RESGATAR,UTILISER,EINLÖSEN,TUKAR,रिडीम करें
+REDEEM CODE,CANJEAR CÓDIGO,RESGATAR CÓDIGO,UTILISER UN CODE,CODE EINLÖSEN,TUKAR KODE,कोड रिडीम करें
+RESTART,REINICIAR,REINICIAR,RECOMMENCER,NEUSTART,ULANGI,फिर से शुरू
+RESTART FIGHT,REINICIAR PELEA,REINICIAR LUTA,RECOMMENCER LE COMBAT,KAMPF NEU STARTEN,ULANGI DUEL,लड़ाई फिर शुरू
+RESUME,SEGUIR,CONTINUAR,REPRENDRE,FORTSETZEN,LANJUTKAN,जारी रखें
+RETRY,REINTENTAR,TENTAR DE NOVO,RÉESSAYER,NOCHMAL,COBA LAGI,फिर कोशिश
+RIBBON,CINTA,FITA,RUBAN,SCHAL,PITA,रिबन
+RIVAL BEATEN!  +%d,¡RIVAL VENCIDO!  +%d,RIVAL VENCIDO!  +%d,RIVAL BATTU !  +%d,RIVALE BESIEGT!  +%d,RIVAL KALAH!  +%d,प्रतिद्वंद्वी हारा!  +%d
+RIVAL RUSH,LLUVIA DE RIVALES,CORRIDA DE RIVAIS,RUÉE DE RIVAUX,RIVALEN-ANSTURM,SERBUAN RIVAL,प्रतिद्वंद्वियों की भीड़
+RIVAL! Reach %d islands,¡RIVAL! Alcanza %d islas,RIVAL! Alcance %d ilhas,RIVAL ! Atteins %d îles,RIVALE! Erreiche %d Inseln,RIVAL! Capai %d pulau,प्रतिद्वंद्वी! %d द्वीप पहुँचो
+Race your ghost,Compite con tu fantasma,Corra contra seu fantasma,Affronte ton fantôme,Renne gegen deinen Geist,Balapan dengan hantumu,अपने भूत से रेस करो
+Rainbow,Arcoíris,Arco-íris,Arc-en-ciel,Regenbogen,Pelangi,इंद्रधनुष
+Random name,Nombre al azar,Nome aleatório,Nom au hasard,Zufallsname,Nama acak,कोई भी नाम
+Reach %d m in one endless run,Llega a %d m en una carrera sin fin,Chegue a %d m numa corrida infinita,Atteins %d m en une course sans fin,Erreiche %d m in einem Endlos-Lauf,Capai %d m dalam satu lari tanpa akhir,एक एंडलेस रन में %d मी. तक पहुँचो
+Return to sender!,¡Devuelto al remitente!,Devolvido ao remetente!,Retour à l'envoyeur !,Zurück an den Absender!,Kembali ke pengirim!,भेजने वाले को वापस!
+Ribbon color,Color de la cinta,Cor da fita,Couleur du ruban,Schalfarbe,Warna pita,रिबन का रंग
+Road song,Canción del camino,Música do caminho,Chanson de la route,Straßenlied,Lagu jalan,सड़क का गाना
+Rose,Rosa,Rosa,Rose,Rose,Mawar,गुलाब
+Royal,Real,Real,Royal,Königlich,Kerajaan,शाही
+Royal Crown,Corona real,Coroa real,Couronne royale,Königskrone,Mahkota Raja,शाही ताज
+Ruby,Rubí,Rubi,Rubis,Rubin,Rubi,माणिक
+SAFE PATH,CAMINO SEGURO,CAMINHO SEGURO,CHEMIN SÛR,SICHERER WEG,JALUR AMAN,सुरक्षित रास्ता
+SAVE,GUARDAR,SALVAR,ENREGISTRER,SPEICHERN,SIMPAN,सेव करें
+SELECT,ELEGIR,ESCOLHER,CHOISIR,WÄHLEN,PILIH,चुनें
+SELECTED,ELEGIDO,ESCOLHIDO,CHOISI,GEWÄHLT,TERPILIH,चुना गया
+SETTINGS,AJUSTES,CONFIGURAÇÕES,PARAMÈTRES,EINSTELLUNGEN,PENGATURAN,सेटिंग्स
+SHIELD GONE!,¡ESCUDO PERDIDO!,ESCUDO PERDIDO!,BOUCLIER PERDU !,SCHILD WEG!,PERISAI HILANG!,ढाल गई!
+SHIELD!,¡ESCUDO!,ESCUDO!,BOUCLIER !,SCHILD!,PERISAI!,ढाल!
+SHOP,TIENDA,LOJA,BOUTIQUE,SHOP,TOKO,दुकान
+SHOW TUTORIAL AGAIN,VER TUTORIAL OTRA VEZ,VER TUTORIAL DE NOVO,REVOIR LE TUTORIEL,TUTORIAL NOCHMAL ZEIGEN,TAMPILKAN TUTORIAL LAGI,ट्यूटोरियल फिर दिखाएँ
+SIGN IN,INICIAR SESIÓN,ENTRAR,SE CONNECTER,ANMELDEN,MASUK,साइन इन
+SIGN IN TO JOIN,INICIA SESIÓN PARA UNIRTE,ENTRE PARA PARTICIPAR,CONNECTE-TOI POUR PARTICIPER,ZUM MITMACHEN ANMELDEN,MASUK UNTUK GABUNG,जुड़ने के लिए साइन इन करें
+SIGN OUT,CERRAR SESIÓN,SAIR,SE DÉCONNECTER,ABMELDEN,KELUAR,साइन आउट
+SKIP ›,SALTAR ›,PULAR ›,PASSER ›,ÜBERSPRINGEN ›,LEWATI ›,छोड़ें ›
+STAGE %d   •   BEST %d m,FASE %d   •   RÉCORD %d m,FASE %d   •   RECORDE %d m,ÉTAPE %d   •   RECORD %d m,STUFE %d   •   BESTWERT %d m,TAHAP %d   •   TERBAIK %d m,स्टेज %d   •   बेस्ट %d मी.
+STAGGERED!,¡TAMBALEANTE!,CAMBALEOU!,VACILLANT !,WANKEND!,TERHUYUNG!,लड़खड़ाया!
+STARS,ESTRELLAS,ESTRELAS,ÉTOILES,STERNE,BINTANG,सितारे
+STAY A GUEST,SEGUIR COMO INVITADO,CONTINUAR CONVIDADO,RESTER INVITÉ,GAST BLEIBEN,TETAP JADI TAMU,मेहमान ही रहें
+STICKER BOOK,ÁLBUM DE PEGATINAS,ÁLBUM DE ADESIVOS,ALBUM D'AUTOCOLLANTS,STICKERBUCH,BUKU STIKER,स्टिकर बुक
+STICKERS,PEGATINAS,ADESIVOS,AUTOCOLLANTS,STICKER,STIKER,स्टिकर
+STORY,HISTORIA,HISTÓRIA,HISTOIRE,GESCHICHTE,CERITA,कहानी
+STUNNED,ATURDIDO,ATORDOADO,ÉTOURDI,BETÄUBT,PINGSAN,बेहोश
+STUNNED!,¡ATURDIDO!,ATORDOADO!,ÉTOURDI !,BETÄUBT!,PINGSAN!,बेहोश!
+SUNSET,ATARDECER,PÔR DO SOL,COUCHER DE SOLEIL,SONNENUNTERGANG,SENJA,सूर्यास्त
+SURVIVED!,¡SOBREVIVISTE!,SOBREVIVEU!,SURVÉCU !,ÜBERLEBT!,SELAMAT!,बच गए!
+Sandstone,Arenisca,Arenito,Grès,Sandstein,Batu Pasir,बलुआ पत्थर
+Santa Hat,Gorro de Papá Noel,Gorro de Papai Noel,Bonnet de Noël,Weihnachtsmütze,Topi Santa,सांता टोपी
+Save,Guardar,Salvar,Enregistrer,Speichern,Simpan,सेव करें
+Saving...,Guardando...,Salvando...,Enregistrement...,Speichert...,Menyimpan...,सेव हो रहा है...
+Share usage stats,Compartir estadísticas de uso,Compartilhar estatísticas,Partager les statistiques,Nutzungsdaten teilen,Bagikan statistik,उपयोग के आँकड़े साझा करें
+Sign in to reserve your name on the leaderboards.,Inicia sesión para reservar tu nombre en las clasificaciones.,Entre para reservar seu nome nos rankings.,Connecte-toi pour réserver ton nom dans les classements.,"Melde dich an, um deinen Namen in den Ranglisten zu sichern.",Masuk untuk memesan namamu di papan peringkat.,लीडरबोर्ड पर अपना नाम पक्का करने के लिए साइन इन करें।
+Sign in with Google or email to join the leaderboards.,Inicia sesión con Google o correo para entrar en las clasificaciones.,Entre com Google ou e-mail para entrar nos rankings.,Connecte-toi avec Google ou un e-mail pour rejoindre les classements.,"Melde dich mit Google oder E-Mail an, um bei den Ranglisten mitzumachen.",Masuk dengan Google atau email untuk ikut papan peringkat.,लीडरबोर्ड में आने के लिए Google या ईमेल से साइन इन करें।
+Sky,Cielo,Céu,Ciel,Himmel,Langit,आसमान
+Snow,Nieve,Neve,Neige,Schnee,Salju,बर्फ़
+Someone already has that name. Try another!,Alguien ya tiene ese nombre. ¡Prueba otro!,Alguém já tem esse nome. Tente outro!,Quelqu'un a déjà ce nom. Essaie un autre !,Den Namen hat schon jemand. Versuch einen anderen!,Nama itu sudah dipakai. Coba yang lain!,यह नाम किसी के पास है। कोई और आज़माओ!
+Something went wrong (%s). Please try again.,Algo salió mal (%s). Inténtalo de nuevo.,Algo deu errado (%s). Tente de novo.,Un problème est survenu (%s). Réessaie.,Etwas ist schiefgelaufen (%s). Bitte versuch es erneut.,Terjadi kesalahan (%s). Silakan coba lagi.,कुछ गड़बड़ हुई (%s)। कृपया फिर कोशिश करें।
+Sound effects,Efectos de sonido,Efeitos sonoros,Effets sonores,Soundeffekte,Efek suara,साउंड इफ़ेक्ट
+Splat!,¡Plaf!,Splat!,Splatch !,Platsch!,Ciprat!,छपाक!
+Star Glasses,Gafas de estrella,Óculos de estrela,Lunettes étoiles,Sternenbrille,Kacamata Bintang,तारा चश्मा
+Stardust,Polvo de estrellas,Poeira estelar,Poussière d'étoiles,Sternenstaub,Debu Bintang,तारों की धूल
+Start drawing from the glowing pen!,¡Empieza a dibujar desde la pluma brillante!,Comece a desenhar pela caneta brilhante!,Commence à dessiner depuis la plume lumineuse !,Fang beim leuchtenden Stift an zu malen!,Mulai menggambar dari pena yang menyala!,चमकती कलम से बनाना शुरू करो!
+Sunset,Atardecer,Pôr do sol,Coucher de soleil,Sonnenuntergang,Senja,सूर्यास्त
+Sunshine,Sol,Sol,Soleil,Sonnenschein,Mentari,धूप
+Swiiipe!,¡Zaaas!,Zuuum!,Fiouuu !,Wuuusch!,Wuuush!,सर्रर्र!
+TAP,TOCA,TOQUE,TOUCHE,TIPPEN,KETUK,टैप
+TAP TO CONTINUE,TOCA PARA SEGUIR,TOQUE PARA CONTINUAR,TOUCHE POUR CONTINUER,TIPPEN ZUM FORTFAHREN,KETUK UNTUK LANJUT,जारी रखने को टैप करें
+TAP ›,TOCA ›,TOQUE ›,TOUCHE ›,TIPPEN ›,KETUK ›,टैप ›
+TILE TIME,HORA DE TECLAS,HORA DAS TECLAS,L'HEURE DES TOUCHES,TASTENZEIT,WAKTU TUTS,टाइल का समय
+TO BEAT %d m,A SUPERAR %d m,PARA VENCER %d m,À BATTRE %d m,ZU SCHLAGEN %d m,KALAHKAN %d m,हराना है %d मी.
+TODAY,HOY,HOJE,AUJOURD'HUI,HEUTE,HARI INI,आज
+TODAY'S BEST,MEJOR DE HOY,MELHOR DE HOJE,MEILLEUR DU JOUR,BESTWERT HEUTE,TERBAIK HARI INI,आज का बेस्ट
+TODAY'S MISSIONS,MISIONES DE HOY,MISSÕES DE HOJE,MISSIONS DU JOUR,HEUTIGE MISSIONEN,MISI HARI INI,आज के मिशन
+TOO EARLY,DEMASIADO PRONTO,CEDO DEMAIS,TROP TÔT,ZU FRÜH,TERLALU CEPAT,बहुत जल्दी
+TOO SMALL!,¡MUY PEQUEÑO!,PEQUENO DEMAIS!,TROP PETIT !,ZU KLEIN!,TERLALU KECIL!,बहुत छोटा!
+TOUCHDOWN!,¡ATERRIZAJE!,POUSO!,ATTERRISSAGE !,GELANDET!,MENDARAT!,उतर गए!
+TRACK,CAMINO,CAMINHO,ROUTE,STRASSE,JALAN,सड़क
+TUTORIAL IS BACK ON!,¡TUTORIAL ACTIVADO OTRA VEZ!,TUTORIAL LIGADO DE NOVO!,LE TUTORIEL EST DE RETOUR !,TUTORIAL IST WIEDER AN!,TUTORIAL AKTIF LAGI!,ट्यूटोरियल फिर चालू!
+Tangerine,Mandarina,Tangerina,Mandarine,Mandarine,Jeruk,संतरा
+Tap a book to open it,Toca un libro para abrirlo,Toque num livro para abrir,Touche un livre pour l'ouvrir,"Tippe ein Buch an, um es zu öffnen",Ketuk buku untuk membukanya,खोलने के लिए किताब टैप करो
+Tap the glowing tile in each row!,¡Toca la tecla brillante de cada fila!,Toque na tecla brilhante de cada fileira!,Touche la touche lumineuse de chaque rangée !,Tippe in jeder Reihe die leuchtende Taste!,Ketuk tuts yang menyala di tiap baris!,हर पंक्ति की चमकती टाइल टैप करो!
+Thanks! %s is yours.,¡Gracias! %s es tuyo.,Obrigado! %s é seu.,Merci ! %s est à toi.,Danke! %s gehört dir.,Terima kasih! %s milikmu.,धन्यवाद! %s अब आपका है।
+That code didn't work.,Ese código no funcionó.,Esse código não funcionou.,Ce code n'a pas marché.,Der Code hat nicht funktioniert.,Kode itu tidak berhasil.,वह कोड नहीं चला।
+That code doesn't look right. Check it and try again!,Ese código no parece correcto. ¡Revísalo y prueba otra vez!,Esse código não parece certo. Confira e tente de novo!,Ce code a l'air faux. Vérifie et réessaie !,Der Code sieht falsch aus. Prüf ihn und versuch es nochmal!,Kode itu sepertinya salah. Cek dan coba lagi!,कोड सही नहीं लगता। जाँचो और फिर कोशिश करो!
+That doesn't look like an email address.,Eso no parece un correo electrónico.,Isso não parece um e-mail.,Ça ne ressemble pas à une adresse e-mail.,Das sieht nicht wie eine E-Mail-Adresse aus.,Itu tidak terlihat seperti alamat email.,यह ईमेल पता नहीं लगता।
+That email already has an account. Try signing in.,Ese correo ya tiene cuenta. Prueba a iniciar sesión.,Esse e-mail já tem conta. Tente entrar.,Cet e-mail a déjà un compte. Essaie de te connecter.,Für diese E-Mail gibt es schon ein Konto. Melde dich an.,Email itu sudah punya akun. Coba masuk.,इस ईमेल का खाता पहले से है। साइन इन करके देखें।
+That name is reserved.,Ese nombre está reservado.,Esse nome está reservado.,Ce nom est réservé.,Dieser Name ist reserviert.,Nama itu sudah dipesan.,यह नाम आरक्षित है।
+"The original ink drop. Brave, blue and always drawing.","La gota de tinta original. Valiente, azul y siempre dibujando.","A gota de tinta original. Corajosa, azul e sempre desenhando.","La goutte d'encre originale. Courageuse, bleue et toujours en train de dessiner.","Der echte Tintentropfen. Mutig, blau und immer am Malen.","Tetes tinta asli. Berani, biru, dan selalu menggambar.","असली स्याही की बूँद। बहादुर, नीली और हमेशा चित्र बनाती।"
+The real secret: tap at the very LAST moment for a PERFECT PARRY. It flies right back at me!,El verdadero secreto: toca en el ÚLTIMO momento para un BLOQUEO PERFECTO. ¡Me lo devuelve!,O verdadeiro segredo: toque no ÚLTIMO instante para uma APARADA PERFEITA. Ela volta direto para mim!,Le vrai secret : touche au tout DERNIER moment pour une PARADE PARFAITE. Elle me revient dessus !,Das wahre Geheimnis: Tippe im ALLERLETZTEN Moment für eine PERFEKTE PARADE. Sie fliegt zu mir zurück!,Rahasia sebenarnya: ketuk di saat TERAKHIR untuk TANGKISAN SEMPURNA. Ia terbang balik ke arahku!,असली राज़: बिल्कुल आख़िरी पल में टैप करो - परफ़ेक्ट रोक! वह सीधा मुझ पर लौटता है!
+The sweetest jelly in Candy Clouds. Slightly sticky.,La gelatina más dulce de Nubes de Caramelo. Un poco pegajosa.,A gelatina mais doce das Nuvens de Doce. Meio grudenta.,La gelée la plus douce des Nuages Bonbons. Un peu collante.,Das süßeste Gelee der Zuckerwolken. Ein bisschen klebrig.,Jeli termanis di Awan Permen. Agak lengket.,कैंडी बादलों की सबसे मीठी जेली। थोड़ी चिपचिपी।
+Their score: %d m,Su marca: %d m,A marca dele: %d m,Son score : %d m,Ihr Ergebnis: %d m,Skor mereka: %d m,उनका स्कोर: %d मी.
+"Then, through the rain, a warm light began to glow.","Entonces, entre la lluvia, una luz cálida empezó a brillar.","Então, em meio à chuva, uma luz quente começou a brilhar.","Puis, à travers la pluie, une lumière chaude se mit à briller.",Dann begann durch den Regen ein warmes Licht zu leuchten.,"Lalu, menembus hujan, cahaya hangat mulai bersinar.",फिर बारिश के बीच एक गर्म रोशनी चमकने लगी।
+This account has been disabled.,Esta cuenta está desactivada.,Esta conta foi desativada.,Ce compte a été désactivé.,Dieses Konto wurde deaktiviert.,Akun ini telah dinonaktifkan.,यह खाता बंद कर दिया गया है।
+This road is MINE!,¡Este camino es MÍO!,Este caminho é MEU!,Cette route est À MOI !,Diese Straße gehört MIR!,Jalan ini MILIKKU!,यह सड़क मेरी है!
+This sign-in method isn't switched on in Firebase yet.,Este método de inicio de sesión aún no está activado en Firebase.,Este método de login ainda não está ativado no Firebase.,Cette méthode de connexion n'est pas encore activée dans Firebase.,Diese Anmeldemethode ist in Firebase noch nicht aktiviert.,Metode masuk ini belum diaktifkan di Firebase.,यह साइन-इन तरीका Firebase में अभी चालू नहीं है।
+Thunder,Trueno,Trovão,Tonnerre,Donner,Guntur,गड़गड़ाहट
+Today's best: %d m,Mejor de hoy: %d m,Melhor de hoje: %d m,Meilleur du jour : %d m,Heute bester Wert: %d m,Terbaik hari ini: %d m,आज का बेस्ट: %d मी.
+Today: %s! %s The same run for everyone. How far can you get?,Hoy: ¡%s! %s La misma carrera para todos. ¿Hasta dónde llegarás?,Hoje: %s! %s A mesma corrida para todos. Até onde você vai?,Aujourd'hui : %s ! %s La même course pour tous. Jusqu'où iras-tu ?,Heute: %s! %s Der gleiche Lauf für alle. Wie weit kommst du?,Hari ini: %s! %s Lari yang sama untuk semua. Seberapa jauh kamu bisa?,आज: %s! %s सबके लिए एक ही रन। कितनी दूर जा सकते हो?
+Too many tries. Please wait a bit and try again.,Demasiados intentos. Espera un poco y vuelve a probar.,Tentativas demais. Espere um pouco e tente de novo.,Trop d'essais. Attends un peu et réessaie.,Zu viele Versuche. Bitte warte kurz und versuch es erneut.,Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.,बहुत सारी कोशिशें। थोड़ा रुककर फिर कोशिश करें।
+"Too slow, wizard!","¡Muy lento, mago!","Lento demais, mago!","Trop lent, sorcier !","Zu langsam, Zauberer!","Terlalu lambat, penyihir!","बहुत धीमे, जादूगर!"
+Top Hat,Sombrero de copa,Cartola,Haut-de-forme,Zylinder,Topi Tinggi,ऊँची टोपी
+Training,Entrenamiento,Treino,Entraînement,Training,Latihan,प्रशिक्षण
+Type a name,Escribe un nombre,Digite um nome,Tape un nom,Gib einen Namen ein,Ketik nama,नाम लिखें
+USE EMAIL,USAR CORREO,USAR E-MAIL,UTILISER UN E-MAIL,E-MAIL NUTZEN,PAKAI EMAIL,ईमेल से
+Use a password with at least 6 characters.,Usa una contraseña de al menos 6 caracteres.,Use uma senha com pelo menos 6 caracteres.,Utilise un mot de passe d'au moins 6 caractères.,Nutze ein Passwort mit mindestens 6 Zeichen.,Gunakan kata sandi minimal 6 karakter.,कम से कम 6 अक्षरों का पासवर्ड रखें।
+Use at least two letters or numbers.,Usa al menos dos letras o números.,Use pelo menos duas letras ou números.,Utilise au moins deux lettres ou chiffres.,Nutze mindestens zwei Buchstaben oder Zahlen.,Gunakan minimal dua huruf atau angka.,कम से कम दो अक्षर या अंक रखें।
+"Use letters, numbers, spaces or _ only.","Usa solo letras, números, espacios o _.","Use só letras, números, espaços ou _.","Seulement lettres, chiffres, espaces ou _.","Nur Buchstaben, Zahlen, Leerzeichen oder _.","Hanya huruf, angka, spasi, atau _.","सिर्फ़ अक्षर, अंक, स्पेस या _ इस्तेमाल करें।"
+VICTORY!,¡VICTORIA!,VITÓRIA!,VICTOIRE !,SIEG!,MENANG!,जीत!
+Vibration,Vibración,Vibração,Vibration,Vibration,Getaran,वाइब्रेशन
+Violet,Violeta,Violeta,Violet,Violett,Ungu,बैंगनी
+Voices,Voces,Vozes,Voix,Stimmen,Suara,आवाज़ें
+WHOOSH!,¡FIUUU!,VUSH!,VLOUF !,WUSCH!,WUSSS!,सरसराहट!
+WOBBLY ISLANDS,ISLAS TAMBALEANTES,ILHAS BAMBAS,ÎLES BANCALES,WACKELINSELN,PULAU GOYANG,डगमगाते द्वीप
+WORLD %d,MUNDO %d,MUNDO %d,MONDE %d,WELT %d,DUNIA %d,दुनिया %d
+WRONG TILE!,¡TECLA EQUIVOCADA!,TECLA ERRADA!,MAUVAISE TOUCHE !,FALSCHE TASTE!,TUTS SALAH!,ग़लत टाइल!
+"When a cloud crackles, lightning strikes below it - keep your ink clear!","Cuando una nube chisporrotea, cae un rayo debajo: ¡aparta tu tinta!","Quando uma nuvem estala, cai um raio embaixo: tire sua tinta dali!","Quand un nuage crépite, la foudre tombe dessous : écarte ton encre !","Wenn eine Wolke knistert, schlägt darunter der Blitz ein - halte deine Tinte fern!","Saat awan berderak, petir menyambar di bawahnya - jauhkan tintamu!","जब बादल कड़के, नीचे बिजली गिरती है - अपनी स्याही दूर रखो!"
+Wizard Hat,Sombrero de mago,Chapéu de mago,Chapeau de sorcier,Zauberhut,Topi Penyihir,जादूगर टोपी
+YOU PASSED YOUR GHOST!,¡SUPERASTE A TU FANTASMA!,VOCÊ PASSOU SEU FANTASMA!,TU AS DÉPASSÉ TON FANTÔME !,DU HAST DEINEN GEIST ÜBERHOLT!,KAMU MENYALIP HANTUMU!,तुमने अपने भूत को पीछे छोड़ा!
+YOU'RE VIP!,¡ERES VIP!,VOCÊ É VIP!,TU ES VIP !,DU BIST VIP!,KAMU VIP!,आप VIP हैं!
+YOUR NAME,TU NOMBRE,SEU NOME,TON NOM,DEIN NAME,NAMAMU,आपका नाम
+You beat %s!,¡Venciste a %s!,Você venceu %s!,Tu as battu %s !,Du hast %s besiegt!,Kamu mengalahkan %s!,तुमने %s को हराया!
+You beat their %d m!,¡Superaste sus %d m!,Você passou dos %d m!,Tu as battu ses %d m !,Du hast ihre %d m geschlagen!,Kamu melewati %d m mereka!,तुमने उनके %d मी. को पीछे छोड़ा!
+You can change your name again in %d day(s).,Podrás cambiar tu nombre otra vez en %d día(s).,Você pode mudar o nome de novo em %d dia(s).,Tu pourras changer de nom dans %d jour(s).,Du kannst deinen Namen in %d Tag(en) wieder ändern.,Kamu bisa ganti nama lagi dalam %d hari.,आप %d दिन में फिर नाम बदल सकते हैं।
+You can only change your name once a week.,Solo puedes cambiar tu nombre una vez por semana.,Você só pode mudar o nome uma vez por semana.,Tu ne peux changer de nom qu'une fois par semaine.,Du kannst deinen Namen nur einmal pro Woche ändern.,Kamu hanya bisa ganti nama seminggu sekali.,आप हफ़्ते में सिर्फ़ एक बार नाम बदल सकते हैं।
+You can sign in any time from Settings.,Puedes iniciar sesión cuando quieras desde Ajustes.,Você pode entrar quando quiser em Configurações.,Tu peux te connecter à tout moment depuis les Paramètres.,Du kannst dich jederzeit in den Einstellungen anmelden.,Kamu bisa masuk kapan saja dari Pengaturan.,आप कभी भी सेटिंग्स से साइन इन कर सकते हैं।
+You dropped this!,¡Se te cayó esto!,Você deixou cair isto!,Tu as fait tomber ça !,Du hast das fallen lassen!,Ini jatuh darimu!,आपका यह गिर गया!
+You fell!,¡Te caíste!,Você caiu!,Tu es tombé !,Du bist gefallen!,Kamu jatuh!,आप गिर गए!
+You haven't played today's run yet.,Aún no jugaste la carrera de hoy.,Você ainda não jogou a corrida de hoje.,Tu n'as pas encore joué la course du jour.,Du hast den heutigen Lauf noch nicht gespielt.,Kamu belum main lari hari ini.,आपने आज का रन अभी नहीं खेला।
+You're on the leaderboards as %s.,Apareces en las clasificaciones como %s.,Você aparece nos rankings como %s.,Tu apparais dans les classements sous le nom %s.,Du stehst in den Ranglisten als %s.,Kamu ada di papan peringkat sebagai %s.,आप लीडरबोर्ड पर %s नाम से हैं।
+Your best today: %d m,Tu mejor de hoy: %d m,Seu melhor hoje: %d m,Ton meilleur du jour : %d m,Dein heutiger Bestwert: %d m,Terbaikmu hari ini: %d m,आज आपका बेस्ट: %d मी.
+Your progress is saved on this phone.,Tu progreso se guarda en este teléfono.,Seu progresso fica salvo neste celular.,Ta progression est sauvegardée sur ce téléphone.,Dein Fortschritt ist auf diesem Handy gespeichert.,Progresmu tersimpan di ponsel ini.,आपकी प्रगति इस फ़ोन पर सेव है।
+Your roads are MINE!,¡Tus caminos son MÍOS!,Seus caminhos são MEUS!,Tes routes sont À MOI !,Deine Straßen gehören MIR!,Jalanmu MILIKKU!,तुम्हारी सड़कें मेरी हैं!
+"""Bosses block the way, and you can't draw roads to them. You must learn to dodge... to parry... and to strike!""","""Los jefes bloquean el paso y no puedes dibujarles caminos. Debes aprender a esquivar... a bloquear... ¡y a atacar!""","""Os chefes bloqueiam o caminho, e você não pode desenhar estradas até eles. Precisa aprender a desviar... aparar... e atacar!""","« Les boss bloquent le passage, et on ne peut pas leur dessiner de route. Tu dois apprendre à esquiver... à parer... et à frapper ! »","„Bosse versperren den Weg, und zu ihnen kann man keine Straßen malen. Du musst ausweichen lernen... parieren... und zuschlagen!“","""Bos menghalangi jalan, dan kamu tak bisa menggambar jalan ke mereka. Kamu harus belajar menghindar... menangkis... dan menyerang!""","""बॉस रास्ता रोकते हैं, और उन तक सड़क नहीं बनती। तुम्हें बचना... रोकना... और वार करना सीखना होगा!"""
+"""Hmm. A small drop with a big heart,"" said Elder Sumi. One tap of his staff, and the bullies fled!","""Mmm. Una gota pequeña con un gran corazón"", dijo el Anciano Sumi. ¡Un golpe de su bastón y los abusones huyeron!","""Hmm. Uma gota pequena com um grande coração"", disse o Ancião Sumi. Uma batida do cajado, e os valentões fugiram!","« Hmm. Une petite goutte au grand cœur », dit l'Ancien Sumi. Un coup de bâton, et les brutes s'enfuirent !","„Hmm. Ein kleiner Tropfen mit großem Herzen“, sagte Ältester Sumi. Ein Klopfen seines Stabs, und die Rüpel flohen!","""Hmm. Tetes kecil berhati besar,"" kata Tetua Sumi. Satu ketukan tongkatnya, para perundung pun kabur!","""हम्म। छोटी बूँद, बड़ा दिल,"" बुज़ुर्ग सुमी ने कहा। उनकी लाठी की एक थाप, और दबंग भाग खड़े हुए!"
+the boss,el jefe,o chefe,le boss,den Boss,bosnya,बॉस
+x%d COMBO,COMBO x%d,COMBO x%d,COMBO x%d,x%d COMBO,KOMBO x%d,x%d कॉम्बो
+‹ BACK,‹ VOLVER,‹ VOLTAR,‹ RETOUR,‹ ZURÜCK,‹ KEMBALI,‹ वापस
+▶  WATCH AD,▶  VER ANUNCIO,▶  VER ANÚNCIO,▶  VOIR UNE PUB,▶  WERBUNG ANSEHEN,▶  TONTON IKLAN,▶  विज्ञापन देखें
+★ DAILY: %s%s,★ DIARIO: %s%s,★ DIÁRIO: %s%s,★ DU JOUR : %s%s,★ TÄGLICH: %s%s,★ HARIAN: %s%s,★ आज: %s%s
+Your Daily Challenge is ready!,¡Tu reto diario está listo!,Seu desafio diário está pronto!,Ton défi du jour est prêt !,Deine tägliche Herausforderung wartet!,Tantangan harianmu sudah siap!,आपका रोज़ाना चैलेंज तैयार है!
+Inky misses you! Come draw a road.,¡Inky te extraña! Ven a dibujar un camino.,O Inky sente sua falta! Venha desenhar um caminho.,Inky s'ennuie de toi ! Viens dessiner une route.,"Inky vermisst dich! Komm, mal eine Straße.",Inky rindu kamu! Ayo gambar jalan.,इंकी आपको याद कर रहा है! आकर सड़क बनाओ।
+A new daily twist is waiting. How far can you get?,Te espera un nuevo giro diario. ¿Hasta dónde llegarás?,Uma nova surpresa diária te espera. Até onde você vai?,Un nouveau défi du jour t'attend. Jusqu'où iras-tu ?,Eine neue Tagesüberraschung wartet. Wie weit kommst du?,Kejutan harian baru menanti. Seberapa jauh kamu bisa?,आज का नया मोड़ इंतज़ार में है। कितनी दूर जाओगे?
+Your daily reward is ready to claim!,¡Tu premio diario está listo!,Seu prêmio diário está pronto!,Ta récompense du jour t'attend !,Deine tägliche Belohnung ist bereit!,Hadiah harianmu siap diambil!,आपका रोज़ का इनाम लेने के लिए तैयार है!
+Lost critters need rescuing!,¡Hay bichitos perdidos que rescatar!,Bichinhos perdidos precisam de resgate!,Des bestioles perdues ont besoin d'aide !,Verirrte Tierchen brauchen Rettung!,Makhluk tersesat butuh pertolongan!,खोए जीवों को बचाना है!
+Bosses: %d  •  more on the way,Jefes: %d  •  vienen más,Chefes: %d  •  mais a caminho,Boss : %d  •  d'autres arrivent,Bosse: %d  •  weitere folgen,Bos: %d  •  segera bertambah,बॉस: %d  •  और आ रहे हैं
+"Can't die • endless ink • all unlocked
+Nothing is saved or ranked","No mueres • tinta infinita • todo desbloqueado
+Nada se guarda ni cuenta","Não morre • tinta infinita • tudo liberado
+Nada é salvo nem ranqueado","Invincible • encre infinie • tout débloqué
+Rien n'est sauvegardé ni classé","Unsterblich • endlos Tinte • alles frei
+Nichts wird gespeichert oder gewertet","Tak bisa mati • tinta tak terbatas • semua terbuka
+Tidak disimpan atau diperingkat","मर नहीं सकते • अनंत स्याही • सब अनलॉक
+कुछ सेव या रैंक नहीं होता"
+VIP  •  LEVEL %d,VIP  •  NIVEL %d,VIP  •  NÍVEL %d,VIP  •  NIVEAU %d,VIP  •  LEVEL %d,VIP  •  LEVEL %d,VIP  •  लेवल %d
+BOSS %d,JEFE %d,CHEFE %d,BOSS %d,BOSS %d,BOS %d,बॉस %d
+Dodge and parry,Esquiva y bloquea,Desvie e defenda,Esquive et pare,Ausweichen und parieren,Hindari dan tangkis,बचो और रोको
+Equipped! (Shop > BLADE),¡Equipada! (Tienda > ESPADA),Equipada! (Loja > LÂMINA),Équipée ! (Boutique > LAME),Ausgerüstet! (Shop > KLINGE),Terpasang! (Toko > PEDANG),लग गई! (शॉप > तलवार)
+2x ink  •  golden profile,2x tinta  •  perfil dorado,2x tinta  •  perfil dourado,2x encre  •  profil doré,2x Tinte  •  goldenes Profil,2x tinta  •  profil emas,2x स्याही  •  सुनहरा प्रोफ़ाइल
+"monthly, cancel anytime","mensual, cancela cuando quieras","mensal, cancele quando quiser","mensuel, annulable à tout moment","monatlich, jederzeit kündbar","bulanan, bisa batal kapan saja","मासिक, कभी भी रद्द करें"
+thanks for the support!,¡gracias por tu apoyo!,obrigado pelo apoio!,merci pour ton soutien !,danke für die Unterstützung!,terima kasih atas dukungannya!,साथ देने के लिए धन्यवाद!

@@ -208,13 +208,13 @@ func _update_info() -> void:
 	if Shop.sticker_page(selected) >= 0 and not Save.owns(selected):
 		action.disabled = true
 		action.text = "LOCKED"
-		info_note.text = "Fill the %s page of your sticker book to earn it." % \
+		info_note.text = UiKit.t("Fill the %s page of your sticker book to earn it.") % \
 			String(Worlds.info(Shop.sticker_page(selected))["title"]).capitalize()
 	elif Shop.earned_by(selected) != "" and not Save.owns(selected):
 		# Not for sale: won from a boss.
 		action.disabled = true
 		action.text = "LOCKED"
-		info_note.text = "Beat %s on Nightmare to earn it." % String(Bosses.all()[Shop.earned_by(selected)].name)
+		info_note.text = UiKit.t("Beat %s on Nightmare to earn it.") % String(Bosses.all()[Shop.earned_by(selected)].name)
 	elif Shop.is_money(selected) and not Save.owns(selected):
 		var money := Store.price(Store.product_for(selected))
 		action.disabled = money == ""
@@ -226,10 +226,10 @@ func _update_info() -> void:
 		action.text = "EQUIPPED" if action.disabled else "EQUIP"
 	elif Save.ink_balance() >= price:
 		action.disabled = false
-		action.text = "BUY  %s" % ProfileCard._num(price)
+		action.text = UiKit.t("BUY  %s") % ProfileCard._num(price)
 	else:
 		action.disabled = true
-		action.text = "NEED %s" % ProfileCard._num(price - Save.ink_balance())
+		action.text = UiKit.t("NEED %s") % ProfileCard._num(price - Save.ink_balance())
 		info_note.text = "Collect more ink drops to unlock this."
 
 
@@ -529,7 +529,7 @@ class VipBanner:
 			UiKit.restyle(button, false)
 		else:
 			var p := Store.price(Store.VIP_ID)
-			button.text = ("JOIN  %s" % p) if p != "" else "JOIN VIP"
+			button.text = (UiKit.t("JOIN  %s") % p) if p != "" else "JOIN VIP"
 			UiKit.restyle(button, true)
 		_place()
 		queue_redraw()
@@ -545,7 +545,7 @@ class VipBanner:
 		var f := UiKit.font(900)
 		var head := "YOU'RE VIP!" if Save.vip else "BECOME VIP"
 		draw_string(f, Vector2(x, size.y * 0.42), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, VipStyle.BROWN)
-		draw_string(UiKit.font(800), Vector2(x, size.y * 0.72), "2x ink  •  golden profile", HORIZONTAL_ALIGNMENT_LEFT,
+		draw_string(UiKit.font(800), Vector2(x, size.y * 0.72), UiKit.t("2x ink  •  golden profile"), HORIZONTAL_ALIGNMENT_LEFT,
 			-1, 23, VipStyle.BROWN)
-		draw_string(UiKit.font(800), Vector2(x, size.y * 0.92), "monthly, cancel anytime" if not Save.vip else "thanks for the support!",
+		draw_string(UiKit.font(800), Vector2(x, size.y * 0.92), UiKit.t("monthly, cancel anytime" if not Save.vip else "thanks for the support!"),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(VipStyle.BROWN, 0.75))

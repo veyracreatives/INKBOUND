@@ -6,6 +6,7 @@
     "rules": "services/firestore.rules"
   },
   "hosting": {
+    "site": "inkbound-94055",
     "public": "web",
     "ignore": [
       "firebase.json",

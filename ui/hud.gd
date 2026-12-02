@@ -98,7 +98,7 @@ func configure_run(lvl: int, boss: bool, boss_name: String, hearts: int) -> void
 	hearts_ui.visible = boss
 	hearts_ui.max_count = hearts
 	hearts_ui.count = hearts
-	level_label.text = "LEVEL %d" % lvl
+	level_label.text = UiKit.t("LEVEL %d") % lvl
 	boss_label.text = boss_name
 	over_menu_btn.text = "LEVELS" if lvl > 0 else "MAIN MENU"
 
@@ -114,11 +114,11 @@ func set_hearts(n: int) -> void:
 
 func show_level_complete(lvl: int, stars: int, drops: int, total: int, boss: bool, has_next: bool) -> void:
 	complete_title.text = "BOSS DEFEATED!" if boss else "LEVEL COMPLETE!"
-	complete_sub.text = "LEVEL %d  -  %s" % [lvl, Levels.world_title(lvl)]
+	complete_sub.text = UiKit.t("LEVEL %d  -  %s") % [lvl, Levels.world_title(lvl)]
 	if boss:
-		complete_detail.text = "Hearts left: %d   -   New world unlocked!" % stars if lvl < Levels.COUNT else "You beat %s!" % String(Levels.boss(lvl).name).capitalize()
+		complete_detail.text = UiKit.t("Hearts left: %d   -   New world unlocked!") % stars if lvl < Levels.COUNT else UiKit.t("You beat %s!") % String(Levels.boss(lvl).name).capitalize()
 	else:
-		complete_detail.text = "Ink drops: %d / %d" % [drops, total] + _vip_extra(drops)
+		complete_detail.text = UiKit.t("Ink drops: %d / %d") % [drops, total] + _vip_extra(drops)
 	next_btn.visible = has_next
 	complete_stars.play(stars)
 	_pop(complete_card)
@@ -133,7 +133,7 @@ func show_xp(before: int, after: int, parts: Array) -> void:
 
 ## The daily run's game over shows today's best instead of the all-time best.
 func show_daily_best(best: int, new_best: bool) -> void:
-	over_best.text = "NEW DAILY BEST!" if new_best else "Today's best: %d m" % best
+	over_best.text = "NEW DAILY BEST!" if new_best else UiKit.t("Today's best: %d m") % best
 	over_best.add_theme_color_override("font_color", UiKit.ORANGE if new_best else UiKit.INK_DARK)
 
 
@@ -150,13 +150,13 @@ func hide_xp() -> void:
 
 ## "  (+9 VIP)" when VIP doubled the ink picked up.
 static func _vip_extra(drops: int) -> String:
-	return "  (+%d VIP)" % drops if Save.vip and drops > 0 else ""
+	return UiKit.t("  (+%d VIP)") % drops if Save.vip and drops > 0 else ""
 
 
 func show_level_failed(lvl: int, progress: float, drops: int, line: String, reason: String) -> void:
 	show_game_over(0, 0, drops, false, line, reason)
 	over_score.text = "%d%%" % int(progress * 100.0)
-	over_best.text = "LEVEL %d" % lvl
+	over_best.text = UiKit.t("LEVEL %d") % lvl
 	over_best.add_theme_color_override("font_color", UiKit.INK_DARK)
 
 
@@ -212,9 +212,9 @@ func show_game_over(meters: int, best: int, drops: int, new_best: bool, line: St
 		over_best.text = "NEW BEST!"
 		over_best.add_theme_color_override("font_color", UiKit.ORANGE)
 	else:
-		over_best.text = "Best: %d m" % best
+		over_best.text = UiKit.t("Best: %d m") % best
 		over_best.add_theme_color_override("font_color", UiKit.INK_DARK)
-	over_drops.text = "Ink drops collected: %d" % drops + _vip_extra(drops)
+	over_drops.text = UiKit.t("Ink drops collected: %d") % drops + _vip_extra(drops)
 	challenge_label.text = ""
 	challenge_btn.visible = meters >= 20
 	over_card.pivot_offset = over_card.size * 0.5
@@ -405,7 +405,7 @@ func challenge_note(text: String) -> void:
 ## A friend's challenge ended: did you beat them?
 func show_challenge_result(meters: int, target: int) -> void:
 	var won := meters > target
-	over_best.text = ("You beat their %d m!" if won else "Their score: %d m") % target
+	over_best.text = UiKit.t("You beat their %d m!" if won else "Their score: %d m") % target
 	over_best.add_theme_color_override("font_color", UiKit.ORANGE if won else UiKit.INK_DARK)
 
 

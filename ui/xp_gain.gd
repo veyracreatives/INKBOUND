@@ -67,7 +67,7 @@ func _draw() -> void:
 	var bubble := Vector2(36, 30)
 	AvatarIcon.paint_level(self, bubble, 28.0 * (1.0 + _pop * 0.35), int(info["level"]))
 	var gain := int(round(shown)) - from_xp
-	var label := "+%d XP" % gain
+	var label := UiKit.t("+%d XP") % gain
 	var f := UiKit.font(900)
 	var fs := 38
 	var tw := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

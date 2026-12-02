@@ -68,7 +68,7 @@ func open(safe_top := 0.0) -> void:
 		row.data = a
 		row.custom_minimum_size = Vector2(0, 112)
 		list.add_child(row)
-	count_label.text = "%d of %d unlocked" % [Goals.unlocked_count(), Goals.ACHIEVEMENTS.size()]
+	count_label.text = UiKit.t("%d of %d unlocked") % [Goals.unlocked_count(), Goals.ACHIEVEMENTS.size()]
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.16)
 

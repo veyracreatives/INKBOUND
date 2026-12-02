@@ -76,9 +76,9 @@ func show_result(won: bool, first: bool) -> void:
 	l.custom_minimum_size.x = 520
 	v.add_child(l)
 	var st: Dictionary = duel.stats
-	v.add_child(_label("Perfect parries: %d   •   Best combo: %d" % [int(st.perfect), duel.best_combo], 24, UiKit.MUTED))
+	v.add_child(_label(UiKit.t("Perfect parries: %d   •   Best combo: %d") % [int(st.perfect), duel.best_combo], 24, UiKit.MUTED))
 	if won and first:
-		v.add_child(_label("+%d ink" % int(duel.boss.get("reward", 0)), 40, Color("#1a64b8")))
+		v.add_child(_label(UiKit.t("+%d ink") % int(duel.boss.get("reward", 0)), 40, Color("#1a64b8")))
 	if won and duel.earned_brush != "":
 		# The Nightmare prize: a new blade, shown glinting, already in Inky's hand.
 		var prize := Control.new()
@@ -89,9 +89,9 @@ func show_result(won: bool, first: bool) -> void:
 			UiKit.draw_glow(prize, Vector2(110, 80), 90.0, Color(Shop.brush_glow(bid), 0.5))
 			Shop.draw_brush(prize, Vector2(70, 124), -0.9, 1.6, bid, tt, true)
 			var f := UiKit.font(900)
-			prize.draw_string(f, Vector2(190, 66), "NEW BLADE!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#b0304a"))
+			prize.draw_string(f, Vector2(190, 66), UiKit.t("NEW BLADE!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("#b0304a"))
 			prize.draw_string(f, Vector2(190, 108), String(Shop.item(bid).name), HORIZONTAL_ALIGNMENT_LEFT, -1, 40, UiKit.INK_DARK)
-			prize.draw_string(UiKit.font(800), Vector2(190, 138), "Equipped! (Shop > BLADE)", HORIZONTAL_ALIGNMENT_LEFT,
+			prize.draw_string(UiKit.font(800), Vector2(190, 138), UiKit.t("Equipped! (Shop > BLADE)"), HORIZONTAL_ALIGNMENT_LEFT,
 				330, 20, UiKit.MUTED))
 		prize.set_process(true)
 		var tick := Timer.new()
@@ -122,7 +122,7 @@ func offer_revive(left: int, total: int) -> void:
 	var p := ContinuePanel.new()
 	p.title = "NOT DONE YET?"
 	p.subtitle = "Watch a short ad to jump back into the fight with full hearts."
-	p.left_text = "1 revive this fight" if total == 1 else "%d of %d revives left" % [left, total]
+	p.left_text = "1 revive this fight" if total == 1 else UiKit.t("%d of %d revives left") % [left, total]
 	p.chosen.connect(func(watch: bool) -> void: duel.revive_choice(watch))
 	add_child(p)
 
@@ -238,7 +238,7 @@ func _draw() -> void:
 		var pcol := Color("#d8323f").lerp(Color("#ff8a3d"), 0.5 + 0.5 * sin(t * 8.0)) if duel.rage else Color("#2f8fe0")
 		draw_string(f, Vector2(nx + sw + 14, pl.position.y + 80), ptxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, pcol)
 		if duel.stun_t > 0.0:
-			draw_string(f, Vector2(nx + sw + 120, pl.position.y + 80), "STUNNED", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#c9962e"))
+			draw_string(f, Vector2(nx + sw + 120, pl.position.y + 80), UiKit.t("STUNNED"), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("#c9962e"))
 	var bar := Rect2(Vector2(nx, pl.position.y + 92), Vector2(pl.end.x - nx - 22, 20))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.16, 0.1, 0.08, 0.85)
@@ -263,7 +263,7 @@ func _draw() -> void:
 	# Combo.
 	if duel.combo >= 2:
 		var cx := size.x * 0.5
-		UiKit.draw_text(self, "x%d COMBO" % duel.combo, cx, size.y - 40, 34, Color("#ffc93c"), 10)
+		UiKit.draw_text(self, UiKit.t("x%d COMBO") % duel.combo, cx, size.y - 40, 34, Color("#ffc93c"), 10)
 	# Parry flash.
 	if _flash > 0.0:
 		var col2 := Color(1.0, 0.85, 0.3, 0.35 * _flash) if _perfect_flash else Color(1, 1, 1, 0.18 * _flash)

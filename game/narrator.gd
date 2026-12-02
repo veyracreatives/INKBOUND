@@ -41,7 +41,7 @@ static func game_over_line(reason: String, meters: int, new_best: bool, fails: i
 	if new_best and meters >= 20:
 		return _pick(NEW_BEST)
 	if fails >= 5 and fails % 5 == 0:
-		return "%d tries this session. Impressive consistency." % fails
+		return UiKit.t("%d tries this session. Impressive consistency.") % fails
 	if run_time < 6.0:
 		return _pick(QUICK)
 	match reason:

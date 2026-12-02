@@ -101,7 +101,7 @@ func close() -> void:
 func _check() -> void:
 	var wait := Account.rename_wait_days()
 	if wait > 0:
-		note.text = "You can change your name again in %d day%s." % [wait, "" if wait == 1 else "s"]
+		note.text = UiKit.plural("You can change your name again in %d day.", "You can change your name again in %d days.", "You can change your name again in %d day(s).", wait)
 		note.add_theme_color_override("font_color", UiKit.MUTED)
 		save_button.disabled = true
 		return

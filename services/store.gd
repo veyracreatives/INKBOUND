@@ -107,7 +107,7 @@ func _on_purchased(product_id: String, token: String) -> void:
 		message.emit("Welcome to VIP! Double ink and a golden profile are on.")
 	elif product_id.begins_with(LOOK_PREFIX):
 		Save.grant(product_id.trim_prefix(LOOK_PREFIX))
-		message.emit("Thanks! %s is yours." % String(Shop.item(product_id.trim_prefix(LOOK_PREFIX)).get("name", "")))
+		message.emit(UiKit.t("Thanks! %s is yours.") % String(Shop.item(product_id.trim_prefix(LOOK_PREFIX)).get("name", "")))
 	Music.sfx("buy")
 	Save.vibrate(40)
 	changed.emit()

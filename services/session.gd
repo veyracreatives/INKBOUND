@@ -106,5 +106,10 @@ func open_house(w: int) -> void:
 	Transition.go_to(HOUSE)
 
 
+## The character screen (pick who you play as).
+func open_characters() -> void:
+	Transition.go_to("res://scenes/characters.tscn")
+
+
 func open_menu() -> void:
 	Transition.go_to(MENU)

@@ -163,7 +163,7 @@ func _tap(at: Vector2) -> void:
 			_say("More bosses are on their way!")
 			return
 		if not Bosses.boss_open(id, done):
-			_say("%s to unlock!" % Bosses.unlock_text(id))
+			_say(UiKit.t("%s to unlock!") % Bosses.unlock_text(id))
 			Music.sfx("chain_rattle", 1.0, -4.0)
 			Music.sfx("ink_empty", 0.9)
 			return
@@ -178,10 +178,10 @@ func _tap(at: Vector2) -> void:
 					selected[id] = mode
 					UiKit.tap()
 				elif mi.get("locked", false):
-					_say("%s is coming soon..." % String(Bosses.MODE_NAMES[mode]).capitalize())
+					_say(UiKit.t("%s is coming soon...") % String(Bosses.MODE_NAMES[mode]).capitalize())
 				else:
 					var prev := String(Bosses.MODES[maxi(0, Bosses.MODES.find(mode) - 1)])
-					_say("Beat %s first!" % String(Bosses.MODE_NAMES[prev]).capitalize())
+					_say(UiKit.t("Beat %s first!") % String(Bosses.MODE_NAMES[prev]).capitalize())
 					Music.sfx("ink_empty", 0.9)
 				return
 		if (lay.fight as Rect2).grow(8.0).has_point(at):
@@ -294,7 +294,7 @@ func _draw_training(id: String, r: Rect2, done: Dictionary) -> void:
 	var x := r.position.x + 214.0
 	_pill(Rect2(Vector2(x, r.position.y + 20), Vector2(130, 38)), "Training", Color("#8a6ad8"), Color.WHITE)
 	_slanted(String(info.name).capitalize(), Vector2(x, r.position.y + 106), 44, UiKit.INK_DARK)
-	draw_string(UiKit.font(800), Vector2(x, r.position.y + 140), "Dodge and parry", HORIZONTAL_ALIGNMENT_LEFT, -1, 24,
+	draw_string(UiKit.font(800), Vector2(x, r.position.y + 140), UiKit.t("Dodge and parry"), HORIZONTAL_ALIGNMENT_LEFT, -1, 24,
 		Color("#7a5ac8"))
 	if won:
 		_pill(Rect2(Vector2(x, r.position.y + 150), Vector2(118, 36)), "Done ✓", Color("#e6f7e9"), Color("#2e8b4a"), Color("#2e8b4a"))
@@ -343,9 +343,9 @@ func _draw_boss_card(id: String, r: Rect2, done: Dictionary) -> void:
 		draw_texture_rect(tex, Rect2(bc - Vector2(w, h) * 0.5, Vector2(w, h)), false, Color.WHITE if open else Color(0.35, 0.35, 0.45))
 	var f := UiKit.font(900)
 	var x := r.position.x + r.size.x * 0.5
-	draw_string_outline(f, Vector2(x, r.position.y + 54), "BOSS %d" % maxi(1, Bosses.ORDER.find(id)), HORIZONTAL_ALIGNMENT_LEFT, -1,
+	draw_string_outline(f, Vector2(x, r.position.y + 54), UiKit.t("BOSS %d") % maxi(1, Bosses.ORDER.find(id)), HORIZONTAL_ALIGNMENT_LEFT, -1,
 		22, 6, UiKit.INK_DARK)
-	draw_string(f, Vector2(x, r.position.y + 54), "BOSS %d" % maxi(1, Bosses.ORDER.find(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
+	draw_string(f, Vector2(x, r.position.y + 54), UiKit.t("BOSS %d") % maxi(1, Bosses.ORDER.find(id)), HORIZONTAL_ALIGNMENT_LEFT, -1, 22,
 		Color("#ffb36b"))
 	var bname := String(info.name).capitalize()
 	draw_set_transform_matrix(_base * Transform2D(0.0, Vector2.ONE, -0.18, Vector2(x - 6, r.position.y + 118)))

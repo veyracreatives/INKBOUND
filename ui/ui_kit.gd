@@ -168,9 +168,23 @@ static func draw_lock(ci: CanvasItem, c: Vector2, r: float) -> void:
 	ci.draw_rect(Rect2(c + Vector2(-r * 0.07, r * 0.3), Vector2(r * 0.14, r * 0.38)), INK_DARK)
 
 
+## Translated text for the current language (keys live in translations/strings.csv).
+## Works in static code too, unlike Object.tr().
+static func t(s: String) -> String:
+	return String(TranslationServer.translate(s))
+
+
+## "1 day" / "3 days" in English, the "(s)" key in other languages (no plural tables).
+static func plural(en_one: String, en_many: String, key: String, n: int) -> String:
+	if TranslationServer.get_locale().begins_with("en"):
+		return (en_one if n == 1 else en_many) % n
+	return t(key) % n
+
+
 ## Text with a dark outline, centred horizontally on x.
 static func draw_text(ci: CanvasItem, text: String, center_x: float, baseline: float, font_size: int,
 		col: Color = Color.WHITE, outline: int = 0, weight: int = 900) -> void:
+	text = t(text)
 	var f := font(weight)
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var p := Vector2(center_x - w * 0.5, baseline)

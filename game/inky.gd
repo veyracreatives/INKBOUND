@@ -25,6 +25,8 @@ var inky_id := ""
 var ribbon_id := ""
 ## Hat or glasses (Shop "hat" item); "" = the equipped one.
 var hat_id := ""
+## Which character this is (Characters.LIST id); "" = the equipped one.
+var char_id := ""
 var body := BODY
 var body_dark := BODY_DARK
 ## Power-ups: wearing the propeller cap (flying) / inside a shield bubble.
@@ -43,13 +45,20 @@ func _ready() -> void:
 		ribbon_id = Save.equipped_id("ribbon")
 	if hat_id == "":
 		hat_id = Save.equipped_id("hat")
+	if char_id == "":
+		char_id = Characters.current()
 	_refresh_colors()
 
 
 ## Colors from the shop looks (flowing ones like Rainbow change over time).
 func _refresh_colors() -> void:
-	body = Shop.color(inky_id, t * 0.22)
-	body_dark = Shop.dark(body)
+	if char_id != "" and char_id != "inky":
+		var c := Characters.info(char_id)
+		body = Color(String(c.body))
+		body_dark = Color(String(c.feet))
+	else:
+		body = Shop.color(inky_id, t * 0.22)
+		body_dark = Shop.dark(body)
 	scarf = Shop.color(ribbon_id, t * 0.22 + 0.4)
 	scarf_dark = scarf.darkened(0.25)
 
@@ -151,12 +160,17 @@ func _draw() -> void:
 			draw_circle(Vector2(cos(a), sin(a)) * (R + 18.0 * k), 9.0 * k, body)
 		draw_circle(Vector2.ZERO, (R + 10.0) * k, body)
 
+	if Characters.floats(char_id) and mode != Mode.FALL and mode != Mode.SPLAT:
+		bob += 10.0 + sin(t * 3.0) * 4.0
 	draw_set_transform_matrix(Transform2D(rot, scl, 0.0, off + Vector2(0, -bob)))
 	_draw_scarf_tail(alpha, phase)
-	_draw_feet(alpha, phase)
-	# Body: an ink drop.
-	draw_colored_polygon(Shapes.drop(Vector2(0, 4), R + 3.5), Color(body_dark, alpha))
-	draw_colored_polygon(Shapes.drop(Vector2(0, 4), R), Color(body, alpha))
+	if not Characters.floats(char_id):
+		_draw_feet(alpha, phase)
+	# Body: an ink drop (or the character's own shape), with its extras around it.
+	Characters.draw_2d(self, char_id, t, alpha, false)
+	draw_colored_polygon(Characters.body_2d(char_id, Vector2(0, 4), R + 3.5), Color(body_dark, alpha))
+	draw_colored_polygon(Characters.body_2d(char_id, Vector2(0, 4), R), Color(body, alpha))
+	Characters.draw_arms_2d(self, char_id, phase if mode == Mode.RUN else t * 2.0, R, body, alpha)
 	draw_circle(Vector2(-10, -7), 6.5, Color(1, 1, 1, 0.45 * alpha))
 	draw_circle(Vector2(-3, -24), 3.0, Color(1, 1, 1, 0.35 * alpha))
 	# Scarf band.
@@ -166,6 +180,8 @@ func _draw() -> void:
 		_draw_battered(alpha)
 	else:
 		_draw_face(alpha)
+	if mode != Mode.SPLAT:
+		Characters.draw_2d(self, char_id, t, alpha, true)
 	if cap:
 		_draw_cap()
 	elif mode != Mode.SPLAT:

@@ -393,7 +393,7 @@ func rename(name: String) -> String:
 		return ""
 	var wait := rename_wait_days()
 	if wait > 0:
-		return "You can change your name again in %d day%s." % [wait, "" if wait == 1 else "s"]
+		return UiKit.plural("You can change your name again in %d day.", "You can change your name again in %d days.", "You can change your name again in %d day(s).", wait)
 	_set_busy(true)
 	var token := await _fresh_token()
 	var res := "offline" if token == "" else await _claim(token, name, true)
@@ -731,7 +731,7 @@ func _friendly_error(r: Dictionary) -> String:
 		return "Please sign in again first."
 	if msg.begins_with("OPERATION_NOT_ALLOWED") or msg.begins_with("ADMIN_ONLY_OPERATION"):
 		return "This sign-in method isn't switched on in Firebase yet."
-	return "Something went wrong (%s). Please try again." % (msg if msg != "" else str(r.code))
+	return UiKit.t("Something went wrong (%s). Please try again.") % (msg if msg != "" else str(r.code))
 
 
 func _set_busy(on: bool) -> void:

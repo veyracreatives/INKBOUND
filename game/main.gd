@@ -253,6 +253,12 @@ func start_playing() -> void:
 		return
 	_set_state(State.PLAYING)
 	inky.run()
+	if persist:
+		if level > 0:
+			Engage.event("level_start", {"level": level, "world": Levels.world_of(level) + 1, "boss": int(gen.boss_level)})
+		else:
+			Engage.event("endless_start", {"daily": int(daily), "challenge": int(not challenge.is_empty()),
+				"character": Characters.current()})
 
 
 func pause() -> void:
@@ -541,7 +547,7 @@ func _tip() -> String:
 	if level == 0 and run_time < 3.0 and twist > 0:
 		return "%s: %s" % [String(Goals.TWISTS[twist].name), String(Goals.TWISTS[twist].text)]
 	if level == 0 and run_time < 3.0 and not challenge.is_empty():
-		return "Friend's challenge: beat %d m!" % int(challenge.meters)
+		return UiKit.t("Friend's challenge: beat %d m!") % int(challenge.meters)
 	if level == 0:
 		var br := current_bridge()
 		if not br.is_empty() and int(br.next) < 2:
@@ -892,7 +898,7 @@ func _share_challenge() -> void:
 
 ## The label on the dashed distance line: your best, or the friend's distance to beat.
 func best_line_label() -> String:
-	return ("TO BEAT %d m" if not challenge.is_empty() else "BEST %d m") % best_at_start
+	return UiKit.t("TO BEAT %d m" if not challenge.is_empty() else "BEST %d m") % best_at_start
 
 
 # ---------------------------------------------------------------- endless mini-bosses
@@ -919,7 +925,7 @@ func _update_miniboss(delta: float) -> void:
 	boss.visible = true
 	boss.setup(Levels.BOSSES[w % Levels.BOSSES.size()], self, 0)
 	boss.say("This road is MINE!")
-	hud.show_world_banner(boss.boss_name(), "RIVAL! Reach %d islands" % Tuning.MINIBOSS_ISLANDS)
+	hud.show_world_banner(boss.boss_name(), UiKit.t("RIVAL! Reach %d islands") % Tuning.MINIBOSS_ISLANDS)
 	Music.play("boss", 1.0)
 	Save.vibrate(40)
 
@@ -932,7 +938,7 @@ func _defeat_miniboss() -> void:
 	var p := boss.hit_point()
 	fx.burst(p, boss.body_color(), 40, 420.0, 12.0)
 	fx.burst(p, Color("#ffc93c"), 24, 300.0)
-	fx.popup(p + Vector2(0, 110), "RIVAL BEATEN!  +%d" % Tuning.MINIBOSS_REWARD, Color("#ffc93c"))
+	fx.popup(p + Vector2(0, 110), UiKit.t("RIVAL BEATEN!  +%d") % Tuning.MINIBOSS_REWARD, Color("#ffc93c"))
 	Music.sfx("unlock_fanfare", 1.0, -3.0)
 	shake = maxf(shake, 0.6)
 	Save.vibrate(80)
@@ -1024,7 +1030,7 @@ func _finish_bridge(br: Dictionary) -> void:
 	# Crossing pays one ink drop per row.
 	drops += br.rows.size()
 	ink = minf(ink_max(), ink + br.rows.size() * 60.0)
-	fx.popup(isl.entry() + Vector2(0, -40), "BRIDGE CROSSED!  +%d" % br.rows.size(), Color("#ffc93c"))
+	fx.popup(isl.entry() + Vector2(0, -40), UiKit.t("BRIDGE CROSSED!  +%d") % br.rows.size(), Color("#ffc93c"))
 	fx.burst(isl.entry(), Color("#ffc93c"), 24, 260.0)
 	Music.sfx("connect", 1.2)
 	inky.cheer()
@@ -1106,14 +1112,14 @@ func _rescue_critters(pos: Vector2) -> void:
 				var w := int(Stickers.info(c.id).world)
 				var reward := Shop.item(Stickers.REWARDS[w])
 				fx.popup(c.pos + Vector2(0, -70), "PAGE COMPLETE!", Color("#ffc93c"))
-				fx.popup(c.pos + Vector2(0, -120), "%s unlocked!" % String(reward.get("name", "")), Color("#ffc93c"))
+				fx.popup(c.pos + Vector2(0, -120), UiKit.t("%s unlocked!") % String(reward.get("name", "")), Color("#ffc93c"))
 				Music.sfx("unlock_fanfare", 1.0, -2.0)
 			"new":
-				fx.popup(c.pos + Vector2(0, -70), "NEW STICKER: %s!" % name, Color("#ff6fae"))
+				fx.popup(c.pos + Vector2(0, -70), UiKit.t("NEW STICKER: %s!") % name, Color("#ff6fae"))
 				Music.sfx("mission")
 			_:
 				drops += Stickers.DUPLICATE_DROPS
-				fx.popup(c.pos + Vector2(0, -70), "%s says hi!  +%d" % [name, Stickers.DUPLICATE_DROPS], Color("#ffc93c"))
+				fx.popup(c.pos + Vector2(0, -70), UiKit.t("%s says hi!  +%d") % [name, Stickers.DUPLICATE_DROPS], Color("#ffc93c"))
 				Music.sfx("connect", 1.25)
 		fx.burst(c.pos, Color("#ff8fc4"), 18, 220.0)
 		Save.vibrate(30)
@@ -1428,6 +1434,9 @@ func _win() -> void:
 		hud.show_xp(xp_before, Profile.xp(), xp_parts)
 		Goals.run_finished({"ink": drops, "islands": target_id - 1, "road_px": drawn_px, "level_won": true,
 			"stars": stars})
+		Engage.event("level_end", {"level": level, "success": 1, "stars": stars, "seconds": int(run_time)})
+		if stars == 3 or gen.boss_level:
+			Engage.great_moment()
 	else:
 		hud.hide_xp()
 
@@ -1465,11 +1474,11 @@ func _show_banner() -> void:
 		if gen.boss_level:
 			hud.show_world_banner(boss.boss_name(), "BOSS FIGHT!")
 		else:
-			hud.show_world_banner("LEVEL %d" % level, Levels.world_title(level))
+			hud.show_world_banner(UiKit.t("LEVEL %d") % level, Levels.world_title(level))
 		return
 	var e := gen.plan.entry(current_segment)
 	var lap := int(current_segment / Worlds.LIST.size()) + 1
-	var sub := "WORLD %d" % (current_segment % Worlds.LIST.size() + 1)
+	var sub := UiKit.t("WORLD %d") % (current_segment % Worlds.LIST.size() + 1)
 	if lap > 1:
 		sub = "LAP %d  -  %s" % [lap, Worlds.TIMES[e.y]]
 	hud.show_world_banner(String(Worlds.info(e.x)["title"]), sub)
@@ -1520,7 +1529,7 @@ func _offer_continue() -> void:
 	var p := ContinuePanel.new()
 	p.title = "KEEP RUNNING?"
 	p.subtitle = "Watch a short ad and Inky flies back in with a golden shield."
-	p.left_text = "%d of %d continues left this run" % [MAX_CONTINUES - continues_used, MAX_CONTINUES]
+	p.left_text = UiKit.t("%d of %d continues left this run") % [MAX_CONTINUES - continues_used, MAX_CONTINUES]
 	p.chosen.connect(_on_continue_choice)
 	hud.add_child(p)
 
@@ -1576,6 +1585,15 @@ func _finish_run() -> void:
 		new_best = Save.submit_run(meters, drops)
 		xp_parts.append(["Run", Profile.XP_PER_RUN])
 		_save_ghost(new_best, meters)
+		Engage.event("endless_end", {"meters": meters, "reason": death_reason, "islands": target_id - 1,
+			"daily": int(daily), "seconds": int(run_time), "rivals": rivals_beaten})
+		if Save.tutorial_runs == Save.TUTORIAL_RUNS:
+			Engage.event("tutorial_complete")
+		if new_best and meters >= 300:
+			Engage.great_moment()
+	if persist and level > 0:
+		Engage.event("level_end", {"level": level, "success": 0, "reason": death_reason,
+			"progress": int(level_progress() * 100.0), "seconds": int(run_time)})
 	_set_state(State.OVER)
 	Music.jingle("lose")
 	var line := Narrator.game_over_line(death_reason, meters, new_best, Save.session_fails, run_time) if Save.narrator else ""

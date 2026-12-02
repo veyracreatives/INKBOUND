@@ -1904,6 +1904,10 @@ func _crit_step(real_delta: float) -> void:
 func _end(won: bool) -> void:
 	if state == State.WON or state == State.LOST or state == State.FINALE:
 		return
+	if persist:
+		Engage.event("boss_end", {"boss": boss_id, "mode": mode, "won": int(won)})
+		if won:
+			Engage.great_moment()
 	if won and not tutorial:
 		_start_finale()
 		return

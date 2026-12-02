@@ -238,7 +238,7 @@ func _boss_count_text() -> String:
 	for id in Bosses.ORDER:
 		if Bosses.exists(String(id)) and Bosses.has_modes(String(id)):
 			n += 1
-	return "%d boss%s  •  more on the way" % [n, "" if n == 1 else "es"]
+	return UiKit.plural("%d boss  •  more on the way", "%d bosses  •  more on the way", "Bosses: %d  •  more on the way", n)
 
 
 ## The opening animation, then on into the book's screen. One timeline whose steps overlap,

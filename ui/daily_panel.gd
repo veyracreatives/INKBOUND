@@ -104,7 +104,7 @@ func _ready() -> void:
 	rv.add_theme_constant_override("separation", 10)
 	run.add_child(rv)
 	var tw: Dictionary = Goals.TWISTS[Goals.daily_twist()]
-	var about := _label("Today: %s! %s The same run for everyone. How far can you get?" % [String(tw.name), String(tw.text)],
+	var about := _label(UiKit.t("Today: %s! %s The same run for everyone. How far can you get?") % [UiKit.t(String(tw.name)), UiKit.t(String(tw.text))],
 		26, UiKit.INK_DARK)
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rv.add_child(about)
@@ -223,7 +223,7 @@ func _process(_delta: float) -> void:
 	if not visible:
 		return
 	var s := Goals.seconds_to_reset()
-	reset_label.text = "New missions in %dh %02dm" % [s / 3600, (s % 3600) / 60]
+	reset_label.text = UiKit.t("New missions in %dh %02dm") % [s / 3600, (s % 3600) / 60]
 	claim_btn.modulate.a = 0.5 if claim_btn.disabled else 1.0
 
 
@@ -231,7 +231,7 @@ func _refresh() -> void:
 	var ready := Goals.reward_ready()
 	var day := Goals.streak_today()
 	claim_btn.disabled = not ready
-	claim_btn.text = ("CLAIM  +%d" % Goals.STREAK_REWARDS[day - 1]) if ready else "COME BACK TOMORROW"
+	claim_btn.text = (UiKit.t("CLAIM  +%d") % Goals.STREAK_REWARDS[day - 1]) if ready else "COME BACK TOMORROW"
 	calendar.today = day
 	calendar.claimed_today = not ready
 	calendar.queue_redraw()
@@ -243,7 +243,7 @@ func _refresh() -> void:
 		mission_box.add_child(_mission_row(i, list[i]))
 	UiKit.pass_touches(card)
 	var best := Goals.daily_best()
-	best_label.text = ("Your best today: %d m" % best) if best > 0 else "You haven't played today's run yet."
+	best_label.text = (UiKit.t("Your best today: %d m") % best) if best > 0 else "You haven't played today's run yet."
 
 
 func _mission_row(i: int, m: Dictionary) -> Control:
@@ -354,7 +354,7 @@ class Calendar:
 				sb.border_color = Color(UiKit.INK_DARK, 0.3)
 			var grow := (sin(t * 4.0) * 3.0 if is_today and not claimed_today else 0.0) + _pop * 8.0 * float(is_today)
 			draw_style_box(sb, r.grow(grow))
-			UiKit.draw_text(self, "DAY %d" % day, r.get_center().x, r.position.y + 28, 18, UiKit.MUTED)
+			UiKit.draw_text(self, UiKit.t("DAY %d") % day, r.get_center().x, r.position.y + 28, 18, UiKit.MUTED)
 			var c := r.get_center() + Vector2(0, 6)
 			if day == 7:
 				_chest(c, w * 0.34)

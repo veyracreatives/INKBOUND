@@ -207,11 +207,11 @@ func close() -> void:
 func _refresh() -> void:
 	name_label.text = Save.player_name()
 	var wait := Account.rename_wait_days()
-	name_note.text = ("Next change in %d day%s" % [wait, "" if wait == 1 else "s"]) if wait > 0 else ""
+	name_note.text = (UiKit.plural("Next change in %d day", "Next change in %d days", "Next change in %d day(s)", wait)) if wait > 0 else ""
 	name_note.visible = wait > 0
 	var info := Profile.level_info(Profile.xp())
-	level_label.text = "LEVEL %d" % int(info["level"])
-	xp_label.text = "%d / %d XP to level %d" % [int(info["into"]), int(info["need"]), int(info["level"]) + 1]
+	level_label.text = UiKit.t("LEVEL %d") % int(info["level"])
+	xp_label.text = UiKit.t("%d / %d XP to level %d") % [int(info["into"]), int(info["need"]), int(info["level"]) + 1]
 	(stat_labels["inks"] as Label).text = _num(Save.total_drops)
 	(stat_labels["endless"] as Label).text = "%d m" % Save.best
 	(stat_labels["stars"] as Label).text = "%d / %d" % [Save.total_stars(), Levels.COUNT * 3]
@@ -222,13 +222,13 @@ func _refresh() -> void:
 		account_note.text = "Your progress is saved on this phone."
 		sign_in_button.visible = false
 	elif Account.is_ranked():
-		account_note.text = "You're on the leaderboards as %s." % Save.player_name()
+		account_note.text = UiKit.t("You're on the leaderboards as %s.") % Save.player_name()
 		sign_in_button.visible = false
 	else:
 		account_note.text = "Sign in with Google or email to join the leaderboards."
 		sign_in_button.visible = Account.can_sign_in()
 	vip_chip.visible = Save.vip
-	badges_btn.text = "ACHIEVEMENTS %d/%d" % [Goals.unlocked_count(), Goals.ACHIEVEMENTS.size()]
+	badges_btn.text = UiKit.t("ACHIEVEMENTS %d/%d") % [Goals.unlocked_count(), Goals.ACHIEVEMENTS.size()]
 	badges.queue_redraw()
 	name_label.add_theme_color_override("font_color", VipStyle.BROWN if Save.vip else UiKit.INK_DARK)
 	portrait.queue_redraw()

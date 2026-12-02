@@ -46,6 +46,66 @@ public class InkAds extends GodotPlugin {
         super(godot);
     }
 
+    /** Daily reminder notification at hour:minute (local time); repeats every day. */
+    @UsedByGodot
+    public void schedule_reminder(int hour, int minute, String title, String text) {
+        Activity act = getActivity();
+        if (act != null) InkExtras.schedule(act.getApplicationContext(), hour, minute, title, text);
+    }
+
+    @UsedByGodot
+    public void cancel_reminder() {
+        Activity act = getActivity();
+        if (act != null) InkExtras.cancel(act.getApplicationContext());
+    }
+
+    /** True when the app may post notifications (Android 13+ asks the player first). */
+    @UsedByGodot
+    public boolean can_notify() {
+        Activity act = getActivity();
+        if (act == null) return false;
+        if (android.os.Build.VERSION.SDK_INT < 33) return true;
+        return act.checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Asks for notification permission (Android 13+); the answer shows up in can_notify(). */
+    @UsedByGodot
+    public void ask_notify() {
+        Activity act = getActivity();
+        if (act != null && android.os.Build.VERSION.SDK_INT >= 33) {
+            act.runOnUiThread(() -> act.requestPermissions(new String[] {"android.permission.POST_NOTIFICATIONS"}, 4712));
+        }
+    }
+
+    /** Google Play's in-app review popup; emits review_done when it's over (shown or not). */
+    @UsedByGodot
+    public void request_review() {
+        final Activity act = getActivity();
+        if (act == null) {
+            emitSignal("review_done");
+            return;
+        }
+        act.runOnUiThread(() -> InkExtras.review(act, () -> emitSignal("review_done")));
+    }
+
+    /** Starts Firebase Analytics (on = whether the player allows usage stats). */
+    @UsedByGodot
+    public void analytics_start(String apiKey, String appId, String projectId, String senderId, boolean on) {
+        Activity act = getActivity();
+        if (act != null) InkExtras.startAnalytics(act.getApplicationContext(), apiKey, appId, projectId, senderId, on);
+    }
+
+    @UsedByGodot
+    public void analytics_enabled(boolean on) {
+        InkExtras.setAnalytics(on);
+    }
+
+    @UsedByGodot
+    public void log_event(String name, String json) {
+        InkExtras.log(name, json);
+    }
+
     /** Opens Android's share sheet with a text message (for challenging a friend). */
     @UsedByGodot
     public void share(String text) {
@@ -75,6 +135,7 @@ public class InkAds extends GodotPlugin {
         Set<SignalInfo> s = new HashSet<>();
         s.add(new SignalInfo("rewarded"));
         s.add(new SignalInfo("closed"));
+        s.add(new SignalInfo("review_done"));
         s.add(new SignalInfo("unavailable", String.class));
         return s;
     }

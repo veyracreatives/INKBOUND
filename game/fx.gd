@@ -45,7 +45,7 @@ func burst(pos: Vector2, color: Color, count: int, speed: float, size: float = 7
 func popup(pos: Vector2, text: String, color: Color) -> void:
 	var u := FloatText.new()
 	u.pos = pos
-	u.text = text
+	u.text = UiKit.t(text)
 	u.color = color
 	popups.append(u)
 

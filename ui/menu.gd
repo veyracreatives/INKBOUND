@@ -43,7 +43,10 @@ var settings_btn: RoundIconButton
 var daily_btn: RoundIconButton
 var sticker_btn: RoundIconButton
 var daily_run_btn: Button
+var heroes_btn: SketchButton
 var _preview_id := 0
+## When back was last pressed on the home screen (ms), for "press back again to exit".
+var _back_at := -100000
 var admin_bar: PanelContainer
 var sticker_panel: StickerPanel
 var daily_panel: DailyPanel
@@ -214,7 +217,7 @@ func _build_ui() -> void:
 	title_box.add_child(subtitle)
 	best_label = _label("", 34, UiKit.INK_DARK, 0)
 	if Save.best > 0 or Save.total_stars() > 0:
-		best_label.text = "STAGE %d   •   BEST %d m" % [Save.unlocked_level(), Save.best]
+		best_label.text = UiKit.t("STAGE %d   •   BEST %d m") % [Save.unlocked_level(), Save.best]
 	else:
 		best_label.text = "NEW HERE?  TAP PLAY!"
 	title_box.add_child(best_label)
@@ -226,7 +229,7 @@ func _build_ui() -> void:
 	endless_btn.pressed.connect(_on_endless)
 	var tw: Dictionary = Goals.TWISTS[Goals.daily_twist()]
 	var best := Goals.daily_best()
-	daily_run_btn = UiKit.secondary_button("★ DAILY: %s%s" % [String(tw.name), ("  •  %d m" % best) if best > 0 else ""], 28)
+	daily_run_btn = UiKit.secondary_button(UiKit.t("★ DAILY: %s%s") % [UiKit.t(String(tw.name)), ("  •  %d m" % best) if best > 0 else ""], 28)
 	daily_run_btn.pressed.connect(func() -> void:
 		inky.poke()
 		Save.vibrate(20)
@@ -235,13 +238,21 @@ func _build_ui() -> void:
 	shop_btn = SketchButton.new()
 	shop_btn.text = "SHOP"
 	shop_btn.icon_kind = "bag"
-	shop_btn.add_theme_font_size_override("font_size", 40)
+	shop_btn.add_theme_font_size_override("font_size", 32)
 	shop_btn.pressed.connect(open_shop)
 	menu_box.add_child(shop_btn)
+	heroes_btn = SketchButton.new()
+	heroes_btn.text = "HEROES"
+	heroes_btn.icon_kind = "hero"
+	heroes_btn.add_theme_font_size_override("font_size", 30)
+	heroes_btn.pressed.connect(func() -> void:
+		Save.vibrate(20)
+		Session.open_characters())
+	menu_box.add_child(heroes_btn)
 	inventory_btn = SketchButton.new()
 	inventory_btn.text = "INVENTORY"
 	inventory_btn.icon_kind = "box"
-	inventory_btn.add_theme_font_size_override("font_size", 30)
+	inventory_btn.add_theme_font_size_override("font_size", 20)
 	inventory_btn.pressed.connect(open_inventory)
 	menu_box.add_child(inventory_btn)
 
@@ -330,7 +341,9 @@ func _build_ui() -> void:
 	Store.message.connect(_show_toast)
 	if Account.needs_age_check():
 		account_panel.open.call_deferred("age")
-	elif Goals.reward_ready() and not Session.daily_shown:
+	else:
+		Engage.ask_once.call_deferred()
+	if Goals.reward_ready() and not Session.daily_shown and not Account.needs_age_check():
 		# Once a session, the daily page greets the player while today's reward waits.
 		Session.daily_shown = true
 		open_daily.call_deferred()
@@ -369,8 +382,10 @@ func _place_ui(vs: Vector2) -> void:
 	_set_rect(endless_btn, Vector2(vs.x * 0.5, by + 150.0 + gap + 52.0), Vector2(400, 104))
 	_set_rect(daily_run_btn, Vector2(vs.x * 0.5, by + 150.0 + gap + 104.0 + gap + 35.0), Vector2(minf(600.0, vs.x - 40.0), 70))
 	var py := by + 150.0 + gap + 104.0 + gap + 70.0 + gap + 48.0
-	_set_rect(shop_btn, Vector2(vs.x * 0.5 - 168.0, py), Vector2(300, 96))
-	_set_rect(inventory_btn, Vector2(vs.x * 0.5 + 168.0, py), Vector2(300, 96))
+	var bw := minf(222.0, (vs.x - 40.0) / 3.0 - 6.0)
+	_set_rect(shop_btn, Vector2(vs.x * 0.5 - bw - 8.0, py), Vector2(bw, 96))
+	_set_rect(heroes_btn, Vector2(vs.x * 0.5, py), Vector2(bw, 96))
+	_set_rect(inventory_btn, Vector2(vs.x * 0.5 + bw + 8.0, py), Vector2(bw, 96))
 
 
 func _set_rect(c: Control, center: Vector2, sz: Vector2) -> void:
@@ -490,6 +505,11 @@ func _build_settings_sheet(root: Control) -> void:
 	_setting_row(v, "Musical roads", Save.road_music, func(on: bool) -> void: Save.set_road_music(on))
 	_song_row(v)
 	_setting_row(v, "Race your ghost", Save.ghost_race, func(on: bool) -> void: Save.set_ghost_race(on))
+	_setting_row(v, "Daily reminder", Save.reminder, func(on: bool) -> void: Engage.set_reminder(on))
+	if not Account.is_child():
+		_setting_row(v, "Share usage stats", Save.share_stats, func(on: bool) -> void: Engage.set_stats(on))
+		v.add_child(_small_note("Anonymous: which levels are hard, so we can make the game better."))
+	_language_row(v)
 	_setting_row(v, "Colour-blind marks", Save.colorblind, func(on: bool) -> void: Save.set_colorblind(on))
 	v.add_child(_small_note("Puts a ✕ on red attacks (the ones you must dodge)."))
 	var row := HBoxContainer.new()
@@ -661,6 +681,28 @@ func open_credits() -> void:
 	_open(credits_sheet)
 
 
+## The language picker: Auto (the phone's language) or one we have; the game updates at once.
+func _language_row(parent: VBoxContainer) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	parent.add_child(row)
+	var l := _label("Language", 34, UiKit.INK_DARK, 0)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	row.add_child(l)
+	var b := UiKit.secondary_button("", 26)
+	b.custom_minimum_size = Vector2(0, 84)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	b.text = String(Save.LANGUAGES[Save.language])
+	b.pressed.connect(func() -> void:
+		var codes := Save.LANGUAGES.keys()
+		var next := String(codes[(codes.find(Save.language) + 1) % codes.size()])
+		Save.set_language(next)
+		b.text = String(Save.LANGUAGES[next])
+		Engage.refresh_reminder())
+	row.add_child(b)
+
+
 ## The road song picker: "each world's own" or one song; tapping plays its first notes.
 func _song_row(parent: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
@@ -673,12 +715,12 @@ func _song_row(parent: VBoxContainer) -> void:
 	b.custom_minimum_size = Vector2(0, 84)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.clip_text = true
-	b.text = "♪ " + RoadSongs.song_name(Save.road_song)
+	b.text = "♪ " + UiKit.t(RoadSongs.song_name(Save.road_song))
 	b.pressed.connect(func() -> void:
 		var list := RoadSongs.choices()
 		var next := String(list[(list.find(Save.road_song) + 1) % list.size()])
 		Save.set_road_song(next)
-		b.text = "♪ " + RoadSongs.song_name(next)
+		b.text = "♪ " + UiKit.t(RoadSongs.song_name(next))
 		_preview_song(next))
 	row.add_child(b)
 
@@ -922,10 +964,18 @@ func _notification(what: int) -> void:
 		elif credits_sheet.visible:
 			credits_sheet.visible = false
 			_open(settings_sheet)
+		elif board_panel.visible:
+			board_panel.close()
+		elif profile_card.visible:
+			profile_card.close()
 		elif settings_sheet.visible:
 			close_sheets()
-		else:
+		elif Time.get_ticks_msec() - _back_at < 2200:
 			get_tree().quit()
+		else:
+			# A second press within a couple of seconds exits, so one stray tap doesn't.
+			_back_at = Time.get_ticks_msec()
+			_show_toast("Press back again to exit")
 
 
 func _process(delta: float) -> void:

@@ -45,5 +45,5 @@ static func _check(data: int) -> int:
 
 ## The message sent to a friend.
 static func message(meters: int, code: String) -> String:
-	return ("I reached %d m in INKBOUND! Can you beat me? Tap the gift button on the main menu " % meters) \
+	return (UiKit.t("I reached %d m in INKBOUND! Can you beat me? Tap the gift button on the main menu ") % meters) \
 		+ "and enter my challenge code: %s" % code

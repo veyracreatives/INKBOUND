@@ -243,7 +243,7 @@ class BoardRow:
 		var label := String(data.get("name", "")) + ("  (you)" if me else "")
 		draw_string(f, Vector2(x, h * 0.48), label, HORIZONTAL_ALIGNMENT_LEFT, name_w, 26,
 			VipStyle.BROWN if vip else UiKit.INK_DARK, TextServer.JUSTIFICATION_NONE)
-		draw_string(UiKit.font(800), Vector2(x, h * 0.82), ("VIP  •  LEVEL %d" if vip else "LEVEL %d") % int(data.get("level", 1)),
+		draw_string(UiKit.font(800), Vector2(x, h * 0.82), UiKit.t("VIP  •  LEVEL %d" if vip else "LEVEL %d") % int(data.get("level", 1)),
 			HORIZONTAL_ALIGNMENT_LEFT, name_w, 19, VipStyle.GOLD_DEEP if vip else UiKit.MUTED)
 		draw_string(f, Vector2(size.x - vw - 24.0, h * 0.63), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 30,
 			UiKit.ORANGE_DARK if me else UiKit.INK_DARK)

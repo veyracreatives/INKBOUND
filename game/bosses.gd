@@ -299,11 +299,11 @@ static func unlock_text(id: String) -> String:
 		return ""
 	var nb: Dictionary = all().get(need, {})
 	if nb.get("tutorial", false):
-		return "Finish %s's training" % String(nb.get("name", "")).capitalize()
+		return UiKit.t("Finish %s's training") % String(nb.get("name", "")).capitalize()
 	var nm := String(b.get("needs_mode", ""))
 	if nm != "":
-		return "Beat %s on %s" % [String(nb.get("name", "")).capitalize(), String(MODE_NAMES.get(nm, nm)).capitalize()]
-	return "Beat %s" % String(nb.get("name", "")).capitalize()
+		return UiKit.t("Beat %s on %s") % [String(nb.get("name", "")).capitalize(), String(MODE_NAMES.get(nm, nm)).capitalize()]
+	return UiKit.t("Beat %s") % String(nb.get("name", "")).capitalize()
 
 
 static func _any_mode_done(id: String, done: Dictionary) -> bool:

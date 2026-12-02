@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification icon: a white ink drop (Android tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,2.5C12,2.5 5,10.2 5,14.8C5,18.8 8.1,21.5 12,21.5C15.9,21.5 19,18.8 19,14.8C19,10.2 12,2.5 12,2.5ZM9.2,15.6C9.2,17.2 10.3,18.4 11.6,18.6C11.9,18.7 12,18.9 11.9,19.1C11.8,19.3 11.6,19.4 11.4,19.3C9.6,19 8.2,17.4 8.2,15.6C8.2,15.3 8.4,15.1 8.7,15.1C9,15.1 9.2,15.3 9.2,15.6Z" />
+</vector>

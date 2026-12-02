@@ -329,7 +329,7 @@ class Deck:
 		# Title on two lines, the second one underlined with the world's colour.
 		var words := String(info["title"]).split(" ", false, 1)
 		var y0: float = l["title"]
-		UiKit.draw_text(self, "WORLD %d" % (w + 1), cx, y0 - 118.0, 30, Color.WHITE, 10)
+		UiKit.draw_text(self, UiKit.t("WORLD %d") % (w + 1), cx, y0 - 118.0, 30, Color.WHITE, 10)
 		UiKit.draw_text(self, words[0], cx, y0 - 46.0, 78, Color.WHITE, 20)
 		if words.size() > 1:
 			UiKit.draw_text(self, words[1], cx, y0 + 34.0, 78, Color.WHITE, 20)
@@ -380,7 +380,7 @@ class Deck:
 			UiKit.draw_text(self, text, cx + 26.0, iy, 38, Color.WHITE, 10)
 		else:
 			var boss_name := String(Levels.BOSSES[maxi(0, w - 1)]["name"])
-			UiKit.draw_text(self, "Beat %s to open" % boss_name, cx, iy, 30, Color.WHITE, 9, 800)
+			UiKit.draw_text(self, UiKit.t("Beat %s to open") % boss_name, cx, iy, 30, Color.WHITE, 9, 800)
 
 	## The padlock springs open, jumps off the house and tumbles away.
 	func _lock_pop(at: Vector2, ut: float) -> void:

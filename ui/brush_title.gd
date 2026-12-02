@@ -18,6 +18,7 @@ var _rect: TextureRect
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	text = UiKit.t(text)
 	var f := UiKit.font(900)
 	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 	var pad := Vector2(font_size * (1.6 if dashes else 0.45), font_size * 0.42)
@@ -66,7 +67,19 @@ class Painter:
 		var base := pad.y + t.font_size * 0.98
 		var white := Color.WHITE
 		var spots: Array[Vector2] = []
+		# Scripts like Devanagari need shaping across letters: paint the word in one go.
+		var shaped := false
 		for i in t.text.length():
+			if t.text.unicode_at(i) >= 0x0900:
+				shaped = true
+				break
+		if shaped:
+			var ww := f.get_string_size(t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.font_size).x
+			draw_set_transform_matrix(Transform2D(0.0, Vector2.ONE, -0.2, Vector2(x + ww * 0.5, base)))
+			draw_string(f, Vector2(-ww * 0.5, 0), t.text, HORIZONTAL_ALIGNMENT_LEFT, -1, t.font_size, white)
+			spots.append(Vector2(x + ww * 0.5, base))
+			x += ww
+		for i in (0 if shaped else t.text.length()):
 			var ch := t.text.substr(i, 1)
 			var cw := f.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, t.font_size).x
 			var lift := rng.randf_range(-0.05, 0.05) * t.font_size

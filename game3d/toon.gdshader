@@ -7,12 +7,14 @@ uniform float rim_amount = 0.22;
 uniform float gloss = 0.5;
 uniform float gloss_size = 0.975;
 uniform float light_scale = 0.2;
+// Parts that glow by themselves (flames, bolts, stars).
+uniform float glow = 0.0;
 
 void fragment() {
 	ALBEDO = albedo.rgb;
 	ROUGHNESS = 1.0;
 	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION = rim_color.rgb * smoothstep(0.6, 0.9, rim) * rim_amount;
+	EMISSION = rim_color.rgb * smoothstep(0.6, 0.9, rim) * rim_amount + albedo.rgb * glow;
 }
 
 void light() {
